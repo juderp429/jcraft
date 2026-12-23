@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jcraft</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center;
+           gap: 16px; background: #87ceeb; color: #1d2b1f; font: 18px system-ui, sans-serif; text-align: center; }
+    h1 { margin: 0; font-size: 56px; }
+    p { margin: 0; }
+    button { font: inherit; padding: 12px 24px; border: 0; border-radius: 6px; background: #2f6b34; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>jcraft</h1>
+  <p>It works! The game will go here.</p>
+  <button id="btn">Clicks: 0</button>
+  <script>
+    let clicks = 0;
+    const btn = document.getElementById("btn");
+    btn.addEventListener("click", () => { btn.textContent = `Clicks: ${++clicks}`; });
+  </script>
+</body>
+</html>
