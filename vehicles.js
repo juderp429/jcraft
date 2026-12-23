@@ -46,20 +46,27 @@ export function loadVehicles(world) {
         vehicle.carried = !!v.carried;
         list.push(vehicle);
       }
-    return list;
   }
+  return list;
+}
+
+// The vehicles waiting in a region when it's visited for the first time.
+export function parkVehicles(world, region, wide) {
+  const list = [], { x0, z0, settlements } = region;
   const park = (kind, x, z, yaw = 0) => {
     let y = 0;
     for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) y = Math.max(y, world.surface(x + a, z + b));
     list.push(make(kind, [x + 0.5, y + 0.01, z + 0.5], yaw));
   };
   const mid = world.w / 2, side = Math.PI / 2;
-  park("car", mid + 3, mid);
-  if (!world.settlements) {
-    park("helicopter", mid - 4, mid);
-    park("racecar", mid, mid + 5);
+  if (mid > x0 && mid < x0 + wide && mid > z0 && mid < z0 + wide) { // where everyone starts
+    park("car", mid + 3, mid);
+    if (!settlements.length) {
+      park("helicopter", mid - 4, mid);
+      park("racecar", mid, mid + 5);
+    }
   }
-  for (const { x, z, city, biome, half } of world.settlements ?? []) {
+  for (const { x, z, city, biome, half } of settlements) {
     if (!city) {
       park("car", x + 11, z, side);
       park("motorbike", x - 11, z, -side);
@@ -69,7 +76,7 @@ export function loadVehicles(world) {
       const float = (kind, a, b, down = 0) => list.push(make(kind, [a + 0.5, WATER_TOP + 0.8 - down, b + 0.5], 0));
       for (const b of [-8, 8]) float("boat", x, z + b);
       for (const b of [-18, 18]) float("submarine", x, z + b, 0.7);
-      const spot = openWater(world, x, z, 7);
+      const spot = openWater(world, x, z, 7, region, wide);
       if (spot) float("cruise", ...spot);
     } else {
       park("car", x - 9, z, side);
@@ -87,9 +94,9 @@ export function loadVehicles(world) {
 }
 
 // The nearest stretch of open sea with `room` clear blocks all around.
-function openWater(world, x, z, room) {
+function openWater(world, x, z, room, { x0, z0 }, wide) {
   let best = null, least = Infinity;
-  for (let a = room; a < world.w - room; a += 3) for (let b = room; b < world.d - room; b += 3) {
+  for (let a = x0 + room; a < x0 + wide - room; a += 3) for (let b = z0 + room; b < z0 + wide - room; b += 3) {
     const away = Math.hypot(a - x, b - z);
     if (away >= least) continue;
     let open = true;
@@ -116,6 +123,7 @@ export function replaceVehicle(world, v, burnsFuel, dt) {
   }
   v.gone -= dt;
   if (v.gone > 0) return;
+  if (!world.loaded(v.home.pos[0], v.home.pos[2])) return v.gone = 0.01; // nobody is near its parking spot
   Object.assign(v, make(v.kind, [...v.home.pos], v.home.yaw, START_FUEL, v.home), { cargo: v.cargo }); // whatever was stored in it is safe
   while (blocked(world, v) && v.pos[1] < CEILING) v.pos[1]++; // something was built there
   v.showY = v.pos[1];

@@ -1,9 +1,9 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { H, World } from "./world.js";
+import { H, REGION, World } from "./world.js";
 import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
-import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
@@ -196,7 +196,48 @@ function redrawAll() {
   }
   chunks.clear();
   waiting.clear();
-  for (let cx = 0; cx < world.w / CHUNK; cx++) for (let cz = 0; cz < world.d / CHUNK; cz++) redraw(cx, cz);
+}
+function forget(key) { // takes a chunk out of the picture
+  for (const mesh of chunks.get(key) ?? []) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+  }
+  chunks.delete(key);
+}
+// Puts away chunks that are far behind. They wait to be drawn again in case the player comes back.
+function tidyChunks() {
+  for (const key of chunks.keys()) {
+    const [cx, cz] = key.split(",").map(Number);
+    if (Math.hypot((cx + 0.5) * CHUNK - player.pos[0], (cz + 0.5) * CHUNK - player.pos[2]) < VIEW + 70) continue;
+    forget(key);
+    waiting.set(key, [cx, cz]);
+  }
+}
+
+// Picks up regions of the map that have just been made, or let go.
+function meetRegions() {
+  for (const { region, gone } of world.changes.splice(0)) {
+    const { x0, z0, settlements, i, j } = region, wide = REGION / CHUNK, c0 = x0 / CHUNK, k0 = z0 / CHUNK;
+    if (gone) {
+      for (let a = 0; a < wide; a++) for (let b = 0; b < wide; b++) {
+        forget(`${c0 + a},${k0 + b}`);
+        waiting.delete(`${c0 + a},${k0 + b}`);
+      }
+      villagers.leave(settlements);
+      for (let n = guards.length - 1; n >= 0; n--) if (settlements.includes(guards[n].town)) guards.splice(n, 1);
+      unhang(region);
+      continue;
+    }
+    // One chunk more all around, because the neighbours' edges look different now.
+    for (let a = -1; a <= wide; a++) for (let b = -1; b <= wide; b++) if (world.loaded((c0 + a) * CHUNK, (k0 + b) * CHUNK)) redraw(c0 + a, k0 + b);
+    guards.push(...makeGuards(settlements));
+    villagers.arrive(settlements);
+    hangBoards(region);
+    const key = i + j * (world.w / REGION);
+    if (world.parked.has(key)) continue;
+    world.parked.add(key);
+    vehicles.push(...parkVehicles(world, region, REGION));
+  }
 }
 
 // Builds waiting chunks, nearest first, until the time is used up. Far away ones wait until you get closer.
@@ -231,6 +272,7 @@ let inside = false; // looking out from the driver's seat
 function respawn() {
   driving = null;
   const x = world.w / 2, z = world.d / 2;
+  world.need(x, z);
   player.pos = [x + 0.5, world.surface(x, z) + 0.01, z + 0.5];
   player.vel = [0, 0, 0];
 }
@@ -746,7 +788,7 @@ function drawCrafting() {
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = survival?.enemies ?? [], shown = new Set([...enemies, ...guards, ...vehicles]);
+  const enemies = survival?.enemies ?? [], close = ({ pos, carried }) => carried || Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -784,7 +826,7 @@ function drawModels(light) {
     model.position.y += down ? 0.5 : 0;
     tint(model, Math.max(light, 0.6), g.flash > 0);
   }
-  for (const v of vehicles) {
+  for (const v of vehicles) if (shown.has(v)) {
     const model = make(v, () => vehicleModel(v.kind)), { prop, axis, wheel } = model.userData;
     model.position.y = v.showY;
     model.scale.setScalar(1);
@@ -953,22 +995,25 @@ const fight = {
 };
 
 let boards = [];
-function hang(w, h, map, x, y, z, back) {
+function hang(region, w, h, map, x, y, z, back) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
   mesh.position.set(x, y, z + (back ? 0.04 : -0.04));
   if (!back) mesh.rotation.y = Math.PI;
+  mesh.userData.region = region;
   boards.push(mesh);
   scene.add(mesh);
 }
-function hangBoards() {
-  for (const mesh of boards) {
+function unhang(region = null) { // null: all of them
+  for (const mesh of boards) if (!region || mesh.userData.region === region) {
     scene.remove(mesh);
     mesh.geometry.dispose();
     if (mesh.material.map !== theater.picture) mesh.material.map.dispose();
     mesh.material.dispose();
   }
-  boards = [];
-  for (const { x, y, z, text, color, back } of world.signs) {
+  boards = region ? boards.filter(mesh => mesh.userData.region !== region) : [];
+}
+function hangBoards(region) {
+  for (const { x, y, z, text, color, back } of region.signs) {
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), font = "bold 48px system-ui, sans-serif";
     ctx.font = font;
     canvas.width = ctx.measureText(text).width + 40;
@@ -981,10 +1026,11 @@ function hangBoards() {
     ctx.fillText(text, 20, 34);
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    hang(canvas.width / 64, 1, map, x, y, z, back);
+    hang(region, canvas.width / 64, 1, map, x, y, z, back);
   }
-  for (const { x, y, z, w, h } of world.screens) hang(w, h, theater.picture, x, y, z);
+  for (const { x, y, z, w, h } of region.screens) hang(region, w, h, theater.picture, x, y, z);
 }
+let tidied = 0; // when far away chunks were last put away
 let filmed = 0, watching = false; // when the last picture was made, and whether you're close to a screen
 function playMovie(now) {
   const away = Math.min(...world.screens.map(s => Math.hypot(s.x - player.pos[0], s.y - player.pos[1], s.z - player.pos[2])));
@@ -1024,6 +1070,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveN
 // ---------- Modes ----------
 function loadMode(next) {
   mode = next;
+  world?.close();
   world = new World(mode);
   Object.assign(player, { vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false });
   if (world.player) {
@@ -1032,14 +1079,15 @@ function loadMode(next) {
   }
   if (!world.player || blocked(world, player)) respawn();
   redrawAll();
-  hangBoards();
-  buildWaiting(300);
+  unhang();
   vehicles = loadVehicles(world);
   carrying = vehicles.find(v => v.carried) ?? null;
   lifting = null;
-  guards = makeGuards(world);
+  guards = [];
   animals = new Animals(world);
   villagers = new Villagers(world);
+  meetRegions();
+  buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
   survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
@@ -1242,7 +1290,7 @@ function step() {
   const near = ({ pos }) => Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW;
   for (const v of vehicles) if (v !== driving && !v.carried) {
     replaceVehicle(world, v, !!survival, STEP);
-    if (!v.gone && near(v)) stepVehicle(world, v, null, STEP);
+    if (!v.gone && near(v) && world.loaded(v.pos[0], v.pos[2])) stepVehicle(world, v, null, STEP);
   }
   for (const g of guards) if (near(g)) stepGuard(world, g, survival, STEP);
   survival?.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
@@ -1287,6 +1335,12 @@ renderer.setAnimationLoop(now => {
     if (place) say(`You've entered: ${place}`);
     lastPlace = place;
   }
+  world.travel(player.pos[0], player.pos[2]);
+  meetRegions();
+  if (now - tidied > 1500) {
+    tidied = now;
+    tidyChunks();
+  }
   buildWaiting(6);
   aim();
   playMovie(now);
@@ -1305,4 +1359,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; }, get chunks() { return chunks.size; } };

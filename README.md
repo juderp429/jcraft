@@ -27,11 +27,11 @@ A small 3D block-building game that runs in the browser.
 
 ## The map
 
-Every new world has a grassland, snow, desert and underwater city, one in each corner, and four villages
-between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
+The map is 8,000 blocks wide, with the border 4,000 blocks from where you start. New land is made as you travel.
+It is built from areas 320 blocks wide. Each has a grassland, snow, desert and underwater city, and four villages between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
 There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press T to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
-Eight prehistoric lands lie around the outside of the map: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
+Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
@@ -62,6 +62,7 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `physics.js`: walking into and landing on blocks
 - `blocks.js`: the list of blocks
 - `world.js`: terrain and saving
+- `mapmaker.js`: makes new land in the background
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
 - `animals.js`: the list of animals, where they live and how they move

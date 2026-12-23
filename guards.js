@@ -4,8 +4,8 @@ import { moveAxis } from "./physics.js";
 
 const HEALTH = 40, DAMAGE = 5, SPEED = 4.6, WATCH = 14; // WATCH: how far outside town it will chase enemies
 
-export function makeGuards(world) {
-  return (world.settlements ?? []).map(town => {
+export function makeGuards(settlements) {
+  return settlements.map(town => {
     const x = town.x + (town.city ? 0 : 5) + 0.5, z = town.z + 0.5, pos = [x, town.level + 1.01, z];
     return { town, home: [x, z], goal: [x, z], pos, vel: [0, 0, 0], half: 0.42, tall: 2.5, yaw: 0, walked: 0, health: HEALTH, wait: 0, hitClock: 0, swing: 0, flash: 0, grounded: false };
   });

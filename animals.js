@@ -188,7 +188,7 @@ export class Animals {
   update(player, dt, fight = null) {
     this.player = player;
     this.fight = fight;
-    this.list = this.list.filter(a => Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) < FAR + 12);
+    this.list = this.list.filter(a => Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) < FAR + 12 && this.world.loaded(a.pos[0], a.pos[2]));
     this.clock -= dt;
     if (this.clock <= 0) {
       this.clock = 0.4;

@@ -323,9 +323,9 @@ export class Survival {
     this.beaten = this.spawned = 0;
     this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.` : `Day ${this.day} begins.`);
     for (let i = 0; i < 25; i++) { // a few new berry bushes every morning
-      const x = Math.floor(Math.random() * this.world.w), z = Math.floor(Math.random() * this.world.d);
+      const [x, z] = [0, 2].map(i => Math.floor(this.player.pos[i] + (Math.random() - 0.5) * 240)); // near you
       if (Math.hypot(x - this.player.pos[0], z - this.player.pos[2]) < 3) continue;
-      const cell = this.world.addBush(x, z);
+      const cell = this.world.loaded(x, z) && this.world.addBush(x, z);
       if (cell) this.hooks.changeBlock(cell, BUSH);
     }
   }

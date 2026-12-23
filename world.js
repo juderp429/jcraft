@@ -1,5 +1,8 @@
 // The block world: terrain generation, saving, and ray casting.
 // Nothing in here knows about graphics.
+//
+// The map is a grid of square regions. A Region works in its own coordinates, from 0 to REGION, and is made when
+// somebody comes near it. World joins the regions together and remembers what the player changed.
 
 import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
@@ -25,6 +28,12 @@ export const LANDS = [
 ];
 const EDGE = 64; // how wide the ring is
 
+export const REGION = 192 + EDGE * 2; // how wide one region is
+const ACROSS = 25;                    // how many regions the map is wide, so the border is 4000 blocks from the start
+const MIDDLE = ACROSS >> 1;
+const CORE = { 1: 96, 2: 192, 3: 192, 4: REGION }; // how wide the whole map was in earlier versions
+const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+
 const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1" };
 
 export function hash(x, z, seed) {
@@ -42,35 +51,26 @@ function noise(x, z, seed) {
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
 
-export class World {
-  constructor(mode) {
-    this.mode = mode;
-    let save = null;
-    try { save = JSON.parse(localStorage.getItem(SAVE_KEYS[mode])); } catch { /* unreadable save: start fresh */ }
-    // A saved world keeps the map version it was made with, so nothing the player built moves.
-    // 1: the first small map. 2: cities and villages. 3: also stores, malls, arcades, theaters and hospitals.
-    // 4: wild plants, more kinds of tree, and the prehistoric lands around the outside.
-    if (save && (save.gen ?? 1) < 4 && !save.edits?.length) save = null;
-    this.gen = save ? save.gen ?? 1 : 4;
+class Region {
+  // gen: the map version, see World. w: how wide it is. wild: what the land looks like where regions meet, or null in the middle.
+  constructor(gen, seed, w, wild = null) {
+    this.gen = gen;
+    this.seed = seed;
+    this.w = this.d = w;
+    this.edge = gen < 4 ? 0 : EDGE;
+    this.wild = wild;
     this.signs = [];   // { x, y, z, text, color }: a sign on a wall facing -z, centred on x
     this.screens = []; // { x, y, z, w, h }: theater screens, also facing -z
-    this.w = this.d = this.gen === 1 ? 96 : this.gen < 4 ? 192 : 192 + EDGE * 2;
-    this.edge = this.gen < 4 ? 0 : EDGE;
-    this.seed = Number.isInteger(save?.seed) ? save.seed : Math.floor(Math.random() * 1e9);
-    this.player = Array.isArray(save?.player) && save.player.length === 5 && save.player.every(Number.isFinite) ? save.player : null;
-    this.progress = save?.progress ?? null; // Survival health, materials and so on
-    this.savedVehicles = save?.vehicles;
-    this.edits = new Map(); // cell index -> block, only for cells the player changed
+    this.settlements = [];
+    this.anchors = [];
+    this.lakes = [];
+    this.secrets = [];
+    if (gen > 1) this.plan();
+  }
+  build() {
     this.cells = new Uint8Array(this.w * H * this.d);
     if (this.gen === 1) this.generateOld(); else this.generate();
-    if (Array.isArray(save?.edits)) {
-      for (const [i, block] of save.edits) {
-        if (i >= 0 && i < this.cells.length && (block === 0 || BLOCKS[block])) {
-          this.cells[i] = block;
-          this.edits.set(i, block);
-        }
-      }
-    }
+    return this;
   }
 
   index(x, y, z) { return x + this.w * (z + this.d * y); }
@@ -83,14 +83,6 @@ export class World {
     if (!this.inside(x, y, z)) return true;
     const block = this.cells[this.index(x, y, z)];
     return block !== 0 && block !== WATER && block !== LAVA && !BLOCKS[block].thin;
-  }
-
-  set(x, y, z, block) {
-    // Water flows into a gap that opens right next to it.
-    if (block === 0 && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => this.get(x + a, y + b, z + c) === WATER)) block = WATER;
-    const i = this.index(x, y, z);
-    this.cells[i] = block;
-    this.edits.set(i, block);
   }
 
   palm(x, y, z) {
@@ -106,22 +98,23 @@ export class World {
   put(x, y, z, block) { if (this.inside(x, y, z)) this.cells[this.index(x, y, z)] = block; }
 
   // ---------- The big map: grassland, snow, desert and sea, with a city in each and villages between ----------
-  generate() {
-    const { w, d, seed } = this;
+  // Decides where everything goes, and sets this.terrain(x, z), which gives the ground height and biome of any place.
+  plan() {
+    const { w, seed } = this;
     this.settlements = planSettlements(this);
     const half = w / 2;
-    this.heights = new Uint8Array(w * d); // ground height where things may grow or be dug, else 0
-    this.ground = new Uint8Array(w * d);  // ground height everywhere
     const areas = [{ x: half, z: half, biome: "plains", pull: 8 }, ...this.settlements.filter(s => s.city).map(s => ({ ...s, pull: 0 }))];
     const LAND = { plains: [16, 7], snow: [18, 10], desert: [16, 5], ocean: [3, 4] }; // lowest ground, hill size
-    this.zone = new Uint8Array(w * d); // which prehistoric land each column is in: its place in LANDS + 1, or 0
-    this.anchors = [];
     if (this.edge) {
       const out = 128, sides = [[0, -out], [0, out], [-out, 0], [out, 0]];
       let side = Math.floor(hash(1, 1, seed + 320) * 4);
       for (const land of LANDS) {
         const city = this.settlements.find(s => s.city && s.biome === land.beside);
         const [a, b] = city ? [Math.sign(city.x - half) * out, Math.sign(city.z - half) * out] : sides[side++ % 4];
+        if (this.wild && hash(LANDS.indexOf(land), 7, seed + 321) < 0.55) { // farther out, much of the land between is ordinary
+          areas.push({ x: half + a, z: half + b, biome: city?.biome ?? ["plains", "snow", "desert", "ocean"][Math.floor(hash(LANDS.indexOf(land), 8, seed + 321) * 4)], pull: -16 });
+          continue;
+        }
         LAND[land.name] = [land.low, land.hills];
         this.anchors.push({ x: half + a, z: half + b, biome: land.name, land });
         areas.push({ x: half + a, z: half + b, biome: land.name, pull: -16 });
@@ -129,7 +122,8 @@ export class World {
     }
     const volcano = this.anchors.find(a => a.biome === "Volcano Land");
 
-    const terrain = (x, z) => {
+    this.volcano = volcano;
+    const terrain = this.terrain = (x, z) => {
       const wx = x + (noise(x / 14, z / 14, seed + 5) - 0.5) * 16, wz = z + (noise(x / 14, z / 14, seed + 6) - 0.5) * 16;
       const hills = noise(x / 28, z / 28, seed) * 0.75 + noise(x / 11, z / 11, seed + 1) * 0.25;
       let sum = 0, total = 0, best = -1, biome = "plains";
@@ -155,8 +149,23 @@ export class World {
       s.level = Math.max(WATER_TOP + 2, Math.round(here.h));
     }
 
+  }
+
+  generate() {
+    const { w, d, seed, volcano, terrain } = this, half = w / 2;
+    this.heights = new Uint8Array(w * d); // ground height where things may grow or be dug, else 0
+    this.ground = new Uint8Array(w * d);  // ground height everywhere
+    this.zone = new Uint8Array(w * d);    // which prehistoric land each column is in: its place in LANDS + 1, or 0
     for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) {
       let { h, biome } = terrain(x, z), room = Infinity;
+      if (this.wild) { // meet the neighbours smoothly
+        const own = ease((Math.min(x, z, w - 1 - x, d - 1 - z) + 0.5) / 30);
+        if (own < 1) {
+          const shared = this.wild(x, z);
+          h = shared.h + (h - shared.h) * own;
+          if (own + (noise(x / 6, z / 6, seed + 332) - 0.5) * 0.6 < 0.5) biome = shared.biome;
+        }
+      }
       for (const s of this.settlements) { // flatten the ground under towns
         const out = Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.half;
         room = Math.min(room, out);
@@ -165,13 +174,10 @@ export class World {
         if (out <= 2) biome = s.biome;
       }
       h = Math.round(h);
-      const place = LANDS.findIndex(l => l.name === biome), land = LANDS[place], crater = biome === "Volcano Land" && Math.hypot(x - volcano.x, z - volcano.z) < 5;
+      const place = LANDS.findIndex(l => l.name === biome), land = LANDS[place], crater = !!volcano && biome === "Volcano Land" && Math.hypot(x - volcano.x, z - volcano.z) < 5;
       if (crater) h = 33;
       this.zone[x + w * z] = place + 1;
-      const top = land?.top ? land.top : h <= WATER_TOP + 1 || biome === "desert" ? SAND : biome === "snow" ? SNOW : GRASS;
-      const under = [SAND, RED_ROCK, BLACK_ROCK].includes(top) ? top : DIRT;
-      for (let y = 0; y <= h; y++) this.put(x, y, z, y === 0 ? BEDROCK : y < h - 3 ? this.ore(x, y, z) : y < h ? under : top);
-      for (let y = h + 1; y <= WATER_TOP; y++) this.put(x, y, z, WATER);
+      this.column(x, z, h, biome);
       const pool = biome === "Volcano Land" && h < 27 && h > WATER_TOP + 1 && noise(x / 5, z / 5, seed + 331) > 0.84;
       if (crater) for (const y of [34, 35]) this.put(x, y, z, LAVA);
       if (pool) this.put(x, h, z, LAVA);
@@ -183,19 +189,32 @@ export class World {
     this.addLavaLakes();
     this.addSecretPassages();
     this.addFossils();
-    for (let x = 3; x < w - 3; x++) for (let z = 3; z < d - 3; z++) {
-      const h = this.heights[x + w * z];
-      if (!h || (Math.abs(x - half) < 9 && Math.abs(z - half) < 9)) continue;
-      const ground = this.get(x, h, z), chance = hash(x, z, seed + 2), land = LANDS[this.zone[x + w * z] - 1];
-      if (land) {
-        this.growAncient(land, x, h, z, chance);
-        continue;
-      }
-      if ((ground === GRASS && chance < 0.012) || (ground === SNOW && chance < 0.007)) this.tree(x, h + 1, z, ground === SNOW ? "pine" : this.gen >= 4 ? this.woods(x, z) : "oak");
-      else if (ground === SAND && h === WATER_TOP + 1 && chance < 0.015) this.palm(x, h + 1, z);
-      else if (ground === GRASS && hash(x, z, seed + 4) < 0.01) this.addBush(x, z);
-      else if (this.gen >= 4) this.addPlant(x, h, z, ground);
+    const rim = this.wild ? 0 : 3; // things grow right up to the next region
+    for (let x = rim; x < w - rim; x++) for (let z = rim; z < d - rim; z++) {
+      if (Math.abs(x - half) < 9 && Math.abs(z - half) < 9 && !this.wild) continue;
+      this.grow(x, z);
     }
+  }
+
+  column(x, z, h, biome, sea = true) {
+    const land = LANDS.find(l => l.name === biome);
+    const top = land?.top ? land.top : h <= WATER_TOP + 1 || biome === "desert" ? SAND : biome === "snow" ? SNOW : GRASS;
+    const under = [SAND, RED_ROCK, BLACK_ROCK].includes(top) ? top : DIRT;
+    for (let y = 0; y <= h; y++) this.put(x, y, z, y === 0 ? BEDROCK : y < h - 3 ? this.ore(x, y, z) : y < h ? under : top);
+    if (sea) for (let y = h + 1; y <= WATER_TOP; y++) this.put(x, y, z, WATER);
+  }
+
+  // Whatever grows at one place.
+  grow(x, z) {
+    const { w, d, seed } = this, h = this.heights[x + w * z];
+    if (!h) return;
+    const ground = this.get(x, h, z), chance = hash(x, z, seed + 2), land = LANDS[this.zone[x + w * z] - 1];
+    const roomy = x > 2 && z > 2 && x < w - 3 && z < d - 3; // trees need space inside the region
+    if (land) return roomy || chance >= land.trees ? this.growAncient(land, x, h, z, chance) : undefined;
+    if ((ground === GRASS && chance < 0.012) || (ground === SNOW && chance < 0.007)) { if (roomy) this.tree(x, h + 1, z, ground === SNOW ? "pine" : this.gen >= 4 ? this.woods(x, z) : "oak"); }
+    else if (ground === SAND && h === WATER_TOP + 1 && chance < 0.015) { if (roomy) this.palm(x, h + 1, z); }
+    else if (ground === GRASS && hash(x, z, seed + 4) < 0.01) this.addBush(x, z);
+    else if (this.gen >= 4) this.addPlant(x, h, z, ground);
   }
 
   // Plants, trees and nests of the prehistoric lands.
@@ -253,9 +272,6 @@ export class World {
       for (let a = -5; a <= 7; a++) for (let b = -2; b <= 2; b++) this.heights[x + a + w * (z + b)] = 0;
     }
   }
-
-  // The prehistoric land at a place, or null.
-  landAt(x, z) { return this.zone && this.inside(Math.floor(x), 0, Math.floor(z)) ? LANDS[this.zone[Math.floor(x) + this.w * Math.floor(z)] - 1] ?? null : null; }
 
   // Trees of one kind grow near each other.
   woods(x, z) {
@@ -428,6 +444,214 @@ export class World {
     while (y > 0 && !this.get(x, y - 1, z)) y--;
     return y;
   }
+}
+
+// ---------- Joining regions together ----------
+// The land the player started on: the region in the middle. Worlds made with an earlier version keep their whole map
+// there, with new land around it.
+const plans = new Map();
+function middle(core, seed) {
+  const key = `${core} ${seed}`;
+  if (!plans.has(key)) {
+    plans.clear();
+    const old = new Region(core, seed, CORE[core]), rim = (REGION - CORE[core]) / 2;
+    const terrain = core > 1 ? (x, z) => old.terrain(x - rim, z - rim) : (x, z) => { // the first map had no sea, so the land rises around it
+      const h = old.oldHeight(x - rim, z - rim), out = Math.max(rim - x, x - rim - 95, rim - z, z - rim - 95, 0);
+      return { h: h + (Math.max(h, 17) - h) * ease(out / 24), biome: "plains" };
+    };
+    plans.set(key, { old, rim, terrain });
+  }
+  return plans.get(key);
+}
+
+// The land along the lines where regions meet. x and z are counted from the corner of the middle region.
+function borderland(core, seed, x, z) {
+  const hills = noise(x / 40, z / 40, seed + 700) * 7 + noise(x / 12, z / 12, seed + 701) * 2, dip = noise(x / 80, z / 80, seed + 702), climate = noise(x / 170, z / 170, seed + 703);
+  let h = 16.5 + hills - Math.max(0, dip - 0.68) * 60, biome = climate > 0.7 ? "snow" : climate < 0.28 ? "desert" : "plains";
+  const above = h - WATER_TOP;
+  if (above > -1 && above < 2.5) h = WATER_TOP + 1;
+  const out = Math.max(-x, x - REGION + 1, -z, z - REGION + 1, 0);
+  if (out < 70) { // next to the middle region, carry on from its land
+    const here = middle(core, seed).terrain(x, z);
+    h = here.h + (h - here.h) * ease(out / 70);
+    if (out + noise(x / 9, z / 9, seed + 704) * 20 < 34) biome = here.biome;
+  }
+  return { h: Math.max(2, h), biome };
+}
+
+// Makes the region in column i, row j of the map. Everything it returns uses the whole map's coordinates, except the
+// arrays with one entry per cell or column. This is also called in the background, by mapmaker.js.
+export function makeRegion({ core, seed, i, j }) {
+  const x0 = i * REGION, z0 = j * REGION, dx = x0 - MIDDLE * REGION, dz = z0 - MIDDLE * REGION;
+  let region;
+  if (i !== MIDDLE || j !== MIDDLE) region = new Region(5, Math.floor(hash(i, j, seed + 900) * 1e9), REGION, (x, z) => borderland(core, seed, x + dx, z + dz)).build();
+  else if (core === 4) region = new Region(4, seed, REGION).build();
+  else { // an older map, with new land around it
+    const { old, rim, terrain } = middle(core, seed), size = CORE[core], outside = (x, z) => x < rim || z < rim || x >= rim + size || z >= rim + size;
+    old.build();
+    region = Object.assign(Object.create(Region.prototype), { gen: 5, seed, w: REGION, d: REGION, cells: new Uint8Array(REGION * H * REGION), heights: new Uint8Array(REGION * REGION), zone: new Uint8Array(REGION * REGION), anchors: [] });
+    for (let x = 0; x < REGION; x++) for (let z = 0; z < REGION; z++) {
+      if (outside(x, z)) {
+        const { h, biome } = terrain(x, z), top = Math.round(h);
+        region.column(x, z, top, biome, core > 1);
+        region.heights[x + REGION * z] = Math.max(rim - x, rim - z, x - rim - size, z - rim - size) > 4 ? top : 0;
+      } else for (let y = 0; y < H; y++) region.put(x, y, z, old.get(x - rim, y, z - rim));
+    }
+    for (let x = 0; x < REGION; x++) for (let z = 0; z < REGION; z++) region.grow(x, z);
+    const move = o => ({ ...o, x: o.x + rim, z: o.z + rim });
+    region.settlements = old.settlements.map(s => ({ ...move(s), cellars: [] }));
+    region.signs = old.signs.map(move);
+    region.screens = old.screens.map(move);
+    region.lakes = old.lakes.map(l => ({ ...move(l), mouth: [l.mouth[0] + rim, l.mouth[1], l.mouth[2] + rim] }));
+    region.secrets = old.secrets.map(s => ({ path: s.path.map(([x, y, z]) => [x + rim, y, z + rim]) }));
+    plans.clear(); // it's big, and quick to plan again
+  }
+  const place = ({ x, z, ...rest }) => ({ ...rest, x: x + x0, z: z + z0 }), at = ([x, y, z]) => [x + x0, y, z + z0];
+  return {
+    i, j, x0, z0, cells: region.cells, zone: region.zone,
+    settlements: region.settlements.map(({ cellars, ...s }) => place(s)), signs: region.signs.map(place), screens: region.screens.map(place),
+    anchors: region.anchors.map(place), lakes: region.lakes.map(l => ({ ...place(l), mouth: at(l.mouth) })), secrets: region.secrets.map(s => ({ path: s.path.map(at) })),
+  };
+}
+
+const SOON = 150, NOW = 24, GONE = 420; // how close to a region it gets made in the background, is needed at once, and is let go
+const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets"];
+
+export class World {
+  constructor(mode) {
+    this.mode = mode;
+    let save = null;
+    try { save = JSON.parse(localStorage.getItem(SAVE_KEYS[mode])); } catch { /* unreadable save: start fresh */ }
+    // A saved world keeps the map version it was made with in the middle, so nothing the player built moves.
+    // 1: the first small map. 2: cities and villages. 3: also stores, malls, arcades, theaters and hospitals.
+    // 4: wild plants, more kinds of tree, and the prehistoric lands around the outside. 5: new land in every direction.
+    if (save && (save.gen ?? 1) < 4 && !save.edits?.length) save = null;
+    const gen = save ? save.gen ?? 1 : 5;
+    this.core = gen < 5 ? gen : save && CORE[save.core] ? save.core : 4;
+    this.w = this.d = ACROSS * REGION;
+    this.seed = Number.isInteger(save?.seed) ? save.seed : Math.floor(Math.random() * 1e9);
+    // Saves from before version 5 count from the corner of their smaller map.
+    const size = CORE[gen], shift = size ? MIDDLE * REGION + (REGION - size) / 2 : 0, move = pos => [pos[0] + shift, pos[1], pos[2] + shift];
+    this.player = Array.isArray(save?.player) && save.player.length === 5 && save.player.every(Number.isFinite) ? [...move(save.player), ...save.player.slice(3)] : null;
+    this.progress = save?.progress ?? null; // Survival health, materials and so on
+    this.savedVehicles = Array.isArray(save?.vehicles) ? save.vehicles.map(v => (v?.pos?.length === 3 ? { ...v, pos: move(v.pos), home: v.home?.pos?.length === 3 ? { ...v.home, pos: move(v.home.pos) } : undefined } : v)) : null;
+    this.parked = new Set(Array.isArray(save?.parked) ? save.parked : this.savedVehicles ? [MIDDLE + ACROSS * MIDDLE] : []); // regions whose vehicles have been put out
+    this.edits = new Map(); // cell index -> block, only for cells the player changed
+    if (Array.isArray(save?.edits)) for (const [n, block] of save.edits) {
+      if (!Number.isInteger(n) || n < 0 || !(block === 0 || BLOCKS[block])) continue;
+      const i = size ? this.index(n % size + shift, Math.floor(n / size / size), Math.floor(n / size) % size + shift) : n;
+      if (i < this.w * this.d * H) this.edits.set(i, block);
+    }
+    this.regions = new Map(); // number -> region, only the ones near the player
+    this.asked = new Set();   // being made in the background
+    this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
+    this.last = null;         // the region looked at last: usually the next one too
+    for (const list of LISTS) this[list] = [];
+    const [x, , z] = this.player ?? [this.w / 2, 0, this.d / 2];
+    this.need(x, z);
+  }
+
+  // ---------- Regions ----------
+  region(x, z) {
+    const { last } = this;
+    if (last && x >= last.x0 && z >= last.z0 && x < last.x0 + REGION && z < last.z0 + REGION) return last;
+    const found = this.regions.get(Math.floor(x / REGION) + ACROSS * Math.floor(z / REGION));
+    if (found) this.last = found;
+    return found;
+  }
+  loaded(x, z) { return !!this.region(Math.floor(x), Math.floor(z)); }
+  near(x, z, far) {
+    const list = [], from = v => Math.max(0, Math.floor((v - far) / REGION)), to = v => Math.min(ACROSS - 1, Math.floor((v + far) / REGION));
+    for (let i = from(x); i <= to(x); i++) for (let j = from(z); j <= to(z); j++) list.push([i, j]);
+    return list;
+  }
+  add(region) {
+    const key = region.i + ACROSS * region.j;
+    this.asked.delete(key);
+    if (this.regions.has(key)) return;
+    this.regions.set(key, region);
+    for (const [n, block] of this.edits) {
+      const x = n % this.w - region.x0, z = Math.floor(n / this.w) % this.d - region.z0;
+      if (x >= 0 && z >= 0 && x < REGION && z < REGION) region.cells[x + REGION * (z + REGION * Math.floor(n / this.w / this.d))] = block;
+    }
+    this.changed(region, false);
+  }
+  changed(region, gone) {
+    this.last = null;
+    this.changes.push({ region, gone });
+    for (const list of LISTS) this[list] = [...this.regions.values()].flatMap(r => r[list]);
+  }
+  // Makes the regions right around a place, if they aren't there yet. This takes a moment.
+  need(x, z) {
+    for (const [i, j] of this.near(x, z, NOW)) if (!this.regions.has(i + ACROSS * j)) this.add(makeRegion({ core: this.core, seed: this.seed, i, j }));
+  }
+  // Call often. Gets land ready before the player reaches it, and lets go of what's far behind.
+  travel(x, z) {
+    this.need(x, z);
+    for (const [i, j] of this.near(x, z, SOON)) {
+      const key = i + ACROSS * j;
+      if (this.regions.has(key) || this.asked.has(key)) continue;
+      this.asked.add(key);
+      this.maker()?.postMessage({ core: this.core, seed: this.seed, i, j });
+    }
+    const keep = new Set(this.near(x, z, GONE).map(([i, j]) => i + ACROSS * j));
+    for (const [key, region] of this.regions) if (!keep.has(key)) {
+      this.regions.delete(key);
+      this.changed(region, true);
+    }
+  }
+  maker() {
+    if (this.worker === undefined) {
+      try {
+        this.worker = new Worker(new URL("./mapmaker.js", import.meta.url), { type: "module" });
+        this.worker.onmessage = e => this.add(e.data);
+        this.worker.onerror = () => { this.worker = null; }; // then regions are made when they're needed
+      } catch { this.worker = null; }
+    }
+    return this.worker;
+  }
+  close() { this.worker?.terminate(); this.worker = null; }
+
+  // ---------- Blocks ----------
+  index(x, y, z) { return x + this.w * (z + this.d * y); }
+  inside(x, y, z) { return x >= 0 && y >= 0 && z >= 0 && x < this.w && y < H && z < this.d; }
+  get(x, y, z) {
+    if (y < 0 || y >= H) return 0;
+    const r = this.region(x, z);
+    return r ? r.cells[x - r.x0 + REGION * (z - r.z0 + REGION * y)] : 0;
+  }
+  // The sides and floor of the world, and land that isn't ready yet, act as invisible walls.
+  solid(x, y, z) {
+    if (y >= H) return x < 0 || z < 0 || x >= this.w || z >= this.d;
+    if (y < 0 || !this.region(x, z)) return true;
+    const block = this.get(x, y, z);
+    return block !== 0 && block !== WATER && block !== LAVA && !BLOCKS[block].thin;
+  }
+  put(x, y, z, block) {
+    const r = y >= 0 && y < H && this.region(x, z);
+    if (r) r.cells[x - r.x0 + REGION * (z - r.z0 + REGION * y)] = block;
+  }
+  set(x, y, z, block) {
+    // Water flows into a gap that opens right next to it.
+    if (block === 0 && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => this.get(x + a, y + b, z + c) === WATER)) block = WATER;
+    this.put(x, y, z, block);
+    this.edits.set(this.index(x, y, z), block);
+  }
+  // Lowest standing height at a column that is above every block in it.
+  surface(x, z) {
+    let y = H;
+    while (y > 0 && !this.get(x, y - 1, z)) y--;
+    return y;
+  }
+  addBush(x, z) { return Region.prototype.addBush.call(this, x, z); }
+
+  // The prehistoric land at a place, or null.
+  landAt(x, z) {
+    x = Math.floor(x);
+    z = Math.floor(z);
+    const r = this.region(x, z);
+    return r?.zone ? LANDS[r.zone[x - r.x0 + REGION * (z - r.z0)] - 1] ?? null : null;
+  }
 
   // Step cell by cell along a ray to the first block. `normal` points out of the face that was hit.
   // `past` looks past things you can walk through, such as plants.
@@ -451,7 +675,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: this.gen, seed: this.seed, player, progress, vehicles, edits: [...this.edits] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], edits: [...this.edits] }));
       return true;
     } catch { return false; }
   }

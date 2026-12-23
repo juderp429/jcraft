@@ -53,9 +53,11 @@ const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKIN
 export class Villagers {
   constructor(world) {
     this.world = world;
-    this.towns = (world.settlements ?? []).map(town => ({ town, people: null }));
+    this.towns = [];
     this.list = [];
   }
+  arrive(towns) { this.towns.push(...towns.map(town => ({ town, people: null }))); }
+  leave(towns) { this.towns = this.towns.filter(home => !towns.includes(home.town)); }
 
   // Can someone stand with their feet in this cell?
   free(x, y, z) {
@@ -213,7 +215,7 @@ export class Villagers {
     let planned = false; // only one person works out a way each time, to keep things quick
     for (const home of this.towns) {
       const { town } = home;
-      if (Math.max(Math.abs(player.pos[0] - town.x), Math.abs(player.pos[2] - town.z)) > town.half + NEARBY) continue;
+      if (Math.max(Math.abs(player.pos[0] - town.x), Math.abs(player.pos[2] - town.z)) > town.half + NEARBY || !this.world.loaded(town.x, town.z)) continue;
       if (!home.people) this.settle(home);
       for (const v of home.people) {
         this.list.push(v);
