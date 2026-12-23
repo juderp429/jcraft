@@ -1,0 +1,181 @@
+// Everything you can drive, fly or sail: where they're parked and how they move.
+
+import { WATER, LAVA, WATER_TOP } from "./world.js";
+import { blocked, moveAxis } from "./physics.js";
+
+// half and tall are the size used for bumping into things. burn: seconds of driving per piece of coal in Survival.
+// air: can fly. hover: flies without needing speed. sea: floats. dives: can go under water, and keeps you dry.
+export const KINDS = {
+  car: { name: "car", speed: 14, power: 9, turn: 2.2, half: 0.85, tall: 1.4, seat: 0.3, back: 6.5, burn: 20 },
+  bus: { name: "bus", speed: 10, power: 5, turn: 1.5, half: 0.95, tall: 2.6, seat: 0.7, back: 9.5, burn: 25 },
+  truck: { name: "truck", speed: 11, power: 6, turn: 1.6, half: 0.95, tall: 2.3, seat: 0.7, back: 9, burn: 20 },
+  plane: { name: "plane", speed: 22, power: 8, turn: 1.3, half: 0.9, tall: 1.6, seat: 0.4, back: 10, burn: 10, air: true },
+  helicopter: { name: "helicopter", speed: 14, power: 9, turn: 1.8, half: 0.9, tall: 2.2, seat: 0.4, back: 9, burn: 10, air: true, hover: true },
+  boat: { name: "boat", speed: 11, power: 6, turn: 1.7, half: 0.9, tall: 1, seat: 0.1, back: 7, sea: true }, // rowed, so it needs no coal
+  racecar: { name: "race car", speed: 23, power: 15, turn: 2.4, half: 0.85, tall: 1.1, seat: 0.1, back: 6.5, burn: 12 },
+  motorbike: { name: "motorbike", speed: 17, power: 13, turn: 2.8, half: 0.4, tall: 1.4, seat: 0.4, back: 5, burn: 30 },
+  police: { name: "police car", speed: 17, power: 11, turn: 2.3, half: 0.85, tall: 1.5, seat: 0.3, back: 6.5, burn: 20 },
+  firetruck: { name: "fire truck", speed: 13, power: 7, turn: 1.6, half: 0.95, tall: 2.4, seat: 0.7, back: 9.5, burn: 20 },
+  ambulance: { name: "ambulance", speed: 14, power: 8, turn: 1.8, half: 0.95, tall: 2.3, seat: 0.6, back: 8, burn: 20 },
+  balloon: { name: "hot-air balloon", speed: 5, power: 3, turn: 1, half: 0.8, tall: 1.1, seat: 0.1, back: 14, burn: 20, air: true, hover: true },
+  cruise: { name: "cruise ship", speed: 9, power: 3, turn: 0.7, half: 2.4, tall: 4.5, seat: 3, back: 19, burn: 15, sea: true },
+  submarine: { name: "submarine", speed: 9, power: 5, turn: 1.5, half: 0.95, tall: 1.7, seat: 0, back: 9, burn: 20, sea: true, dives: true },
+};
+const TAKEOFF = 10, CEILING = 70, START_FUEL = 45;
+export const STRONG = 100;    // condition of a vehicle in perfect shape
+const REPLACE_TIME = 20;      // seconds until a wrecked vehicle is back at its parking spot
+const ABANDON_TIME = 60;      // the same, for one left behind with no fuel
+
+function make(kind, pos, yaw, fuel = START_FUEL, home = { pos: [...pos], yaw }, condition = STRONG, gone = 0) {
+  const { half, tall } = KINDS[kind];
+  return { kind, pos, yaw, fuel, home, condition, gone, empty: 0, half, tall, vel: [0, 0, 0], speed: 0, grounded: false, spin: 0, showY: pos[1] };
+}
+
+export function loadVehicles(world) {
+  const list = [];
+  if (Array.isArray(world.savedVehicles)) {
+    for (const v of world.savedVehicles)
+      if (KINDS[v?.kind] && v.pos?.length === 3 && [...v.pos, v.yaw, v.fuel].every(Number.isFinite)) list.push(make(v.kind, v.pos, v.yaw, v.fuel, v.home?.pos?.length === 3 ? v.home : undefined, v.condition ?? STRONG, v.gone ?? 0));
+    return list;
+  }
+  const park = (kind, x, z, yaw = 0) => {
+    let y = 0;
+    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) y = Math.max(y, world.surface(x + a, z + b));
+    list.push(make(kind, [x + 0.5, y + 0.01, z + 0.5], yaw));
+  };
+  const mid = world.w / 2, side = Math.PI / 2;
+  park("car", mid + 3, mid);
+  if (!world.settlements) {
+    park("helicopter", mid - 4, mid);
+    park("racecar", mid, mid + 5);
+  }
+  for (const { x, z, city, biome, half } of world.settlements ?? []) {
+    if (!city) {
+      park("car", x + 11, z, side);
+      park("motorbike", x - 11, z, -side);
+      park("balloon", x, z + 14);
+    }
+    else if (biome === "ocean") {
+      const float = (kind, a, b, down = 0) => list.push(make(kind, [a + 0.5, WATER_TOP + 0.8 - down, b + 0.5], 0));
+      for (const b of [-8, 8]) float("boat", x, z + b);
+      for (const b of [-18, 18]) float("submarine", x, z + b, 0.7);
+      const spot = openWater(world, x, z, 7);
+      if (spot) float("cruise", ...spot);
+    } else {
+      park("car", x - 9, z, side);
+      park("bus", x + 9, z, -side);
+      park("truck", x, z + 10);
+      park("helicopter", x, z - 10);
+      park("racecar", x - 18, z, side);
+      park("police", x + 18, z, -side);
+      park("firetruck", x, z + 19);
+      park("ambulance", x, z - 20);
+      park("plane", x - half + 1, z + half - 4); // at the end of a long straight road
+    }
+  }
+  return list;
+}
+
+// The nearest stretch of open sea with `room` clear blocks all around.
+function openWater(world, x, z, room) {
+  let best = null, least = Infinity;
+  for (let a = room; a < world.w - room; a += 3) for (let b = room; b < world.d - room; b += 3) {
+    const away = Math.hypot(a - x, b - z);
+    if (away >= least) continue;
+    let open = true;
+    for (let i = -room; i <= room && open; i++) for (let j = -room; j <= room && open; j++) open = world.surface(a + i, b + j) === WATER_TOP + 1;
+    if (open) { best = [a, b]; least = away; }
+  }
+  return best;
+}
+
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone }) => ({ kind, pos, yaw, fuel, home, condition, gone }));
+
+export function damageVehicle(v, amount) {
+  v.condition = Math.max(0, v.condition - amount);
+  v.flash = 0.2;
+}
+
+// Counts down while a wreck is gone, then parks a new one where the old one started. Call for every vehicle nobody is driving.
+export function replaceVehicle(world, v, burnsFuel, dt) {
+  if (!v.gone) {
+    v.empty = burnsFuel && KINDS[v.kind].burn && v.fuel <= 0 ? v.empty + dt : 0;
+    if (v.condition <= 0) v.gone = REPLACE_TIME;
+    else if (v.empty > ABANDON_TIME) v.gone = dt;
+    else return;
+  }
+  v.gone -= dt;
+  if (v.gone > 0) return;
+  Object.assign(v, make(v.kind, [...v.home.pos], v.home.yaw, START_FUEL, v.home));
+  while (blocked(world, v) && v.pos[1] < CEILING) v.pos[1]++; // something was built there
+  v.showY = v.pos[1];
+}
+
+export const inWater = (world, body, up) => world.get(Math.floor(body.pos[0]), Math.floor(body.pos[1] + up), Math.floor(body.pos[2])) === WATER;
+
+// controls: { go, steer, lift } from -1 to 1, or null when nobody is driving. Returns how far it turned.
+export function stepVehicle(world, v, controls, dt) {
+  const kind = KINDS[v.kind], wet = inWater(world, v, 0.4);
+  const { go = 0, steer = 0, lift = 0 } = controls ?? {};
+  const flying = kind.air && !v.grounded;
+
+  let top = kind.speed;
+  if (kind.sea ? !inWater(world, v, -0.3) : wet) top *= 0.2; // cars crawl in water, boats on land
+  const want = go > 0 ? top : go < 0 ? (v.kind === "plane" && flying ? TAKEOFF : -top * 0.4) : v.kind === "plane" && flying && controls ? Math.max(v.speed, 0) : 0;
+  const change = kind.power * (go ? 1 : 0.8) * (Math.abs(v.speed) > top ? 4 : 1) * dt;
+  v.speed += Math.max(-change, Math.min(change, want - v.speed));
+
+  // Turning needs some speed, except in a hovering helicopter.
+  const grip = kind.hover && flying ? 1 : Math.max(-1, Math.min(1, v.speed / 4));
+  const turned = -steer * kind.turn * grip * dt;
+  v.yaw += turned;
+  v.vel[0] = -Math.sin(v.yaw) * v.speed;
+  v.vel[2] = -Math.cos(v.yaw) * v.speed;
+
+  const ease = 1 - Math.exp(-dt * 4);
+  if (kind.dives && inWater(world, v, 0)) {
+    const want = !controls || (lift > 0 && !inWater(world, v, 1)) ? 0 : lift * 4; // stops with its top just above the sea
+    v.vel[1] += (want - v.vel[1]) * ease;
+    if (v.vel[1] > 0 && !inWater(world, v, 1)) v.vel[1] = 0;
+  } else if (kind.sea && inWater(world, v, -0.3)) v.vel[1] = inWater(world, v, 0.35) ? 2 : 0;
+  else if (kind.hover && controls) v.vel[1] += ((flying || lift > 0 ? lift * (v.kind === "balloon" ? 4 : 7) : -6) - v.vel[1]) * ease;
+  else if (v.kind === "plane" && controls && v.speed >= TAKEOFF - 0.5) v.vel[1] += ((flying || lift > 0 ? lift * 7 : -6) - v.vel[1]) * ease;
+  else if (kind.air) v.vel[1] += (-6 - v.vel[1]) * ease; // drifts down gently without power
+  else v.vel[1] = Math.max(v.vel[1] - 26 * dt, wet ? -3 : -30);
+  if (v.pos[1] > CEILING && v.vel[1] > 0) v.vel[1] = 0;
+
+  v.grounded = false;
+  moveAxis(world, v, 1, v.vel[1] * dt);
+  for (const axis of [0, 2]) {
+    const from = v.pos[axis], amount = v.vel[axis] * dt;
+    if (!amount || !moveAxis(world, v, axis, amount)) continue;
+    // Roll up onto a single block.
+    const flat = v.pos[axis], y = v.pos[1];
+    v.pos[axis] = from + amount;
+    v.pos[1] = Math.floor(y + 0.01) + 1.01;
+    if (kind.air && flying || kind.sea || blocked(world, v)) {
+      v.pos[axis] = flat;
+      v.pos[1] = y;
+      if (Math.abs(v.speed) > 9) { // a crash
+        damageVehicle(v, (Math.abs(v.speed) - 7) * 4);
+        v.speed *= -0.2;
+      } else v.speed *= Math.exp(-dt * 6);
+    }
+  }
+  v.flash = Math.max(0, (v.flash ?? 0) - dt);
+  if (world.get(...v.pos.map((a, i) => Math.floor(a + (i === 1 ? 0.2 : 0)))) === LAVA) damageVehicle(v, 30 * dt);
+  const gap = v.pos[1] - v.showY;
+  v.showY = Math.abs(gap) > 3 ? v.pos[1] : v.showY + gap * (1 - Math.exp(-dt * 14));
+  v.spin += dt * (controls ? 25 : 0);
+  return turned;
+}
+
+// A free spot beside the vehicle to step out onto, or null.
+export function wayOut(world, v, person) {
+  for (const [side, along, up] of [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0], [-1, 0, 1], [1, 0, 1], [0, 0, 2]]) {
+    const far = up === 2 ? 0 : v.half + 0.6, sin = Math.sin(v.yaw), cos = Math.cos(v.yaw);
+    const pos = [v.pos[0] + (cos * side + sin * along) * far, v.pos[1] + (up === 2 ? v.tall : up) + 0.02, v.pos[2] + (-sin * side + cos * along) * far];
+    if (!blocked(world, { ...person, pos })) return pos;
+  }
+  return null;
+}

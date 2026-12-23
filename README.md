@@ -8,20 +8,47 @@ A small 3D block-building game that runs in the browser.
 | --- | --- |
 | Mouse | Look around |
 | W A S D | Walk (hold Shift to run) |
-| Space | Jump |
+| Space | Jump, or swim up |
 | Left click | Break a block |
 | Right click | Place a block |
-| 1–8 or wheel | Choose a block |
-| R | Return to the start |
+| 0–9 or wheel | Choose a block |
+| R | Return to the start (Creative) |
+| C | Craft (Survival) |
+| E | Eat berries (Survival) |
+| F | Get in or out of a vehicle |
 | Esc | Pause |
 
-Your world is saved in your browser, on that computer only.
+## The map
+
+Every new world has a grassland, snow, desert and underwater city, one in each corner, and four villages
+between them, plus sandy beaches along the sea. You start in the middle. Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
+or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.
+
+There are 14 kinds of vehicle around the towns: cars, police cars, race cars, motorbikes, buses, trucks,
+fire trucks, ambulances, planes, helicopters, hot-air balloons, boats, submarines and a cruise ship. Drive with W, A, S and D.
+Aircraft and submarines go up with Space and down with Shift. In Survival they burn coal, except the rowing boats.
+Crashes, enemies and lava damage vehicles. A wrecked one comes back to its parking spot after 20 seconds.
+A stone guardian looks after each city and village and fights enemies that come near.
+
+## Modes
+
+- **Creative**: unlimited blocks and no enemies.
+- **Survival**: gather materials, craft with C and eat berries with E. Enemies attack every 5th night, a few more each time.
+  Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
+
+Each mode has its own world. Your worlds are saved in your browser, on that computer only.
 
 ## Code
 
 - `index.html`: the page, menu and hotbar
 - `game.js`: graphics, player movement and controls
+- `survival.js`: Survival rules, crafting and enemies, with the main settings at the top
+- `physics.js`: walking into and landing on blocks
 - `world.js`: block types, terrain and saving
+- `settlements.js`: cities and villages
+- `vehicles.js`: how vehicles move
+- `guards.js`: the town guardians
+- `models.js`: 3D models of enemies, guardians and vehicles
 - `textures.js`: draws the block pictures
 - `vendor/`: [three.js](https://threejs.org) 0.188.0, minified with esbuild (MIT license)
 

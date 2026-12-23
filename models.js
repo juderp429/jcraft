@@ -1,0 +1,138 @@
+// 3D models made of boxes: enemies, guardians and vehicles. All of them face -z.
+
+import * as THREE from "./vendor/three.module.min.js";
+
+const SHADES = [0.75, 0.75, 1, 0.5, 0.88, 0.88];
+// x, y, z is the middle of the box, or the middle of its top when `hang` is set, so limbs swing from there.
+function box(w, h, d, color, x, y, z, { glow = false, hang = false } = {}) {
+  const geometry = new THREE.BoxGeometry(w, h, d);
+  if (hang) geometry.translate(0, -h / 2, 0);
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(SHADES.flatMap(s => Array(12).fill(glow ? 1 : s)), 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, vertexColors: true }));
+  mesh.position.set(x, y, z);
+  mesh.userData = { color: new THREE.Color(color), glow };
+  return mesh;
+}
+function group(parts, extra = {}) {
+  const g = new THREE.Group();
+  g.add(...parts);
+  g.userData = extra;
+  return g;
+}
+
+const HURT = new THREE.Color(0xff5040);
+export function tint(model, light, hurt) {
+  model.traverse(part => {
+    if (!part.isMesh) return;
+    part.material.color.copy(hurt ? HURT : part.userData.color);
+    if (!part.userData.glow && !hurt) part.material.color.multiplyScalar(light);
+  });
+}
+export function dispose(model) {
+  model.traverse(part => { if (part.isMesh) { part.geometry.dispose(); part.material.dispose(); } });
+}
+
+export function enemyModel() {
+  const skin = 0x7d6b96, dark = 0x4a3d5e, hang = { hang: true }, glow = { glow: true };
+  const legs = [-0.13, 0.13].map(x => box(0.2, 0.7, 0.22, dark, x, 0.7, 0, hang));
+  const arms = [-0.34, 0.34].map(x => box(0.16, 0.65, 0.18, skin, x, 1.2, 0, hang));
+  return group([...legs, ...arms, box(0.5, 0.55, 0.28, dark, 0, 0.97, 0), box(0.46, 0.44, 0.44, skin, 0, 1.46, 0),
+    ...[-0.11, 0.11].map(x => box(0.1, 0.07, 0.02, 0xffd23e, x, 1.5, -0.23, glow))], { legs, arms });
+}
+
+export function guardModel() {
+  const stone = 0xb9c0c7, trim = 0x3f7fbf, hang = { hang: true }, glow = { glow: true };
+  const legs = [-0.22, 0.22].map(x => box(0.32, 0.9, 0.36, stone, x, 0.9, 0, hang));
+  const arms = [-0.58, 0.58].map(x => box(0.28, 1.15, 0.32, stone, x, 1.95, 0, hang));
+  return group([...legs, ...arms, box(0.86, 1.05, 0.5, stone, 0, 1.42, 0), box(0.9, 0.18, 0.54, trim, 0, 1.0, 0), box(0.3, 0.4, 0.04, trim, 0, 1.6, -0.27),
+    box(0.52, 0.5, 0.5, stone, 0, 2.2, 0), box(0.56, 0.12, 0.54, trim, 0, 2.48, 0),
+    ...[-0.12, 0.12].map(x => box(0.11, 0.08, 0.02, 0x7fe3ff, x, 2.22, -0.26, glow))], { legs, arms });
+}
+
+// Joins many boxes into one shape, so that a town full of vehicles still draws quickly.
+function merged(parts, extra) {
+  const meshes = [false, true].map(glow => {
+    const pos = [], color = [], index = [];
+    for (const { geometry, position, userData } of parts.filter(p => p.userData.glow === glow)) {
+      const base = pos.length / 3, points = geometry.attributes.position.array, shades = geometry.attributes.color.array, c = userData.color;
+      for (let i = 0; i < points.length; i += 3) {
+        pos.push(points[i] + position.x, points[i + 1] + position.y, points[i + 2] + position.z);
+        color.push(shades[i] * c.r, shades[i] * c.g, shades[i] * c.b);
+      }
+      for (const i of geometry.index.array) index.push(base + i);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    geometry.setIndex(index);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    mesh.userData = { color: new THREE.Color(0xffffff), glow };
+    return mesh;
+  });
+  return group(extra ? [...meshes, extra.prop] : meshes, extra);
+}
+
+const GLASS = 0x9fd3e8, BLACK = 0x26282c, LIGHT = 0xfff0b8, RED = 0xff4a3a;
+function wheels(w, front, back, size) {
+  return [-w, w].flatMap(x => [front, back].map(z => box(0.22, size, size, BLACK, x, size / 2, z)));
+}
+function lights(w, y, front, back) {
+  return [-w, w].flatMap(x => [box(0.28, 0.16, 0.04, LIGHT, x, y, front, { glow: true }), box(0.28, 0.16, 0.04, RED, x, y, back, { glow: true })]);
+}
+function carParts(body, roof) {
+  return [box(1.7, 0.55, 3.4, body, 0, 0.6, 0), box(1.5, 0.5, 1.7, GLASS, 0, 1.12, 0.2), box(1.56, 0.1, 1.76, roof, 0, 1.4, 0.2),
+    ...wheels(0.8, -1.05, 1.05, 0.6), ...lights(0.55, 0.68, -1.72, 1.72)];
+}
+function siren(y, z) {
+  return [box(0.5, 0.18, 0.25, 0xff3b30, -0.3, y, z, { glow: true }), box(0.5, 0.18, 0.25, 0x3b82f6, 0.3, y, z, { glow: true })];
+}
+const VEHICLES = {
+  car: () => merged(carParts(0xd8433b, 0xd8433b)),
+  police: () => merged([...carParts(0x2b3038, 0xf4f4f0), box(1.72, 0.4, 1.1, 0xf4f4f0, 0, 0.65, 0.15), ...siren(1.52, 0.2)]),
+  racecar: () => merged([box(1, 0.35, 4, 0x17a2b8, 0, 0.42, 0), box(1.6, 0.3, 1.5, 0x17a2b8, 0, 0.42, 0.4), box(0.5, 0.36, 0.8, BLACK, 0, 0.72, 0.3), box(1.7, 0.08, 0.5, 0xffc53d, 0, 0.3, -1.95),
+    box(1.7, 0.08, 0.5, 0xffc53d, 0, 1.05, 1.8), ...[-0.6, 0.6].map(x => box(0.08, 0.5, 0.4, BLACK, x, 0.8, 1.8)), box(0.3, 0.03, 4.02, 0xffc53d, 0, 0.6, 0),
+    ...wheels(0.82, -1.3, 1.25, 0.7), ...lights(0.35, 0.45, -2.02, 2.02)]),
+  motorbike: () => merged([box(0.3, 0.35, 1.2, 0xd8433b, 0, 0.75, 0), box(0.32, 0.12, 0.7, BLACK, 0, 0.98, 0.3), box(0.9, 0.08, 0.08, BLACK, 0, 1.2, -0.45), box(0.08, 0.6, 0.08, 0xaab0b6, 0, 0.9, -0.5),
+    box(0.18, 0.7, 0.7, BLACK, 0, 0.35, -0.8), box(0.18, 0.7, 0.7, BLACK, 0, 0.35, 0.8), box(0.2, 0.2, 0.06, LIGHT, 0, 1.05, -0.56, { glow: true }), box(0.2, 0.12, 0.06, RED, 0, 0.85, 0.66, { glow: true })]),
+  firetruck: () => merged([box(1.9, 1.5, 1.7, 0xc92a2a, 0, 1.2, -2), box(1.92, 0.55, 1.2, GLASS, 0, 1.6, -2.2), box(1.9, 1.4, 3.8, 0xc92a2a, 0, 1.15, 0.8), box(1.92, 0.2, 5.5, 0xf4f4f0, 0, 0.75, -0.05),
+    ...[-0.35, 0.35].map(x => box(0.1, 0.12, 4.4, 0xc7ccd1, x, 2.2, 0.6)), ...[-1.2, -0.4, 0.4, 1.2, 2, 2.7].map(z => box(0.8, 0.08, 0.1, 0xc7ccd1, 0, 2.2, z)),
+    ...wheels(0.86, -1.9, 1.7, 0.85), ...lights(0.65, 0.95, -2.87, 2.72), ...siren(2.02, -2)]),
+  ambulance: () => merged([box(1.8, 1, 1.3, 0xf4f4f0, 0, 0.95, -1.6), box(1.7, 0.6, 1, GLASS, 0, 1.6, -1.5), box(1.9, 1.75, 2.9, 0xf4f4f0, 0, 1.4, 0.5), box(1.92, 0.22, 2.92, 0xe03131, 0, 0.95, 0.5),
+    box(1.94, 0.7, 0.24, 0xe03131, 0, 1.7, 0.5), box(1.94, 0.24, 0.7, 0xe03131, 0, 1.7, 0.5), ...wheels(0.86, -1.45, 1.35, 0.75), ...lights(0.6, 0.85, -2.27, 1.97), ...siren(2.36, -0.6)]),
+  balloon: () => merged([box(1.3, 0.7, 1.3, 0x9a6a3a, 0, 0.35, 0), box(1.4, 0.1, 1.4, 0x7b4f28, 0, 0.72, 0), box(0.4, 0.3, 0.4, BLACK, 0, 1.9, 0), box(0.3, 0.3, 0.3, 0xffa94d, 0, 2.2, 0, { glow: true }),
+    ...[-0.6, 0.6].flatMap(x => [-0.6, 0.6].map(z => box(0.06, 2.4, 0.06, BLACK, x, 1.9, z))),
+    ...[[1.8, 0.6, 3.3, 0xe03131], [3.2, 0.8, 4, 0xffc53d], [4.2, 1.1, 4.95, 0xe03131], [4.6, 1.4, 6.2, 0x2f79c4], [4.2, 0.9, 7.35, 0xe03131], [3.2, 0.6, 8.1, 0xffc53d], [1.8, 0.4, 8.6, 0xe03131]].map(([w, h, y, c]) => box(w, h, w, c, 0, y, 0))]),
+  cruise: () => merged([box(4.6, 1.8, 13, 0xf4f4f0, 0, 0.5, 0.5), box(4.62, 0.5, 13.02, 0x1f3f77, 0, -0.1, 0.5), box(3.2, 1.7, 1.4, 0xf4f4f0, 0, 0.55, -6.6), box(1.6, 1.5, 1.2, 0xf4f4f0, 0, 0.65, -7.8),
+    ...[0, 1, 2].flatMap(i => [box(4 - i * 0.5, 0.8, 9.5 - i * 1.6, 0xf4f4f0, 0, 2 + i * 1.05, 0.9), box(4.04 - i * 0.5, 0.42, 9.1 - i * 1.6, 0x3b6ea5, 0, 2 + i * 1.05, 0.9), box(4.3 - i * 0.5, 0.12, 9.9 - i * 1.6, 0xdfe3e6, 0, 2.48 + i * 1.05, 0.9)]),
+    box(1.4, 0.25, 2.2, 0x35c0e0, 0, 4.7, -0.6), ...[1.4, 3.2].flatMap(z => [box(0.9, 1.5, 0.9, 0xe8590c, 0, 5.3, z), box(0.94, 0.3, 0.94, BLACK, 0, 6, z)]),
+    ...[-2, 0, 2, 4].flatMap(z => [-2.36, 2.36].map(x => box(0.2, 0.35, 1, 0xe8590c, x, 1.6, z))),
+    ...[-5, -3.5, -2, -0.5, 1, 2.5, 4, 5.5].flatMap(z => [-2.32, 2.32].map(x => box(0.04, 0.22, 0.4, LIGHT, x, 0.75, z, { glow: true })))]),
+  submarine: () => {
+    const prop = group([box(1.1, 0.18, 0.08, BLACK, 0, 0, 0), box(0.18, 1.1, 0.08, BLACK, 0, 0, 0)]);
+    prop.position.set(0, 0.8, 2.75);
+    return merged([box(1.5, 1.3, 4.4, 0xffc53d, 0, 0.8, 0), box(1.1, 0.95, 5.2, 0xffc53d, 0, 0.8, 0), box(0.8, 0.7, 1.2, 0xe8a81c, 0, 1.7, -0.1), box(0.1, 0.7, 0.1, BLACK, 0, 2.3, -0.3), box(0.1, 0.1, 0.35, BLACK, 0, 2.6, -0.42),
+      box(2.4, 0.1, 0.6, 0xe8a81c, 0, 0.8, 1.9), box(0.1, 1.5, 0.6, 0xe8a81c, 0, 0.9, 2.1), box(0.8, 0.6, 0.1, GLASS, 0, 0.9, -2.6),
+      ...[-1.1, 0, 1.1].flatMap(z => [-0.76, 0.76].map(x => box(0.04, 0.4, 0.4, LIGHT, x, 0.95, z, { glow: true })))], { prop, axis: "z" });
+  },
+  bus: () => merged([box(1.9, 1, 5.6, 0xf0b429, 0, 0.9, 0), box(1.84, 0.75, 5.5, GLASS, 0, 1.75, 0), box(1.9, 0.3, 5.6, 0xf0b429, 0, 2.25, 0),
+    ...[-1.7, -0.6, 0.5, 1.6].map(z => box(1.92, 0.76, 0.16, 0xf0b429, 0, 1.75, z)), ...wheels(0.86, -1.8, 1.8, 0.8), ...lights(0.65, 0.75, -2.82, 2.82)]),
+  truck: () => merged([box(1.8, 1.1, 1.6, 0x2f79c4, 0, 1.05, -1.7), box(1.7, 0.6, 1.3, GLASS, 0, 1.85, -1.7), box(1.8, 0.12, 1.5, 0x2f79c4, 0, 2.2, -1.7),
+    box(1.6, 0.25, 5, BLACK, 0, 0.55, 0), box(1.9, 1.8, 3.2, 0xe8e6df, 0, 1.55, 0.9), ...wheels(0.86, -1.7, 1.6, 0.8), ...lights(0.65, 0.8, -2.52, 2.52)]),
+  plane: () => {
+    const prop = group([box(1.7, 0.16, 0.06, BLACK, 0, 0, 0)]);
+    prop.position.set(0, 1, -2.45);
+    return merged([box(0.9, 0.9, 4.4, 0xf4f4f0, 0, 1, 0), box(0.7, 0.45, 1, GLASS, 0, 1.6, -0.5), box(6.4, 0.12, 1.1, 0xd8433b, 0, 0.95, -0.3),
+      box(2.4, 0.1, 0.7, 0xd8433b, 0, 1.2, 1.9), box(0.12, 0.9, 0.7, 0xd8433b, 0, 1.8, 1.9), box(0.3, 0.3, 0.2, BLACK, 0, 1, -2.3),
+      box(0.15, 0.5, 0.5, BLACK, -0.6, 0.25, -0.8), box(0.15, 0.5, 0.5, BLACK, 0.6, 0.25, -0.8), box(0.12, 0.6, 0.3, BLACK, 0, 0.3, 1.8), prop], { prop, axis: "z" });
+  },
+  helicopter: () => {
+    const prop = group([box(6, 0.06, 0.24, BLACK, 0, 0, 0), box(0.24, 0.06, 6, BLACK, 0, 0, 0)]);
+    prop.position.set(0, 2.3, 0);
+    return merged([box(1.6, 1.3, 2.2, 0x3f9d5a, 0, 1.15, 0), box(1.4, 0.8, 0.5, GLASS, 0, 1.3, -1.2), box(0.35, 0.35, 2.6, 0x3f9d5a, 0, 1.4, 2.2),
+      box(0.1, 0.9, 0.5, 0x3f9d5a, 0, 1.8, 3.3), box(0.16, 0.5, 0.16, BLACK, 0, 2.05, 0),
+      ...[-0.7, 0.7].flatMap(x => [box(0.1, 0.1, 2.6, BLACK, x, 0.05, 0), box(0.08, 0.45, 0.08, BLACK, x, 0.3, -0.6), box(0.08, 0.45, 0.08, BLACK, x, 0.3, 0.6)]), prop], { prop, axis: "y" });
+  },
+  boat: () => merged([box(1.6, 0.2, 3.2, 0x9a6a3a, 0, 0.1, 0.1), ...[-0.8, 0.8].map(x => box(0.14, 0.6, 3.2, 0x7b4f28, x, 0.35, 0.1)),
+    box(1.6, 0.6, 0.14, 0x7b4f28, 0, 0.35, 1.7), box(1.2, 0.6, 0.5, 0x7b4f28, 0, 0.35, -1.7), box(0.7, 0.55, 0.4, 0x7b4f28, 0, 0.4, -2.1), box(1.4, 0.1, 0.4, 0xc49a62, 0, 0.45, 0.6)]),
+};
+export const vehicleModel = kind => VEHICLES[kind]();

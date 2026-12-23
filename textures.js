@@ -2,7 +2,7 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 11;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 22;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -42,6 +42,19 @@ export function drawSheet() {
   fill(8, (x, y) => (y % 4 === 3 || x === (y >> 2) * 5 % 16 ? [134, 100, 58] : plank), 14);
   fill(9, (x, y) => (y % 4 === 3 || (x + ((y >> 2) % 2) * 4) % 8 === 7 ? [196, 188, 178] : [164, 74, 58]), 18);
   fill(10, () => (rand() < 0.4 ? [44, 44, 48] : [78, 78, 84]), 20);
+  const lumps = color => (x, y) => ([[3, 3], [10, 2], [6, 8], [12, 10], [3, 12]].some(([a, b]) => Math.abs(x - a) + Math.abs(y - b) < 3) ? color : stone);
+  fill(11, lumps([42, 42, 46]), 16);
+  fill(12, lumps([216, 160, 118]), 16);
+  fill(13, (x, y) => ([[3, 4], [11, 3], [7, 9], [13, 12], [3, 13]].some(([a, b]) => x - a >= 0 && x - a < 2 && y - b >= 0 && y - b < 2) ? [208, 44, 62] : [52, 110, 48]), 40);
+  const snow = [240, 246, 250], glassEdge = [206, 230, 238], steel = [176, 180, 184];
+  fill(14, () => snow, 10);
+  fill(15, (x, y) => ((x * 3 + y * 5) % 13 < 3 || (x - y + 16) % 9 === 0 ? [255, 206, 84] : [232, 88, 24]), 26);
+  fill(16, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 || (x + y === 9 && x > 2 && x < 7) ? glassEdge : null), 8);
+  fill(17, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? [196, 140, 60] : [255, 232, 160]), 10);
+  fill(18, (x, y) => (y === 15 || x === 15 ? [154, 158, 162] : steel), 8);
+  fill(19, () => [70, 72, 78], 14);
+  fill(20, (x, y) => (x > 6 && x < 9 && y > 4 && y < 9 ? [236, 200, 84] : x === 0 || y === 0 || x === 15 || y === 15 || y === 6 ? [84, 54, 26] : [164, 108, 50]), 12);
+  fill(21, (x, y) => ((x + y * 3) % 11 < 2 ? [84, 150, 214] : [52, 116, 192]), 10);
   return canvas;
 }
 

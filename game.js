@@ -1,14 +1,20 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { W, H, D, BLOCKS, World } from "./world.js";
+import { H, BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, World } from "./world.js";
+import { blocked, moveAxis } from "./physics.js";
+import { Survival, RECIPES, ITEMS, FULL, HITS } from "./survival.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater } from "./vehicles.js";
+import { makeGuards, stepGuard } from "./guards.js";
+import { enemyModel, guardModel, vehicleModel, tint, dispose } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
 const CHUNK = 16;              // the world is drawn in 16x16 columns
 const REACH = 6;               // how far away blocks can be touched
 const WALK = 4.6, RUN = 7.5, JUMP = 8.6, GRAVITY = 26, MAX_FALL = 40;
-const HALF = 0.3, TALL = 1.8, EYE = 1.62; // player body size
+const EYE = 1.62;              // height of the player's eyes
 const REPEAT = 0.22;           // seconds between actions while a button is held
 const SKY = 0x8fc7ea;
+const VIEW = 90;               // how far you can see, in blocks
 
 // ---------- Graphics ----------
 let renderer;
@@ -16,7 +22,7 @@ try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch (err) {
   $("note").textContent = "Your browser couldn't start 3D graphics. Try turning on hardware acceleration, or use another browser.";
-  $("play").hidden = $("reset").hidden = true;
+  $("play").hidden = $("reset").hidden = $("modes").hidden = true;
   throw err;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -24,7 +30,7 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 30, 70);
+scene.fog = new THREE.Fog(SKY, VIEW * 0.45, VIEW);
 const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 120);
 camera.rotation.order = "YXZ";
 
@@ -42,6 +48,8 @@ texture.colorSpace = THREE.SRGBColorSpace;
 texture.magFilter = texture.minFilter = THREE.NearestFilter;
 texture.generateMipmaps = false;
 const material = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, alphaTest: 0.5 });
+const waterMaterial = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false });
+const lampMaterial = new THREE.MeshBasicMaterial({ map: texture }); // stays bright at night
 
 const outline = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
@@ -51,20 +59,22 @@ outline.visible = false;
 scene.add(outline);
 
 // ---------- Turning blocks into triangles ----------
-const world = new World();
-const LEAF = BLOCKS.findIndex(b => b?.name === "Leaves");
+let world; // set by loadMode, below
+const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) ? 1 : 0));
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
 const CORNER_LIGHT = [0.5, 0.68, 0.84, 1];                 // darker where blocks meet
 
+// Returns the shapes for normal blocks, water and lamps, in the same order as MATERIALS.
+const MATERIALS = [material, waterMaterial, lampMaterial];
 function buildGeometry(cx, cz) {
-  const pos = [], uv = [], color = [], index = [];
+  const layers = MATERIALS.map(() => ({ pos: [], uv: [], color: [], index: [] }));
   const p = [0, 0, 0], q = [0, 0, 0];
   const filled = (axisU, axisV, du, dv) => {
     const n = [q[0], q[1], q[2]];
     n[axisU] += du;
     n[axisV] += dv;
-    return world.get(...n) ? 1 : 0;
+    return OPAQUE[world.get(...n)];
   };
 
   for (let y = 0; y < H; y++)
@@ -72,14 +82,15 @@ function buildGeometry(cx, cz) {
       for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
         const block = world.get(x, y, z);
         if (!block) continue;
+        const { pos, uv, color, index } = layers[block === WATER ? 1 : block === LAMP || block === LAVA ? 2 : 0];
         p[0] = x; p[1] = y; p[2] = z;
         for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
           q[0] = x; q[1] = y; q[2] = z;
           q[axis] += side ? 1 : -1;
           // Skip faces that can never be seen.
-          if (q[1] < 0 || q[0] < 0 || q[2] < 0 || q[0] >= W || q[2] >= D) continue;
+          if (q[1] < 0 || q[0] < 0 || q[2] < 0 || q[0] >= world.w || q[2] >= world.d) continue;
           const other = world.get(...q);
-          if (other && (other !== LEAF || block === LEAF)) continue;
+          if (OPAQUE[other] || other === block || (block === WATER && other)) continue;
 
           const tile = BLOCKS[block].tiles[axis === 1 ? (side ? 0 : 2) : 1];
           const u = (axis + 1) % 3, v = (axis + 2) % 3;
@@ -103,196 +114,509 @@ function buildGeometry(cx, cz) {
         }
       }
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-  geometry.setIndex(index);
-  geometry.computeBoundingSphere();
-  return geometry;
+  return layers.map(({ pos, uv, color, index }) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    geometry.setIndex(index);
+    geometry.computeBoundingSphere();
+    return geometry;
+  });
 }
 
-const chunks = new Map();
+const chunks = new Map();  // "cx,cz" -> meshes, one per material
+const waiting = new Map(); // chunks that need drawing again: "cx,cz" -> [cx, cz]
 function buildChunk(cx, cz) {
-  if (cx < 0 || cz < 0 || cx >= W / CHUNK || cz >= D / CHUNK) return;
-  const key = `${cx},${cz}`, geometry = buildGeometry(cx, cz);
-  let mesh = chunks.get(key);
-  if (mesh) {
+  const key = `${cx},${cz}`, shapes = buildGeometry(cx, cz);
+  waiting.delete(key);
+  if (!chunks.has(key)) {
+    const meshes = MATERIALS.map(m => new THREE.Mesh(undefined, m));
+    meshes[1].renderOrder = 1;
+    chunks.set(key, meshes);
+    scene.add(...meshes);
+  }
+  chunks.get(key).forEach((mesh, i) => {
     mesh.geometry.dispose();
-    mesh.geometry = geometry;
-  } else {
-    mesh = new THREE.Mesh(geometry, material);
-    chunks.set(key, mesh);
-    scene.add(mesh);
+    mesh.geometry = shapes[i];
+    mesh.visible = shapes[i].index.count > 0;
+  });
+}
+
+function redraw(cx, cz) {
+  if (cx >= 0 && cz >= 0 && cx < world.w / CHUNK && cz < world.d / CHUNK) waiting.set(`${cx},${cz}`, [cx, cz]);
+}
+function redrawAll() {
+  for (const meshes of chunks.values()) for (const mesh of meshes) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+  }
+  chunks.clear();
+  waiting.clear();
+  for (let cx = 0; cx < world.w / CHUNK; cx++) for (let cz = 0; cz < world.d / CHUNK; cz++) redraw(cx, cz);
+}
+
+// Builds waiting chunks, nearest first, until the time is used up. Far away ones wait until you get closer.
+function buildWaiting(milliseconds) {
+  const end = performance.now() + milliseconds;
+  while (waiting.size) {
+    let best = null, least = VIEW + CHUNK;
+    for (const chunk of waiting.values()) {
+      const away = Math.hypot((chunk[0] + 0.5) * CHUNK - player.pos[0], (chunk[1] + 0.5) * CHUNK - player.pos[2]);
+      if (away < least) { least = away; best = chunk; }
+    }
+    if (!best) return;
+    buildChunk(...best);
+    if (performance.now() > end) return;
   }
 }
-for (let cx = 0; cx < W / CHUNK; cx++) for (let cz = 0; cz < D / CHUNK; cz++) buildChunk(cx, cz);
 
 function changeBlock([x, y, z], block) {
   world.set(x, y, z, block);
   // Neighbouring columns share faces and corner shadows at their borders.
-  const columns = new Set();
-  for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1])
-    columns.add(`${Math.floor((x + dx) / CHUNK)},${Math.floor((z + dz) / CHUNK)}`);
-  for (const key of columns) buildChunk(...key.split(",").map(Number));
+  for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) redraw(Math.floor((x + dx) / CHUNK), Math.floor((z + dz) / CHUNK));
   save();
 }
 
 // ---------- Player ----------
-const player = { pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false };
-
-function blocked(pos) {
-  for (let x = Math.floor(pos[0] - HALF); x <= Math.floor(pos[0] + HALF); x++)
-    for (let y = Math.floor(pos[1]); y <= Math.floor(pos[1] + TALL); y++)
-      for (let z = Math.floor(pos[2] - HALF); z <= Math.floor(pos[2] + HALF); z++)
-        if (world.solid(x, y, z)) return true;
-  return false;
-}
+const player = { pos: [0, 0, 0], vel: [0, 0, 0], half: 0.3, tall: 1.8, yaw: 0, pitch: 0, grounded: false };
+let mode, survival = null; // survival is null in Creative
+let vehicles = [], guards = [], driving = null;
 
 function respawn() {
-  const x = W / 2, z = D / 2;
+  driving = null;
+  const x = world.w / 2, z = world.d / 2;
   player.pos = [x + 0.5, world.surface(x, z) + 0.01, z + 0.5];
   player.vel = [0, 0, 0];
 }
 
-if (world.player) {
-  player.pos = world.player.slice(0, 3);
-  [player.yaw, player.pitch] = world.player.slice(3);
-}
-if (!world.player || blocked(player.pos)) respawn();
-
-function moveAxis(axis, amount) {
-  const { pos, vel } = player;
-  pos[axis] += amount;
-  if (!blocked(pos)) return;
-  const low = axis === 1 ? 0 : HALF, high = axis === 1 ? TALL : HALF, gap = 0.001;
-  // Rest against the block that was hit.
-  if (amount > 0) pos[axis] = Math.floor(pos[axis] + high) - high - gap;
-  else pos[axis] = Math.floor(pos[axis] - low) + 1 + low + gap;
-  if (axis === 1 && amount < 0) player.grounded = true;
-  vel[axis] = 0;
-}
-
+const blockAt = up => world.get(Math.floor(player.pos[0]), Math.floor(player.pos[1] + up), Math.floor(player.pos[2]));
+const waterAt = up => blockAt(up) === WATER;
+const liquidAt = up => waterAt(up) || blockAt(up) === LAVA;
 const keys = new Set();
+const running = () => keys.has("ShiftLeft") || keys.has("ShiftRight");
 function stepPlayer(dt) {
   const { vel } = player;
   const forward = keys.has("KeyW") - keys.has("KeyS"), right = keys.has("KeyD") - keys.has("KeyA");
-  const speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? RUN : WALK) / (Math.hypot(forward, right) || 1);
+  const swimming = liquidAt(0.4);
+  const speed = (running() ? RUN : WALK) * (swimming ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const ease = 1 - Math.exp(-dt * (player.grounded ? 14 : 5));
   vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
   vel[2] += ((-right * sin - forward * cos) * speed - vel[2]) * ease;
-  if (keys.has("Space") && player.grounded) vel[1] = JUMP;
-  vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
+  if (swimming) {
+    const up = keys.has("Space");
+    if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
+    else vel[1] += ((up ? 4.5 : -1.8) - vel[1]) * (1 - Math.exp(-dt * 6));
+  } else {
+    if (keys.has("Space") && player.grounded) vel[1] = JUMP;
+    vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
+  }
   player.grounded = false;
-  moveAxis(1, vel[1] * dt);
-  moveAxis(0, vel[0] * dt);
-  moveAxis(2, vel[2] * dt);
+  const down = -vel[1];
+  moveAxis(world, player, 1, vel[1] * dt);
+  if (player.grounded && !swimming) survival?.fall(down, GRAVITY);
+  const hitX = moveAxis(world, player, 0, vel[0] * dt), hitZ = moveAxis(world, player, 2, vel[2] * dt);
+  player.wall = hitX || hitZ;
 }
 
-// ---------- Breaking and placing ----------
-let target = null;
+// ---------- Driving ----------
+let noFuel = 0;
+function nearbyVehicle() {
+  let best = null, least = 2.7;
+  for (const v of vehicles) {
+    if (v.gone) continue;
+    const away = Math.hypot(v.pos[0] - player.pos[0], v.pos[1] - player.pos[1], v.pos[2] - player.pos[2]) - v.half; // distance from its side
+    if (away < least) { least = away; best = v; }
+  }
+  return best;
+}
+function useVehicle() {
+  if (!driving) {
+    driving = nearbyVehicle();
+    if (!driving) return;
+    player.yaw = driving.yaw;
+    player.pitch = -0.3;
+    held = null;
+    if (survival) survival.mining = null;
+    return;
+  }
+  if (KINDS[driving.kind].air && !driving.grounded && !inWater(world, driving, 0)) return say("Land before you get out.");
+  const spot = wayOut(world, driving, player);
+  if (!spot) return say("There's no room to get out here.");
+  driving.speed = 0;
+  player.pos = spot;
+  player.vel = [0, 0, 0];
+  player.pitch = 0;
+  driving = null;
+}
+function wreck() {
+  const v = driving;
+  say(`The ${KINDS[v.kind].name} broke down! A new one will be waiting where you found it.`);
+  player.pos = wayOut(world, v, player) ?? [...v.pos];
+  player.vel = [0, 0, 0];
+  if (blocked(world, player)) respawn();
+  driving = null;
+}
+function shield() {
+  if (!driving) return false;
+  damageVehicle(driving, 6);
+  return true;
+}
+function drive(dt) {
+  const v = driving, kind = KINDS[v.kind];
+  const controls = {
+    go: keys.has("KeyW") - keys.has("KeyS"), steer: keys.has("KeyD") - keys.has("KeyA"),
+    lift: keys.has("Space") - running(),
+  };
+  if (survival && kind.burn) { // vehicles run on coal in Survival
+    if (controls.go || (kind.air && !v.grounded) || ((kind.hover || kind.dives) && controls.lift)) v.fuel -= dt;
+    if (v.fuel <= 0) {
+      if (survival.count("coal")) {
+        survival.items.coal--;
+        v.fuel += kind.burn;
+      } else {
+        v.fuel = controls.go = 0;
+        controls.lift = kind.dives ? 1 : -1;
+        if (performance.now() - noFuel > 5000) {
+          noFuel = performance.now();
+          say(`The ${kind.name} is out of fuel. Find some coal to keep going.`);
+        }
+      }
+    }
+  }
+  player.yaw += stepVehicle(world, v, controls, dt);
+  player.pos = [v.pos[0], v.pos[1] + kind.seat, v.pos[2]];
+  if (survival && Math.abs(v.speed) > 5) for (const e of [...survival.enemies]) {
+    const close = Math.hypot(e.pos[0] - v.pos[0], e.pos[2] - v.pos[2]) < v.half + 0.9 && Math.abs(e.pos[1] - v.pos[1]) < 1.8;
+    if (close && !e.stunned) {
+      survival.hit(e, Math.abs(v.speed), v);
+      damageVehicle(v, 3);
+    }
+  }
+  if (v.condition <= 0) wreck();
+}
+
+// ---------- Breaking, placing and fighting ----------
+let target = null, foe = null;
 const look = new THREE.Vector3();
 function aim() {
   camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.getWorldDirection(look);
-  target = world.raycast(camera.position.toArray(), look.toArray(), REACH);
+  if (driving) { // follow from behind, but stay in front of walls
+    const { back } = KINDS[driving.kind], from = [driving.pos[0], driving.showY + driving.tall + 0.4, driving.pos[2]];
+    const away = look.toArray().map(v => -v);
+    let room = 0;
+    while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
+    camera.position.set(...from.map((v, i) => v + away[i] * room));
+    target = foe = null;
+    outline.visible = false;
+    return;
+  }
+  const eyes = camera.position.toArray(), dir = look.toArray();
+  target = world.raycast(eyes, dir, REACH);
+  foe = survival?.enemyAt(eyes, dir, 3.5) ?? null;
+  if (foe && world.raycast(eyes, dir, foe.distance)) foe = null; // hidden behind a block
+  if (foe) target = null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
 
+function place() {
+  if (!target) return;
+  const cell = target.cell.map((c, i) => c + target.normal[i]), block = PLACEABLE[selected];
+  if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
+  const overlaps = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half
+    && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half;
+  if (overlaps(player) || survival?.enemies.some(overlaps)) return;
+  if (survival) {
+    if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
+    survival.items[block]--;
+  }
+  changeBlock(cell, block);
+}
+
+// Creative breaking, and placing in both modes: once per click, then repeating while held.
 function act(button) {
   aim();
-  if (!target) return;
-  if (button === 0) {
-    if (!BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
-  } else if (button === 2) {
-    const cell = target.cell.map((c, i) => c + target.normal[i]);
-    if (!world.inside(...cell) || world.get(...cell)) return;
-    const [x, y, z] = player.pos;
-    const inPlayer = cell[0] < x + HALF && cell[0] + 1 > x - HALF && cell[1] < y + TALL && cell[1] + 1 > y
-      && cell[2] < z + HALF && cell[2] + 1 > z - HALF;
-    if (!inPlayer) changeBlock(cell, selected + 1);
-  }
+  if (button === 2) place();
+  else if (button === 0 && !survival && target && !BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
   aim();
 }
 
 // ---------- Hotbar ----------
-const SLOTS = 8; // blocks 1 to 8; bedrock can't be placed
+const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD], SLOTS = PLACEABLE.length;
 let selected = 0;
+const counts = [];
 for (let i = 0; i < SLOTS; i++) {
-  const slot = document.createElement("div"), img = document.createElement("img"), num = document.createElement("span");
+  const slot = document.createElement("div"), img = document.createElement("img"), num = document.createElement("span"), count = document.createElement("b");
   slot.className = "slot";
-  img.src = tileImage(sheet, BLOCKS[i + 1].tiles[1]);
-  img.alt = BLOCKS[i + 1].name;
-  num.textContent = i + 1;
-  slot.append(img, num);
+  img.src = tileImage(sheet, BLOCKS[PLACEABLE[i]].tiles[1]);
+  img.alt = BLOCKS[PLACEABLE[i]].name;
+  num.textContent = i < 9 ? i + 1 : i === 9 ? 0 : "";
+  counts.push(count);
+  slot.append(img, num, count);
   $("hotbar").append(slot);
 }
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = BLOCKS[selected + 1].name;
+  $("name").textContent = BLOCKS[PLACEABLE[selected]].name;
 }
 select(0);
 
+// ---------- Survival display ----------
+let sayTimer = null;
+function say(text) {
+  $("say").textContent = text;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { $("say").textContent = ""; }, 5000);
+}
+
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+function drawHud() {
+  const near = driving ? null : nearbyVehicle();
+  let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
+  if (driving) {
+    const { air, dives, burn } = KINDS[driving.kind];
+    prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out`;
+    if (driving.kind === "plane" && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out";
+    prompt += ` · Condition ${Math.ceil(driving.condition / STRONG * 100)}%`;
+    if (survival && burn) prompt += ` · Fuel ${Math.ceil(driving.fuel + survival.count("coal") * burn)} s`;
+  }
+  setText($("prompt"), prompt);
+  if (!survival) return;
+  const s = survival;
+  counts.forEach((el, i) => {
+    const n = s.count(PLACEABLE[i]);
+    setText(el, String(n));
+    el.parentElement.classList.toggle("none", n === 0);
+  });
+  $("health").style.width = `${s.health / HITS * 100}%`;
+  $("food").style.width = `${s.food / FULL * 100}%`;
+  $("mining").style.width = `${(s.mining?.part ?? 0) * 100}%`;
+  setText($("bag"), (s.air < 19.9 ? `Air ${Math.ceil(s.air)} · ` : "") + `Coal ${s.count("coal")} · Iron ${s.count("iron")} · Berries ${s.count("berries")}`);
+  const nights = s.nextRaid - s.day;
+  if (s.raid) setText($("when"), `Night ${s.day} · ${s.raidSize - s.beaten} enemies left · Morning in ${clockText(s.secondsLeft)}`);
+  else setText($("when"), `${s.night ? "Night" : "Day"} ${s.day} · ${s.night ? "Morning" : "Night"} in ${clockText(s.secondsLeft)} · `
+    + (nights ? `Attack on night ${s.nextRaid}` : "Enemies attack tonight"));
+  $("when").classList.toggle("danger", nights === 0);
+}
+
+function drawCrafting() {
+  $("recipes").replaceChildren(...RECIPES.map(recipe => {
+    const row = document.createElement("li"), text = document.createElement("div"), name = document.createElement("strong");
+    const use = document.createElement("small"), cost = document.createElement("small"), button = document.createElement("button");
+    name.textContent = recipe.name;
+    use.textContent = recipe.use;
+    cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${ITEMS[key]} (have ${survival.count(key)})`).join(", ");
+    text.append(name, use, cost);
+    const owned = survival.owned(recipe);
+    button.textContent = owned ? "Done" : "Craft";
+    button.disabled = !survival.canCraft(recipe);
+    button.setAttribute("aria-label", `${button.textContent}: ${recipe.name}`);
+    button.addEventListener("click", () => {
+      survival.craft(recipe);
+      drawCrafting();
+      drawHud();
+      save();
+    });
+    row.append(text, button);
+    return row;
+  }));
+}
+
+// ---------- Drawing enemies, guardians and vehicles ----------
+const models = new Map(); // enemy, guardian or vehicle -> its 3D model
+function drawModels(light) {
+  const enemies = survival?.enemies ?? [], shown = new Set([...enemies, ...guards, ...vehicles]);
+  for (const [thing, model] of models) if (!shown.has(thing)) {
+    scene.remove(model);
+    dispose(model);
+    models.delete(thing);
+  }
+  const make = (thing, build) => {
+    let model = models.get(thing);
+    if (!model) {
+      model = build();
+      models.set(thing, model);
+      scene.add(model);
+    }
+    model.position.set(...thing.pos);
+    model.rotation.y = thing.yaw;
+    model.visible = Math.hypot(thing.pos[0] - camera.position.x, thing.pos[2] - camera.position.z) < VIEW;
+    return model;
+  };
+  const walk = ({ legs }, amount) => {
+    legs[0].rotation.x = amount;
+    legs[1].rotation.x = -amount;
+  };
+  for (const e of enemies) {
+    const model = make(e, enemyModel), { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
+    walk(model.userData, Math.sin(e.walked) * 0.6);
+    arms[0].rotation.x = 1.3 + hit;
+    arms[1].rotation.x = 1.3 - hit;
+    tint(model, Math.max(light, 0.6), e.flash > 0);
+  }
+  for (const g of guards) {
+    const model = make(g, guardModel), { arms } = model.userData, down = g.health <= 0, swing = Math.sin(g.walked) * 0.5;
+    walk(model.userData, down ? 0 : swing);
+    arms[0].rotation.x = g.swing ? 2.2 : -swing;
+    arms[1].rotation.x = g.swing ? 2.2 : swing;
+    model.rotation.z = down ? Math.PI / 2 : 0; // knocked out: lying on its side
+    model.position.y += down ? 0.5 : 0;
+    tint(model, Math.max(light, 0.6), g.flash > 0);
+  }
+  for (const v of vehicles) {
+    const model = make(v, () => vehicleModel(v.kind)), { prop, axis } = model.userData;
+    model.position.y = v.showY;
+    if (prop) prop.rotation[axis] = v.spin;
+    model.visible &&= !v.gone;
+    if (model.visible) tint(model, Math.max(light, 0.45), v.flash > 0);
+  }
+}
+
+const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d);
+function drawSky() {
+  const day = survival ? survival.daylight : 1, light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
+  scene.background.copy(survival?.raid ? RAID_SKY : NIGHT_SKY).lerp(DAY_SKY, day);
+  const inside = world.get(...camera.position.toArray().map(Math.floor)), under = inside === WATER || inside === LAVA;
+  if (inside === WATER) scene.background.set(0x2a6ea8).multiplyScalar(0.35 + 0.65 * day);
+  if (inside === LAVA) scene.background.set(0xd8531a);
+  scene.fog.near = under ? 4 : VIEW * 0.45;
+  scene.fog.far = inside === LAVA ? 6 : under ? 42 : VIEW;
+  scene.fog.color.copy(scene.background);
+  material.color.setRGB(light * (0.8 + 0.2 * day), light * (0.9 + 0.1 * day), light);
+  waterMaterial.color.copy(material.color);
+  return light;
+}
+
 // ---------- Saving ----------
-let erased = false;
+let saveTimer = null;
 function saveNow() {
-  clearTimeout(save.timer);
-  save.timer = null;
-  if (erased) return;
-  const ok = world.save([...player.pos, player.yaw, player.pitch]);
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page.";
 }
-function save() { save.timer ??= setTimeout(saveNow, 1000); }
+function save() { saveTimer ??= setTimeout(saveNow, 1000); }
 addEventListener("pagehide", saveNow);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 
+// ---------- Modes ----------
+function loadMode(next) {
+  mode = next;
+  world = new World(mode);
+  Object.assign(player, { vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false });
+  if (world.player) {
+    player.pos = world.player.slice(0, 3);
+    [player.yaw, player.pitch] = world.player.slice(3);
+  }
+  if (!world.player || blocked(world, player)) respawn();
+  redrawAll();
+  buildWaiting(300);
+  vehicles = loadVehicles(world);
+  guards = makeGuards(world);
+  survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield }, guards) : null;
+  document.body.classList.toggle("survival", !!survival);
+  $("say").textContent = "";
+  for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
+  $("about").textContent = survival
+    ? "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks."
+    : "Build whatever you like, with unlimited blocks and no enemies.";
+  $("play").textContent = "Play";
+  drawHud();
+  try { localStorage.setItem("jcraft-mode", mode); } catch { /* the choice just isn't remembered */ }
+}
+
+function hurt() {
+  $("hurt").classList.remove("on");
+  void $("hurt").offsetWidth; // restart the flash
+  $("hurt").classList.add("on");
+}
+function die(cause) {
+  $("cause").textContent = `${cause} You made it to day ${survival.day}. You keep your tools and buildings, but you lost half of your materials.`;
+  survival.revive();
+  respawn();
+  leaveTo("dead");
+}
+
 // ---------- Input ----------
 const canvas = renderer.domElement;
-let playing = false, held = null, heldFor = 0;
+const SCREENS = ["menu", "craft", "dead"];
+let playing = false, held = null, heldFor = 0, nextScreen = "menu";
+
+function show(screen) { for (const id of SCREENS) $(id).hidden = id !== screen; }
+function leaveTo(screen) {
+  playing = false;
+  nextScreen = screen;
+  if (document.pointerLockElement) document.exitPointerLock();
+  else show(screen);
+}
 
 async function play() {
   try {
     await canvas.requestPointerLock();
   } catch {
     // Browsers refuse for about a second after Esc.
-    $("note").textContent = "The browser needs a moment before it can capture the mouse. Click again.";
+    const text = "The browser needs a moment before it can capture the mouse. Click again.";
+    $("note").textContent = text;
+    say(text);
   }
 }
 if (!canvas.requestPointerLock || matchMedia("(hover: none) and (pointer: coarse)").matches)
   $("note").textContent = "jcraft needs a keyboard and mouse, so it won't play well on this device.";
 
-$("play").addEventListener("click", play);
+for (const button of document.querySelectorAll(".play")) button.addEventListener("click", play);
+for (const radio of document.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => {
+  saveNow();
+  loadMode(radio.value);
+});
 $("reset").addEventListener("click", () => {
-  if (!confirm("Start a new world? Everything you built in this one will be deleted.")) return;
-  erased = true;
-  World.erase();
-  location.reload();
+  if (!confirm(`Start a new ${mode} world? Everything in this one will be deleted.`)) return;
+  World.erase(mode);
+  loadMode(mode);
+  saveNow();
 });
 
 document.addEventListener("pointerlockchange", () => {
   playing = document.pointerLockElement === canvas;
-  $("menu").hidden = playing;
   keys.clear();
   held = null;
+  if (survival) survival.mining = null;
   if (playing) {
+    show(null);
+    nextScreen = "menu";
     $("note").textContent = "";
     $("play").textContent = "Keep playing";
-    $("play").blur();
-  } else saveNow();
+    document.activeElement?.blur();
+    if (survival && survival.time === 0) say("Hold left click on a tree to get wood, then press C to craft.");
+  } else {
+    if (nextScreen === "craft") drawCrafting();
+    show(nextScreen);
+    saveNow();
+  }
 });
 addEventListener("blur", () => { keys.clear(); held = null; });
 
 addEventListener("keydown", e => {
-  if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!playing) {
+    if (e.code === "KeyC" && !e.repeat && !$("craft").hidden) play();
+    return;
+  }
   if (["Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) e.preventDefault();
   keys.add(e.code);
-  const digit = /^Digit([1-8])$/.exec(e.code);
-  if (digit) select(digit[1] - 1);
-  if (e.code === "KeyR" && !e.repeat) respawn();
+  const digit = /^Digit([0-9])$/.exec(e.code);
+  if (digit) select((Number(digit[1]) || 10) - 1);
+  if (e.repeat) return;
+  if (e.code === "KeyF") useVehicle();
+  if (survival) {
+    if (e.code === "KeyC") leaveTo("craft");
+    if (e.code === "KeyE") survival.eat();
+  } else if (e.code === "KeyR") respawn();
 });
 addEventListener("keyup", e => keys.delete(e.code));
 document.addEventListener("mousemove", e => {
@@ -305,11 +629,17 @@ document.addEventListener("mousemove", e => {
 document.addEventListener("mousedown", e => {
   if (!playing) return;
   e.preventDefault();
+  if (driving) return;
   held = e.button;
   heldFor = 0;
   act(held);
+  if (held === 0 && foe) survival.strike(foe.enemy);
 });
-document.addEventListener("mouseup", e => { if (e.button === held) held = null; });
+document.addEventListener("mouseup", e => {
+  if (e.button !== held) return;
+  held = null;
+  if (survival) survival.mining = null;
+});
 document.addEventListener("contextmenu", e => e.preventDefault());
 let lastWheel = 0;
 document.addEventListener("wheel", e => {
@@ -320,20 +650,47 @@ document.addEventListener("wheel", e => {
 
 // ---------- Main loop ----------
 const STEP = 1 / 120; // small fixed steps, so nobody falls through the floor
-let last = performance.now(), spare = 0;
+let last = performance.now(), spare = 0, sinceSave = 0;
+function step() {
+  if (driving) drive(STEP); else stepPlayer(STEP);
+  const near = ({ pos }) => Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW;
+  for (const v of vehicles) if (v !== driving) {
+    replaceVehicle(world, v, !!survival, STEP);
+    if (!v.gone && near(v)) stepVehicle(world, v, null, STEP);
+  }
+  for (const g of guards) if (near(g)) stepGuard(world, g, survival, STEP);
+  survival?.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
+}
+let remembered = null;
+try { remembered = localStorage.getItem("jcraft-mode"); } catch { /* use the default */ }
+loadMode(remembered === "survival" ? "survival" : "creative");
+
 renderer.setAnimationLoop(now => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
   if (playing) {
-    for (spare += dt; spare >= STEP; spare -= STEP) stepPlayer(STEP);
-    if (held !== null && (heldFor += dt) >= REPEAT) {
+    // Dying or opening a screen part-way through stops the clock.
+    for (spare += dt; spare >= STEP && playing; spare -= STEP) step();
+    if (held === 0 && survival && playing) {
+      if (foe) {
+        survival.mining = null;
+        survival.strike(foe.enemy);
+      } else survival.mine(target, dt);
+    } else if (held !== null && (heldFor += dt) >= REPEAT) {
       heldFor = 0;
       act(held);
     }
+    if (survival && (sinceSave += dt) > 10) {
+      sinceSave = 0;
+      save();
+    }
   }
+  buildWaiting(6);
   aim();
+  drawModels(drawSky());
+  drawHud();
   renderer.render(scene, camera);
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { world, player, get target() { return target; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get target() { return target; }, get foe() { return foe; } };
