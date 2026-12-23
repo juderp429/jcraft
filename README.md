@@ -32,6 +32,7 @@ Press T to play arcade machines, trade at counters and heal at first-aid station
 Eight prehistoric lands lie around the outside of the map: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
+People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 Theaters show six 3D movies: sit close to hear the soundtrack, and press T on the screen to change the movie.
 Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
 or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.
@@ -68,6 +69,7 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `furniture.js`: shapes of beds, fridges, phones and so on
 - `music.js`: the soundtrack, made up as you play
 - `fun.js`: instruments and the arcade game
+- `villagers.js`: the people in cities and villages, what they do all day, and their pets
 - `movies.js`: the six theater movies, filmed live with the game's 3D models
 - `textures.js`: draws the block pictures
 - `vendor/`: [three.js](https://threejs.org) 0.188.0, minified with esbuild (MIT license)

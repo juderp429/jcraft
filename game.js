@@ -9,8 +9,9 @@ import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
 import { getAudio, tunePlaying, playTune, startArcade, stopArcade } from "./fun.js";
 import { Theater, MOVIES } from "./movies.js";
+import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
-import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel } from "./models.js";
+import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, heldModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
@@ -223,7 +224,7 @@ function changeBlock([x, y, z], block) {
 // ---------- Player ----------
 const player = { pos: [0, 0, 0], vel: [0, 0, 0], half: 0.3, tall: 1.8, yaw: 0, pitch: 0, grounded: false };
 let mode, survival = null; // survival is null in Creative
-let vehicles = [], guards = [], driving = null, animals = null;
+let vehicles = [], guards = [], driving = null, animals = null, villagers = null;
 let inside = false; // looking out from the driver's seat
 
 function respawn() {
@@ -341,7 +342,7 @@ function drive(dt) {
 }
 
 // ---------- Breaking, placing and fighting ----------
-let target = null, foe = null, pet = null;
+let target = null, foe = null, pet = null, person = null;
 const look = new THREE.Vector3();
 function aim() {
   camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
@@ -349,7 +350,7 @@ function aim() {
   camera.getWorldDirection(look);
   if (driving && inside) {
     camera.position.set(driving.pos[0], driving.showY + Math.max(1.1, driving.tall * 0.8), driving.pos[2]);
-    target = foe = pet = null;
+    target = foe = pet = person = null;
     outline.visible = false;
     return;
   }
@@ -359,7 +360,7 @@ function aim() {
     let room = 0;
     while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
     camera.position.set(...from.map((v, i) => v + away[i] * room));
-    target = foe = pet = null;
+    target = foe = pet = person = null;
     outline.visible = false;
     return;
   }
@@ -370,7 +371,10 @@ function aim() {
   if (foe) target = null;
   pet = foe ? null : animals.at(eyes, dir, 7);
   if (pet && world.raycast(eyes, dir, Math.max(0.1, pet.distance - 0.3))) pet = null;
-  if (pet) target = null;
+  person = foe ? null : villagers.at(eyes, dir, 4);
+  if (person && world.raycast(eyes, dir, Math.max(0.1, person.distance - 0.4))) person = null;
+  if (person && (!pet || person.distance < pet.distance)) pet = null; else person = null;
+  if (pet || person) target = null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
@@ -439,6 +443,7 @@ const PET_WORDS = { quad: "loves it", bird: "ruffles its feathers", fish: "swims
 // The T key: pet the animal, or use the thing, that you're pointing at. Otherwise open the nearest vehicle's storage.
 function useThing() {
   if (driving) return openCargo();
+  if (person) return say(villagers.talk(person.person));
   if (pet) {
     const { species, type } = pet.animal;
     pet.animal.happy = 3;
@@ -454,7 +459,7 @@ function place() {
   if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
   const overlaps = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half
     && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half;
-  if (overlaps(player) || survival?.enemies.some(overlaps)) return;
+  if (overlaps(player) || survival?.enemies.some(overlaps) || villagers.list.some(overlaps)) return;
   if (survival) {
     if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
     survival.items[block]--;
@@ -543,6 +548,7 @@ function drawHud() {
   const near = driving ? null : nearbyVehicle();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
   if (near) prompt += " · T storage";
+  if (person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
   if (!near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
   if (!near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
@@ -763,6 +769,8 @@ function drawModels(light) {
 
 // ---------- Signs and theater screens ----------
 const theater = new Theater(renderer);
+theater.sound = kind => { if (watching && playing && musicOn) music?.effect(kind); };
+
 // Animals share their shapes, so these models are only taken out of the scene, never destroyed.
 const creatures = new Map();
 function drawAnimals(light) {
@@ -784,6 +792,86 @@ function drawAnimals(light) {
     model.rotation.y = a.yaw;
     const moving = a.speed > 0.1 || a.move !== "walk";
     moveLimbs(model, a.walked, moving, a.move === "fly", a.type.size);
+  }
+}
+
+const people = new Map(); // villager -> { model, pet, act, held, screen }
+const SITTING = ["still", "read", "type"];
+function drawVillagers(light) {
+  const shown = new Set(villagers.list), bright = Math.max(light, 0.5);
+  for (const [v, look] of people) if (!shown.has(v)) {
+    scene.remove(look.model, look.screen);
+    if (look.pet) scene.remove(look.pet);
+    dispose(look.model);
+    look.screen.geometry.dispose();
+    look.screen.material.dispose();
+    people.delete(v);
+  }
+  for (const v of villagers.list) {
+    let look = people.get(v);
+    if (!look) {
+      look = { model: villagerModel(v.looks), pet: v.pet && animalModel(v.pet.type), act: undefined, held: null, screen: new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.64), new THREE.MeshBasicMaterial({ map: theater.picture })) };
+      people.set(v, look);
+      scene.add(look.model, look.screen);
+      if (look.pet) scene.add(look.pet);
+    }
+    const { model, pet, screen } = look, { legs, arms, head, hand } = model.userData, seen = Math.hypot(v.pos[0] - camera.position.x, v.pos[2] - camera.position.z) < VIEW;
+    model.visible = seen;
+    if (pet) pet.visible = seen;
+    screen.visible = seen && v.act?.name === "watch";
+    if (!seen) continue;
+    if (look.act !== v.act) {
+      if (look.held) { hand.remove(look.held); dispose(look.held); }
+      look.held = v.act?.with ? heldModel(v.act.with) : null;
+      if (look.held) hand.add(look.held);
+      look.act = v.act;
+      if (v.act?.name === "watch") { // the picture goes on the side of the TV that they're facing
+        const [x, y, z] = v.goal.block, side = v.pos[2] < z + 0.5 ? -1 : 1;
+        screen.position.set(x + 0.5, y + 0.5, z + 0.5 + side * 0.14);
+        screen.rotation.y = side < 0 ? Math.PI : 0;
+      }
+    }
+    const t = v.clock, pose = v.act ? v.act.pose : "walk", sits = v.act && (v.goal.seat || v.act.floor) && SITTING.includes(pose) || pose === "kneel" || pose === "brush";
+    model.position.set(...v.pos);
+    model.rotation.set(0, v.yaw, 0);
+    head.rotation.set(0, 0, 0);
+    let left = 0, right = 0, step = 0;
+    for (const arm of arms) arm.rotation.z = 0;
+    if (pose === "walk") { step = Math.sin(v.walked) * 0.6; left = -step; right = step; }
+    else if (pose === "read") { left = right = 1.15; head.rotation.x = -0.35; }
+    else if (pose === "type") { left = 1.2 + Math.sin(t * 11) * 0.12; right = 1.2 + Math.sin(t * 13 + 1) * 0.12; }
+    else if (pose === "stir") { right = 1.2 + Math.sin(t * 5) * 0.25; left = 0.5; arms[1].rotation.z = Math.cos(t * 5) * 0.25; }
+    else if (pose === "scrub") { left = 1.1 + Math.sin(t * 7) * 0.25; right = 1.1 - Math.sin(t * 7) * 0.25; }
+    else if (pose === "reach") right = Math.max(0, Math.sin(t * 1.4)) * 1.6;
+    else if (pose === "call") { right = 2.6; head.rotation.z = -0.12; head.rotation.x = Math.sin(t * 2.4) * 0.08; }
+    else if (pose === "pour") { right = 1.15 + Math.sin(t * 1.6) * 0.2; }
+    else if (pose === "brush") { right = 1.2 + Math.sin(t * 4) * 0.35; left = 0.6; head.rotation.x = -0.3; }
+    else if (pose === "kneel") { right = 0.9; left = 0.9; head.rotation.x = -0.4; }
+    else if (pose === "throw") right = 0.4 + Math.max(0, Math.sin(t * 2)) * 2.3;
+    else if (pose === "point") right = 1.2 + Math.max(0, Math.sin(t * 2.2)) * 0.8;
+    else if (pose === "sweep") { left = right = 0.7 + Math.sin(t * 3) * 0.25; model.rotation.y += Math.sin(t * 3) * 0.2; }
+    else if (pose === "dance") { left = 1.6 + Math.sin(t * 7) * 1.3; right = 1.6 - Math.sin(t * 7) * 1.3; step = Math.sin(t * 7) * 0.5; model.position.y += Math.abs(Math.sin(t * 7)) * 0.16; model.rotation.y += Math.sin(t * 1.7) * 1.2; }
+    else if (pose === "stretch") { const up = (1 + Math.sin(t * 5)) / 2; for (const [i, arm] of arms.entries()) arm.rotation.z = (i ? 1 : -1) * (0.2 + up * 2.5); model.position.y += up * 0.18; }
+    else if (pose === "chat") { right = Math.max(0, Math.sin(t * 2.6 + v.half)) * 0.9; left = Math.max(0, Math.sin(t * 1.9)) * 0.6; head.rotation.x = Math.sin(t * 3) * 0.08; }
+    else head.rotation.y = Math.sin(t * 0.7) * 0.25;
+    if (v.act?.with === "popcorn") { right = 1; left = Math.sin(t * 2) > 0.3 ? 1.9 : 0.9; }
+    legs[0].rotation.x = sits ? 1.5 : step;
+    legs[1].rotation.x = sits ? 1.5 : -step;
+    arms[0].rotation.x = left;
+    arms[1].rotation.x = right;
+    if (sits && !v.goal.seat) model.position.y -= 0.6; // on the floor
+    for (const leg of legs) leg.visible = pose !== "sleep";
+    if (pose === "sleep") { // on their back, tucked in, with their head on the pillow
+      model.rotation.set(Math.PI / 2, 0, 0);
+      model.position.y += 0.66 + Math.sin(t * 1.6) * 0.015;
+      model.position.z -= 1.1;
+    }
+    tint(model, bright, false);
+    if (!pet) continue;
+    pet.position.set(...v.pet.pos);
+    if (v.act?.name === "pet") pet.position.y += Math.abs(Math.sin(t * (v.act.pose === "throw" ? 5 : 3))) * (v.act.pose === "throw" ? 0.35 : 0.06);
+    pet.rotation.y = v.pet.yaw;
+    moveLimbs(pet, v.pet.walked, v.pet.moving, false, v.pet.type.size);
   }
 }
 
@@ -853,7 +941,7 @@ let filmed = 0, watching = false; // when the last picture was made, and whether
 function playMovie(now) {
   const away = Math.min(...world.screens.map(s => Math.hypot(s.x - player.pos[0], s.y - player.pos[1], s.z - player.pos[2])));
   watching = away < 9;
-  if (now - filmed < 40 || away > 40) return;
+  if (now - filmed < 40 || away > 40 && !villagers.list.some(v => v.act?.name === "watch" && Math.hypot(v.pos[0] - player.pos[0], v.pos[1] - player.pos[1], v.pos[2] - player.pos[2]) < 16)) return;
   theater.roll(Math.min(now - filmed, 100) / 1000);
   filmed = now;
 }
@@ -901,6 +989,8 @@ function loadMode(next) {
   vehicles = loadVehicles(world);
   guards = makeGuards(world);
   animals = new Animals(world);
+  villagers = new Villagers(world);
+  person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
   survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
   document.body.classList.toggle("survival", !!survival);
@@ -1134,13 +1224,17 @@ renderer.setAnimationLoop(now => {
   playMovie(now);
   playMusic();
   const light = drawSky();
-  if (playing) animals.update(player, Math.min(dt, 0.05));
+  if (playing) {
+    animals.update(player, Math.min(dt, 0.05));
+    villagers.update(player, !!survival?.night, Math.min(dt, 0.05));
+  }
   drawModels(light);
   drawAnimals(light);
+  drawVillagers(light);
   drawCockpit(light);
   drawHud();
   renderer.render(scene, camera);
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; } };

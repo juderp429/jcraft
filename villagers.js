@@ -1,0 +1,294 @@
+// The people who live in the cities and villages. Each one picks something to do, walks there, does it for a while,
+// then picks something else. Many of them have a pet that follows them around.
+
+import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
+import { SPECIES } from "./animals.js";
+
+const NAMES = "Mia Leo Zoe Max Ruby Finn Ivy Omar Luna Kai Nora Theo Aisha Sam Priya Hugo Yuki Ella Mateo Rosa Jin Clara Dev Freya Noah Amara Otis Lily Ravi Hana Felix Sofia Eli Maya Arlo Nina Tariq June Milo Dara".split(" ");
+const PETS = { Dog: ["Labrador retriever", "Beagle", "Siberian husky", "Poodle", "Dalmatian"], Cat: ["Orange tabby", "Black cat", "Calico", "Tuxedo cat"], Rabbit: ["Lop rabbit", "White rabbit"], Chicken: ["Silkie"], Duck: ["Pekin duck"], Goat: ["Pygmy goat"], Pig: ["Potbelly pig"] };
+const PET_NAMES = "Biscuit Pickles Waffles Mochi Pepper Noodle Cocoa Ziggy Peanut Sprout Bubbles Nugget Marbles Tofu Pumpkin Socks".split(" ");
+const SHIRTS = [0xd8433b, 0x3f7fbf, 0xf0b429, 0x5fae4b, 0xa06be0, 0xe88028, 0x17a2b8, 0xe878a8, 0xf4f4f0, 0x4a5568], TROUSERS = [0x2b3a67, 0x4a3a2e, 0x3a3d44, 0x6a5a48, 0x24506a];
+const SKINS = [0xf0c8a0, 0xe0a878, 0xc08050, 0x8a5a3a, 0x5c3a26], HAIRS = [0x2a1a12, 0x4a2c18, 0x8a5a2c, 0xd8b060, 0xa8482a, 0x9a9a9a, 0x18181c];
+
+// Things to do at a block. `pose` is how it looks, `with` is what they hold, `often` how much they like doing it.
+const AT_BLOCK = {
+  [TV]: { name: "watch", doing: "watching TV", often: 5, seats: [SOFA, CHAIR, ROCKING_CHAIR], pose: "still", lines: ["Shh! This is the best part.", "I've seen this one six times. I still cry when the hamster gets a hug.", "Have a seat! It's movie night."] },
+  [OVEN]: { name: "cook", doing: "cooking", often: 3, pose: "stir", with: "pan", lines: ["Soup's nearly ready!", "I'm making pancakes. Don't tell the guardian, they'll eat them all."] },
+  [SINK]: { name: "wash", doing: "washing up", often: 1.5, pose: "scrub", lines: ["So many dishes..."] },
+  [FRIDGE]: { name: "snack", doing: "looking for a snack", often: 1.5, pose: "reach", lines: ["Who finished the cheese puffs?"] },
+  [BOOKSHELF]: { name: "read", doing: "reading", often: 2.5, seats: [CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR], pose: "read", with: "book", lines: ["It's a mystery. I think the penguin did it.", "Just one more chapter."] },
+  [COMPUTER]: { name: "work", doing: "working at the computer", often: 2, seats: [SPIN_CHAIR, CHAIR], pose: "type", lines: ["I'm making a game about people who make games.", "Have you tried turning it off and on again?"] },
+  [ARCADE]: { name: "arcade", doing: "playing an arcade game", often: 3, pose: "type", lines: ["Nearly beat my best score!", "Your turn next, I promise."] },
+  [CONSOLE]: { name: "console", doing: "playing a video game", often: 3, pose: "type", lines: ["Can't talk, boss fight!"] },
+  [COUNTER]: { name: "shop", doing: "shopping", often: 2, pose: "reach", with: "bag", lines: ["Do you know if they have popcorn?", "I only came in for one thing. I have eleven."] },
+  [WASHER]: { name: "laundry", doing: "doing the laundry", often: 1, pose: "scrub", lines: ["Where does the other sock always go?"] },
+  [PHONE]: { name: "call", doing: "talking on the phone", often: 1.5, pose: "call", with: "phone", lines: ["Sorry, I'm on the phone with my grandma!"] },
+  [BUSH]: { name: "garden", doing: "watering the garden", often: 4, pose: "pour", with: "can", lines: ["The berries are coming along nicely.", "Plants like it when you sing to them."] },
+  [PIANO]: { name: "piano", doing: "playing the piano", often: 3, pose: "type", lines: ["I only know one song, but I know it really well."] },
+  [GUITAR]: { name: "guitar", doing: "playing guitar", often: 3, pose: "stir", lines: ["We're starting a band!"] },
+  [BED]: { name: "sleep", doing: "taking a nap", often: 0.6, pose: "sleep", lines: ["Zzz... five more minutes...", "Zzz... no, Mr. Whiskers... that's my sandwich..."] },
+  ...Object.fromEntries([TOY_BLOCKS, TOY_CAR, BALL, TEDDY].map(b => [b, { name: "toys", doing: "playing with toys", often: 1.5, pose: "type", floor: true, lines: ["Vroom! Beep beep!"] }])),
+};
+const AT_MOVIES = { name: "movies", doing: "watching a movie", often: 6, pose: "still", with: "popcorn", lines: ["Did you see that?!", "Shh! No spoilers.", "Want some popcorn?"] };
+const PET_CARE = [
+  { doing: "feeding", pose: "kneel", with: "bowl", lines: ["$P eats more than I do!"] },
+  { doing: "brushing", pose: "brush", with: "brush", lines: ["$P loves being brushed.", "Look how shiny $P is!"] },
+  { doing: "playing ball with", pose: "throw", lines: ["Fetch, $P! ... $P? ... Fetch?"] },
+  { doing: "petting", pose: "brush", lines: ["Who's a good friend? $P is!", "You can pet $P too, if you like."] },
+  { doing: "teaching tricks to", pose: "point", lines: ["$P, sit! ... $P, stand still! Yes! Good $P!"] },
+].map(a => ({ name: "pet", often: 7, ...a }));
+const OUTSIDE = [
+  { name: "sweep", doing: "sweeping the street", often: 1.5, pose: "sweep", with: "broom", lines: ["It was so clean until the hamster came through."] },
+  { name: "dance", doing: "dancing", often: 1.5, pose: "dance", lines: ["Dance with me!", "I made this one up. It's called the Noodle."] },
+  { name: "stretch", doing: "exercising", often: 1.5, pose: "stretch", lines: ["Ninety-eight... ninety-nine... I lost count."] },
+  { name: "look", doing: "enjoying the view", often: 1, pose: "still", lines: ["Lovely day, isn't it?", "They say there are dinosaurs past the hills."] },
+];
+const CHAT = { name: "chat", doing: "chatting", often: 4, pose: "chat", lines: ["We were just talking about you! Nice things, I promise.", "Did you know there are secret entrances to the lava lakes?"] };
+const WALKING = ["Hi! I can't stop, I'm on my way somewhere.", "Hello, neighbor!", "Nice weather for a walk."];
+
+const SPEED = 1.7, NEARBY = 58, STEPS = 5000; // STEPS: how many places to look at when working out a way
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKING_CHAIR]: -0.14 }; // where someone's feet would be
+
+export class Villagers {
+  constructor(world) {
+    this.world = world;
+    this.towns = (world.settlements ?? []).map(town => ({ town, people: null }));
+    this.list = [];
+  }
+
+  // Can someone stand with their feet in this cell?
+  free(x, y, z) {
+    const { world } = this, wet = b => b === WATER || b === LAVA;
+    return world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z) && !wet(world.get(x, y, z)) && !wet(world.get(x, y + 1, z));
+  }
+
+  // Finds everything there is to do in a town: { act, stand, seat, look }.
+  // stand is the cell to walk to, seat is where they end up if that's different, and look is what they face.
+  explore({ x, z, half, level }) {
+    const { world } = this, spots = [], sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const beside = (a, y, b) => sides.map(([i, k]) => [a + i, y, b + k]).filter(c => this.free(...c));
+    for (let y = level + 1; y < level + 27; y++) for (let b = z - half; b <= z + half; b++) for (let a = x - half; a <= x + half; a++) {
+      const act = AT_BLOCK[world.get(a, y, b)];
+      if (!act) continue;
+      const here = [a, y, b], floors = [y, y - 1]; // things on tables are one block up
+      if (act.name === "sleep") for (const stand of beside(a, y, b)) spots.push({ act, block: here, stand, seat: [a + 0.5, y, b + 0.5], look: null });
+      else {
+        if (act.seats) for (const f of floors) for (const [i, k] of sides) for (const far of [1, 2, 3]) {
+          const seat = [a + i * far, f, b + k * far], kind = world.get(...seat);
+          if (!act.seats.includes(kind) || far > 1 && act.name !== "watch") continue;
+          for (const stand of beside(...seat)) spots.push({ act, block: here, stand, seat: [seat[0] + 0.5, f + seatHeight[kind], seat[2] + 0.5], look: here });
+        }
+        for (const f of floors) for (const stand of beside(a, f, b)) spots.push({ act, block: here, stand, look: here });
+      }
+    }
+    for (const s of world.screens) if (Math.abs(s.x - x) <= half && Math.abs(s.z - z) <= half) for (const a of [-2, -1, 0, 1]) {
+      const stand = [s.x + a, s.y - 3, s.z - 4]; // the front row of seats
+      if (this.free(...stand)) spots.push({ act: AT_MOVIES, block: null, stand, seat: [stand[0] + 0.5, stand[1] - 0.61, stand[2] + 0.5], look: [stand[0], stand[1], s.z] });
+    }
+    return spots;
+  }
+
+  settle(home) {
+    const { town } = home, count = town.city ? 16 : 8;
+    home.spots = this.explore(town);
+    home.streets = []; // open places outside
+    for (let b = town.z - town.half; b <= town.z + town.half; b++) for (let a = town.x - town.half; a <= town.x + town.half; a++)
+      if (this.free(a, town.level + 1, b) && this.world.surface(a, b) === town.level + 1 && this.world.get(a, town.level, b) !== ROAD) home.streets.push([a, town.level + 1, b]);
+    home.people = [];
+    for (let i = 0; i < count; i++) {
+      const owner = i % 5 !== 4, kind = pick(Object.keys(PETS)), breed = pick(PETS[kind]);
+      const v = {
+        name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
+        looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: Math.random() < 0.2 ? pick(SHIRTS) : null },
+        pet: owner ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n))), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
+      };
+      // The first few are always busy with these, so there's plenty to see when you arrive.
+      const first = ["watch", "pet", "movies", "garden", "pet", "cook", "arcade", "watch"][i];
+      if (this.appear(v, first)) home.people.push(v);
+    }
+  }
+
+  taken(home, stand, not) { return home.people.some(p => p !== not && p.goal && p.goal.stand.every((n, i) => n === stand[i]) || p !== not && p.goal?.seat && stand.every((n, i) => Math.floor(p.goal.seat[i] + 0.5 * (i === 1)) === n)); }
+  // Two people may not share a seat or a machine, but anyone can watch the TV.
+  usable(v, spot) {
+    const same = (a, b) => a && b && a.every((n, i) => n === b[i]), share = ["watch", "movies"].includes(spot.act.name);
+    if (this.taken(v.home, spot.stand, v) || spot.block && AT_BLOCK[this.world.get(...spot.block)] !== spot.act || !this.free(...spot.stand)) return false;
+    return !v.home.people.some(p => p !== v && p.goal && (same(p.goal.seat, spot.seat) || !share && same(p.goal.block, spot.block)));
+  }
+
+  // Puts someone straight at something to do, for when they first appear or have nowhere to stand.
+  appear(v, wish) {
+    const { home } = v;
+    let choices = home.spots.filter(s => (wish ? s.act.name === wish : true) && this.usable(v, s));
+    if (choices.some(s => s.seat)) choices = choices.filter(s => s.seat);
+    const goal = choices.length && wish !== "pet" ? pick(choices) : home.streets.length ? this.outside(v, pick(home.streets), wish) : null;
+    if (!goal) return wish ? this.appear(v, null) : false;
+    v.goal = goal;
+    v.path = [];
+    v.pos = goal.stand.map((n, i) => i === 1 ? n : n + 0.5);
+    if (v.pet) v.pet.pos = [...v.pos];
+    this.begin(v);
+    return true;
+  }
+
+  outside(v, stand, wish) {
+    let act = pick(OUTSIDE);
+    if (v.pet && (wish === "pet" || Math.random() < 0.65)) act = pick(PET_CARE);
+    return { act, block: null, stand, look: null };
+  }
+
+  // Works out every place that can be walked to, and the way there.
+  reach(start) {
+    const key = c => c.join(), from = new Map([[key(start), null]]), queue = [start];
+    for (let i = 0; i < queue.length && i < STEPS; i++) {
+      const [x, y, z] = queue[i];
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const up of [0, 1, -1]) {
+        const next = [x + a, y + up, z + b];
+        if (from.has(key(next)) || !this.free(...next)) continue;
+        if (up === 1 && this.world.solid(x, y + 2, z) || up === -1 && this.world.solid(x + a, y + 1, z + b)) continue; // mind your head
+        from.set(key(next), queue[i]);
+        queue.push(next);
+        break;
+      }
+    }
+    return { cells: queue, has: c => from.has(key(c)), to: c => { const path = []; for (let at = c; at; at = from.get(key(at))) path.unshift(at); return path; } };
+  }
+
+  choose(v, night) {
+    const { home } = v, at = [Math.floor(v.pos[0]), Math.floor(v.pos[1] + 0.3), Math.floor(v.pos[2])];
+    if (!this.free(...at)) return this.appear(v);
+    const land = this.reach(at), was = v.act?.name, options = new Map(); // the name of the thing to do -> places for it
+    for (const s of home.spots) if (s.act.name !== was && land.has(s.stand) && this.usable(v, s)) options.set(s.act.name, [...(options.get(s.act.name) ?? []), s]);
+    const streets = home.streets.filter(c => Math.abs(c[0] - at[0]) + Math.abs(c[2] - at[2]) < 28 && land.has(c) && !this.taken(home, c, v));
+    if (streets.length && !night) {
+      if (v.pet && was !== "pet") options.set("pet", [0, 1].map(() => ({ act: pick(PET_CARE), block: null, stand: pick(streets), look: null })));
+      for (const act of OUTSIDE) if (act.name !== was) options.set(act.name, [{ act, block: null, stand: pick(streets), look: null }]);
+      if (was !== "chat") for (const other of home.people) {
+        if (other === v || other.path.length || !OUTSIDE.includes(other.act)) continue;
+        const [x, y, z] = other.goal.stand, near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y, z + b]).filter(c => land.has(c));
+        if (near.length) options.set("chat", [{ act: CHAT, block: null, stand: pick(near), look: other.goal.stand, friend: other }]);
+      }
+    }
+    if (!options.size) { // shut in: do something right here
+      v.goal = { ...this.outside(v, at), look: null };
+      return this.begin(v);
+    }
+    const weight = ([name, [s]]) => s.act.often * (night && name === "sleep" ? 40 : 1);
+    let roll = [...options].reduce((n, o) => n + weight(o), 0) * Math.random();
+    const places = [...options].find(o => (roll -= weight(o)) <= 0)?.[1] ?? [...options.values()][0];
+    const seated = places.filter(s => s.seat);
+    v.goal = pick(seated.length ? seated : places);
+    v.path = land.to(v.goal.stand).slice(1);
+    v.act = null;
+    if (!v.path.length) this.begin(v);
+  }
+
+  // They've arrived.
+  begin(v) {
+    const { goal } = v, { stand, seat, look, friend } = goal;
+    v.act = goal.act;
+    v.left = 14 + Math.random() * 26;
+    v.line = pick(v.act.lines);
+    if (seat) v.pos = [...seat];
+    const aim = look ? [look[0] + 0.5, look[2] + 0.5] : null;
+    if (aim && Math.hypot(aim[0] - v.pos[0], aim[1] - v.pos[2]) > 0.1) v.yaw = Math.atan2(v.pos[0] - aim[0], v.pos[2] - aim[1]);
+    if (friend && !friend.path.length && friend.act && OUTSIDE.includes(friend.act)) {
+      friend.act = CHAT;
+      friend.line = pick(CHAT.lines);
+      friend.left = v.left;
+      friend.yaw = v.yaw + Math.PI;
+    }
+    const { pet } = v;
+    if (!pet) return;
+    // Pets being looked after stand in front of their person. The others wait nearby.
+    const near = [];
+    for (const [a, b] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (this.free(stand[0] + a, stand[1], stand[2] + b)) near.push([stand[0] + a + 0.5, stand[1], stand[2] + b + 0.5]);
+    pet.spot = v.act.name === "pet" && near.length ? pick(near) : near.find(c => Math.hypot(c[0] - pet.pos[0], c[2] - pet.pos[2]) < 1.2) ?? near[0] ?? null;
+    if (v.act.name === "pet" && pet.spot) v.yaw = Math.atan2(v.pos[0] - pet.spot[0], v.pos[2] - pet.spot[2]);
+  }
+
+  update(player, night, dt) {
+    this.list = [];
+    let planned = false; // only one person works out a way each time, to keep things quick
+    for (const home of this.towns) {
+      const { town } = home;
+      if (Math.max(Math.abs(player.pos[0] - town.x), Math.abs(player.pos[2] - town.z)) > town.half + NEARBY) continue;
+      if (!home.people) this.settle(home);
+      for (const v of home.people) {
+        this.list.push(v);
+        v.clock += dt;
+        if (v.act) {
+          v.left -= dt;
+          if (night && v.act.name === "sleep") v.left = Math.max(v.left, 1);
+          if (!planned && (v.left <= 0 || !this.free(...v.goal.stand) || v.goal.block && AT_BLOCK[this.world.get(...v.goal.block)] !== v.act)) {
+            planned = true;
+            if (v.goal.seat) v.pos = v.goal.stand.map((n, i) => i === 1 ? n : n + 0.5); // get up first
+            this.choose(v, night);
+          }
+        } else if (!planned && !this.free(...v.path[0])) { // someone built in the way
+          planned = true;
+          this.choose(v, night);
+        } else this.walk(v, dt);
+        if (v.pet) this.follow(v, dt);
+      }
+    }
+  }
+
+  walk(v, dt) {
+    const [x, y, z] = v.path[0], dx = x + 0.5 - v.pos[0], dz = z + 0.5 - v.pos[2], away = Math.hypot(dx, dz), go = Math.min(away, SPEED * dt);
+    if (away > 0.01) {
+      v.pos[0] += dx / away * go;
+      v.pos[2] += dz / away * go;
+      v.yaw = turn(v.yaw, Math.atan2(-dx, -dz), dt * 9);
+    }
+    v.pos[1] += (y > v.pos[1] ? 1 : -1) * Math.min(Math.abs(y - v.pos[1]), dt * 4.5);
+    v.walked += go * 3.6;
+    if (away - go > 0.02) return;
+    v.trail = [x + 0.5, y, z + 0.5];
+    v.path.shift();
+    if (v.path.length > 1 && v.pet) v.pet.spot = v.trail;
+    if (!v.path.length) this.begin(v);
+  }
+
+  follow(v, dt) {
+    const { pet } = v, goal = pet.spot ?? v.pos, dx = goal[0] - pet.pos[0], dz = goal[2] - pet.pos[2], away = Math.hypot(dx, dz);
+    if (away > 7) pet.pos = [...goal];
+    pet.moving = away > 0.08;
+    if (pet.moving) {
+      const go = Math.min(away, SPEED * (away > 1.6 ? 1.7 : 1) * dt);
+      pet.pos[0] += dx / away * go;
+      pet.pos[2] += dz / away * go;
+      pet.yaw = turn(pet.yaw, Math.atan2(-dx, -dz), dt * 9);
+      pet.walked += go * 5;
+    } else if (v.act) pet.yaw = turn(pet.yaw, Math.atan2(pet.pos[0] - v.pos[0], pet.pos[2] - v.pos[2]), dt * 5);
+    pet.pos[1] += (goal[1] - pet.pos[1]) * Math.min(1, dt * 9);
+    if (pet.spot && v.act?.pose !== "sleep") return;
+    pet.pos[1] = Math.max(pet.pos[1], goal[1]);
+  }
+
+  // The person being pointed at, or null.
+  at(eyes, dir, reach) {
+    let best = null, least = reach;
+    for (const v of this.list) {
+      const lying = v.act?.pose === "sleep", to = [v.pos[0] - eyes[0], v.pos[1] + (lying ? 0.7 : 1) - eyes[1], v.pos[2] - eyes[2]];
+      const along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2], miss = to.map((n, i) => n - dir[i] * along);
+      if (along > 0 && along < least && Math.hypot(miss[0], miss[2]) < 0.45 && Math.abs(miss[1]) < 0.95) { least = along; best = v; }
+    }
+    return best && { person: best, distance: least };
+  }
+
+  doing(v) {
+    if (!v.act) return "out for a walk";
+    return v.act.name === "pet" ? `${v.act.doing} ${v.pet.name} the ${v.pet.type.name}` : v.act.doing;
+  }
+  talk(v) {
+    if (v.act?.name === "chat" || v.act && v.act.pose !== "sleep" && !v.goal.seat && !v.goal.look && !v.pet) v.wave = 1.5;
+    return `${v.name}: "${(v.act ? v.line : pick(WALKING)).replaceAll("$P", v.pet?.name ?? "")}"`;
+  }
+}
+
+function turn(from, to, most) {
+  const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + Math.max(-most, Math.min(most, gap));
+}

@@ -86,6 +86,44 @@ export class Music {
     source.stop(at + length);
   }
 
+  // Movie sounds.
+  effect(kind) {
+    const at = this.context.currentTime + 0.02;
+    if (kind === "roar") { this.slide("sawtooth", 190, 48, at, 1.3, 0.5, 900); this.slide("square", 130, 40, at, 1.5, 0.25, 600); this.rumble(at, 1.3, 0.5, 900); }
+    if (kind === "boom") { this.kick(at); this.slide("sine", 90, 28, at, 0.9, 0.9, 400); this.rumble(at, 1.1, 0.8, 350); }
+    if (kind === "stomp") { this.slide("sine", 80, 30, at, 0.35, 0.9, 300); this.rumble(at, 0.25, 0.4, 250); }
+    if (kind === "cheer") { this.rumble(at, 2.2, 0.28, 2600); for (let i = 0; i < 7; i++) this.slide("triangle", 380 + i * 60, 620 + i * 70, at + i * 0.09, 0.5, 0.06, 4000); }
+    if (kind === "squeak") for (const wait of [0, 0.18]) this.slide("sine", 900, 1900, at + wait, 0.13, 0.25, 6000);
+    if (kind === "siren") for (let i = 0; i < 6; i++) this.slide("square", i % 2 ? 620 : 830, i % 2 ? 620 : 830, at + i * 0.3, 0.29, 0.08, 2500);
+    if (kind === "engine") { this.slide("sawtooth", 60, 240, at, 1.8, 0.3, 1100); this.slide("sawtooth", 63, 246, at, 1.8, 0.2, 1100); }
+    if (kind === "beep") this.slide("square", 660, 660, at, 0.15, 0.12, 3000);
+    if (kind === "tada") [3, 7, 10, 15].forEach((note, i) => this.tone("sawtooth", note, at + i * 0.09, 0.9, 0.14, { cutoff: 3500, echo: true }));
+  }
+  slide(type, from, to, at, length, loud, cutoff) { // a note that slides up or down
+    const { context } = this, source = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(from, at);
+    source.frequency.exponentialRampToValueAtTime(to, at + length);
+    filter.frequency.value = cutoff;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(loud, at + Math.min(0.06, length / 4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(filter).connect(gain).connect(this.volume);
+    source.start(at);
+    source.stop(at + length);
+  }
+  rumble(at, length, loud, cutoff) { // low noise: growls, explosions and crowds
+    const { context } = this, source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
+    source.buffer = this.noise;
+    source.loop = true;
+    filter.frequency.value = cutoff;
+    gain.gain.setValueAtTime(loud, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(filter).connect(gain).connect(this.volume);
+    source.start(at);
+    source.stop(at + length);
+  }
+
   // Writes the notes for the next moment. Call often; it stays a little ahead of what you hear.
   play(mood, ahead = 0.25) {
     const now = this.context.currentTime;

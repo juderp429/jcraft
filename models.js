@@ -40,6 +40,32 @@ export function enemyModel() {
     ...[-0.11, 0.11].map(x => box(0.1, 0.07, 0.02, 0xffd23e, x, 1.5, -0.23, glow))], { legs, arms });
 }
 
+// Someone from town. `looks` says what they wear, and userData.hand is where the thing they're holding goes.
+export function villagerModel({ shirt, trousers, skin, hair, long, hat }) {
+  const hang = { hang: true };
+  const legs = [-0.12, 0.12].map(x => { const leg = box(0.2, 0.72, 0.22, trousers, x, 0.72, 0, hang); leg.add(box(0.21, 0.12, 0.27, 0x2a2420, 0, -0.66, -0.03)); return leg; });
+  const arms = [-0.34, 0.34].map(x => { const arm = box(0.15, 0.6, 0.18, shirt, x, 1.28, 0, hang); arm.add(box(0.14, 0.14, 0.17, skin, 0, -0.62, 0)); return arm; });
+  const head = group([box(0.44, 0.42, 0.42, skin, 0, 0.21, 0), box(0.48, 0.15, 0.46, hat ?? hair, 0, 0.44, 0.01), box(0.48, long ? 0.5 : 0.26, 0.1, hair, 0, long ? 0.16 : 0.28, 0.2),
+    ...[-0.1, 0.1].map(x => box(0.07, 0.09, 0.02, 0x18181c, x, 0.24, -0.22)), box(0.16, 0.04, 0.02, 0x8a3a30, 0, 0.1, -0.22), ...(hat ? [box(0.5, 0.04, 0.2, hat, 0, 0.38, -0.3)] : [])]);
+  head.position.y = 1.31;
+  const hand = new THREE.Group();
+  hand.position.set(0, -0.64, 0);
+  arms[1].add(hand);
+  return group([...legs, ...arms, box(0.5, 0.6, 0.28, shirt, 0, 1, 0), head], { legs, arms, head, hand });
+}
+const HELD = {
+  pan: () => [box(0.34, 0.08, 0.34, 0x303238, 0, -0.05, -0.2), box(0.05, 0.05, 0.3, 0x5a4030, 0, -0.03, 0.05)],
+  book: () => [box(0.36, 0.06, 0.28, 0xa83a34, -0.2, -0.06, -0.02), box(0.32, 0.03, 0.24, 0xf4f0e0, -0.2, -0.02, -0.02)],
+  bag: () => [box(0.3, 0.34, 0.2, 0xd8b888, 0, -0.22, 0), box(0.1, 0.12, 0.1, 0x5fae4b, 0.05, 0, 0)],
+  phone: () => [box(0.09, 0.2, 0.04, 0x202228, 0, 0, 0)],
+  can: () => [box(0.24, 0.26, 0.24, 0x4a9a68, 0, -0.12, -0.05), box(0.06, 0.06, 0.26, 0x4a9a68, 0, -0.04, -0.28)],
+  popcorn: () => [box(0.2, 0.24, 0.2, 0xd8433b, 0, -0.06, 0), box(0.2, 0.08, 0.2, 0xf8f0c0, 0, 0.1, 0)],
+  bowl: () => [box(0.3, 0.1, 0.3, 0x3f7fbf, 0, -0.06, -0.05), box(0.22, 0.04, 0.22, 0x8a5a34, 0, 0, -0.05)],
+  brush: () => [box(0.1, 0.06, 0.26, 0xe878a8, 0, -0.06, -0.06), box(0.08, 0.06, 0.18, 0xf4f0e0, 0, -0.11, -0.08)],
+  broom: () => [box(0.05, 1.3, 0.05, 0x9a7040, 0, -0.1, 0), box(0.34, 0.26, 0.12, 0xd8b060, 0, -0.85, 0)],
+};
+export function heldModel(kind) { return group(HELD[kind]()); }
+
 export function guardModel() {
   const stone = 0xb9c0c7, trim = 0x3f7fbf, hang = { hang: true }, glow = { glow: true };
   const legs = [-0.22, 0.22].map(x => box(0.32, 0.9, 0.36, stone, x, 0.9, 0, hang));
