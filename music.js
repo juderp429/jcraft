@@ -91,6 +91,23 @@ export class Music {
     const at = this.context.currentTime + 0.02;
     if (kind === "roar") { this.slide("sawtooth", 190, 48, at, 1.3, 0.5, 900); this.slide("square", 130, 40, at, 1.5, 0.25, 600); this.rumble(at, 1.3, 0.5, 900); }
     if (kind === "boom") { this.kick(at); this.slide("sine", 90, 28, at, 0.9, 0.9, 400); this.rumble(at, 1.1, 0.8, 350); }
+    if (kind === "twang") this.slide("triangle", 420, 150, at, 0.18, 0.4, 2500);
+    if (kind === "whoosh") this.rumble(at, 0.18, 0.18, 2600);
+    if (kind === "bang") { this.rumble(at, 0.35, 0.9, 1800); this.slide("sine", 160, 40, at, 0.25, 0.6, 700); }
+    if (kind === "shot") this.rumble(at, 0.09, 0.4, 2200);
+    if (kind === "laser") this.slide("sawtooth", 1500, 220, at, 0.18, 0.16, 5000);
+    if (kind === "zap") { this.slide("square", 1900, 90, at, 0.22, 0.14, 6000); this.rumble(at, 0.2, 0.2, 6000); }
+    if (kind === "fire") this.rumble(at, 0.14, 0.13, 900);
+    if (kind === "rocket") { this.rumble(at, 0.9, 0.5, 1300); this.slide("sawtooth", 120, 320, at, 0.7, 0.12, 900); }
+    if (kind === "cannon") { this.kick(at); this.rumble(at, 0.6, 0.9, 700); this.slide("sine", 120, 30, at, 0.4, 0.8, 400); }
+    if (kind === "whistle") this.slide("sine", 700, 1700, at, 0.9, 0.12, 6000);
+    if (kind === "fuse") this.rumble(at, 0.7, 0.1, 5500);
+    if (kind === "pop") this.slide("sine", 300, 900, at, 0.07, 0.3, 4000);
+    if (kind === "hit") { this.rumble(at, 0.08, 0.5, 1400); this.slide("square", 260, 90, at, 0.09, 0.2, 1500); }
+    if (kind === "boing") this.slide("sine", 180, 620, at, 0.28, 0.4, 3000);
+    if (kind === "splash") for (const wait of [0, 0.2, 0.4]) this.rumble(at + wait, 0.3, 0.2, 3000);
+    if (kind === "click") this.slide("square", 1200, 700, at, 0.04, 0.16, 5000);
+    if (kind === "bell") for (const [f, l] of [[880, 0.3], [1320, 0.16], [2210, 0.08]]) for (const wait of [0, 0.35]) this.slide("sine", f, f * 0.995, at + wait, 1.1, l, 7000);
     if (kind === "stomp") { this.slide("sine", 80, 30, at, 0.35, 0.9, 300); this.rumble(at, 0.25, 0.4, 250); }
     if (kind === "cheer") { this.rumble(at, 2.2, 0.28, 2600); for (let i = 0; i < 7; i++) this.slide("triangle", 380 + i * 60, 620 + i * 70, at + i * 0.09, 0.5, 0.06, 4000); }
     if (kind === "squeak") for (const wait of [0, 0.18]) this.slide("sine", 900, 1900, at + wait, 0.13, 0.25, 6000);

@@ -2,7 +2,7 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 62;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 69;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -101,6 +101,16 @@ export function drawSheet() {
   fill(59, () => (rand() < 0.12 ? [92, 60, 54] : [58, 56, 62]), 18); // volcanic rock
   fill(60, () => (rand() < 0.2 ? [66, 74, 40] : [86, 68, 48]), 18); // mud
   fill(61, (x, y) => ((x + y * 2) % 13 === 0 ? [186, 176, 150] : [232, 224, 200]), 10); // bone
+  const rim = (x, y) => x === 0 || y === 0 || x === 15 || y === 15;
+  fill(62, (x, y) => (y < 2 || y > 13 ? [150, 34, 30] : y > 5 && y < 11 ? ([[3, 4, 5, 7, 10, 12, 13], [4, 7, 8, 10, 13], [4, 7, 9, 10, 13], [4, 7, 10, 13], [4, 7, 10, 13]][y - 6]?.includes(x) ? [30, 30, 34] : [244, 240, 230]) : x % 4 === 3 ? [170, 40, 34] : [214, 58, 46]), 8); // TNT
+  fill(63, (x, y) => (Math.hypot(x - 7.5, y - 7.5) < 2 ? [40, 38, 36] : x % 4 === 3 || y % 4 === 3 ? [150, 34, 30] : [214, 58, 46]), 8);
+  fill(64, (x, y) => (rim(x, y) ? [120, 10, 8] : (x + y) % 5 === 0 ? [255, 110, 90] : [214, 24, 18]), 18); // redstone block
+  const metal = on => (x, y) => (rim(x, y) ? [92, 52, 34] : x > 5 && x < 10 || y > 5 && y < 10 ? (on ? [255, 70, 50] : [84, 26, 22]) : [196, 120, 78]);
+  fill(65, metal(false), 10); // copper conductor, off and on
+  fill(66, metal(true), 10);
+  const bulb = on => (x, y) => (rim(x, y) || x === 7 || x === 8 || y === 7 || y === 8 ? [92, 70, 48] : on ? [255, 224, 140] : [120, 76, 50]);
+  fill(67, bulb(false), 10); // redstone lamp, off and on
+  fill(68, bulb(true), 10);
   return canvas;
 }
 
@@ -115,6 +125,38 @@ export function shapeImage(sheet, shape) {
     ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
     ctx.fillRect(8 + (x0 - 8) * k, 16 - y1 * k, (x1 - x0) * k, (y1 - y0) * k);
   } else ctx.drawImage(sheet, tile * CELL + PAD + x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0, x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0);
+  return canvas.toDataURL();
+}
+
+// The picture of a weapon, made from its boxes and tilted. Guns are seen from the side.
+export function partsImage(parts, side = false) {
+  const size = 48, canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), a = side ? 2 : 0, x = side ? 6 : 4;
+  canvas.width = canvas.height = size;
+  const turn = side ? 0.9 : 0.75, sin = Math.sin(turn), cos = Math.cos(turn), corners = parts.flatMap(p => [-1, 1].flatMap(i => [-1, 1].map(j => { const u = p[x] + i * p[a] / 2, v = p[5] + j * p[1] / 2; return [u * cos + v * sin, v * cos - u * sin]; })));
+  const low = [0, 1].map(i => Math.min(...corners.map(c => c[i]))), high = [0, 1].map(i => Math.max(...corners.map(c => c[i]))), scale = (size - 4) / Math.max(high[0] - low[0], high[1] - low[1], 0.2);
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(scale, -scale);
+  ctx.translate(-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2);
+  ctx.rotate(-turn);
+  for (const p of parts) {
+    ctx.fillStyle = `#${p[3].toString(16).padStart(6, "0")}`;
+    const w = Math.max(p[a], 0.02), h = Math.max(p[1], 0.02);
+    ctx.fillRect(p[x] - w / 2, p[5] - h / 2, w, h);
+  }
+  return canvas.toDataURL();
+}
+
+// A spawn egg in an animal's colours.
+export function eggImage(main, second) {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), css = c => `#${c.toString(16).padStart(6, "0")}`;
+  canvas.width = canvas.height = TILE;
+  for (let y = 1; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const up = (9.4 - y) / (y < 9.4 ? 8.4 : 6), out = (x - 7.5) / 5.6;
+    if (up * up + out * out > 1) continue;
+    ctx.fillStyle = css((x * 7 + y * 5) % 11 < 2 || (x * 3 + y * 11) % 13 === 0 ? second : main);
+    ctx.fillRect(x, y, 1, 1);
+    if (x < 6 && y < 7 && x + y < 10) { ctx.fillStyle = "#ffffff50"; ctx.fillRect(x, y, 1, 1); }
+  }
   return canvas.toDataURL();
 }
 

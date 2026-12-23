@@ -61,6 +61,8 @@
     input[type=search]:focus-visible, select:focus-visible { outline: 3px solid #fff; }
     .find { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .find label { font-size: 14px; }
+    .tick { display: block; margin: 0 0 12px; cursor: pointer; }
+    #block-more:empty { display: none; }
     .cargo { list-style: none; margin: 0 0 16px; padding: 0; }
     .cargo li { display: grid; grid-template-columns: 32px 1fr 84px 92px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #ffffff1f; }
     .cargo li:not(:has(img)) { display: block; color: #cfdcd3; }
@@ -105,15 +107,15 @@
       <dt>W A D</dt><dd>Walk (hold Shift to run)</dd>
       <dt>X or ↓</dt><dd>Walk backward</dd>
       <dt>Space</dt><dd>Jump, or swim up</dd>
-      <dt>Left click</dt><dd class="needs-creative">Break a block</dd><dd class="needs-survival">Hold to mine, click to fight</dd>
-      <dt>S</dt><dd>Place a block, or reverse a vehicle</dd>
+      <dt>Left click</dt><dd class="needs-creative">Break a block, or use a weapon</dd><dd class="needs-survival">Hold to mine, click to fight or use a weapon</dd>
+      <dt>S</dt><dd>Place a block, hatch a spawn egg, or reverse a vehicle</dd>
       <dt>K</dt><dd>Pick up the vehicle you're looking at, or put it down</dd>
       <dt>T</dt><dd>Use or open what you're pointing at, pet an animal, or open a vehicle's storage</dd>
       <dt>0–9 or wheel</dt><dd>Choose a block</dd>
       <dt class="needs-creative">R</dt><dd class="needs-creative">Return to the start</dd>
       <dt class="needs-survival">C</dt><dd class="needs-survival">Craft</dd>
       <dt class="needs-survival">E</dt><dd class="needs-survival">Eat berries or snacks</dd>
-      <dt>B or I</dt><dd>Inventory: blocks, furniture and plants</dd>
+      <dt>B or I</dt><dd>Inventory: blocks, weapons, redstone, spawn eggs and more</dd>
       <dt>N</dt><dd>Animal guide</dd>
       <dt>F</dt><dd>Get in or out of a vehicle</dd>
       <dt>V</dt><dd>Sit inside or look from outside, when driving</dd>
@@ -125,19 +127,23 @@
   </div></div>
   <div id="craft" class="screen" hidden><div class="panel">
     <h2 id="craft-title">Crafting</h2>
+    <div id="craft-search" class="find"><label>Kind <select id="craft-kind"></select></label><label>Search <input type="search" id="craft-find" placeholder="For example: sword"></label></div>
     <ul id="recipes"></ul>
     <button class="play">Back to the game (C)</button>
   </div></div>
   <div id="blocks" class="screen" hidden><div class="panel wide">
     <h2>Inventory</h2>
-    <input type="search" id="block-find" placeholder="Search, for example: tulip" aria-label="Search the inventory">
+    <div class="find"><label>Kind <select id="block-kind"><option value="all">Everything</option><option value="weapons">Weapons</option><option value="redstone">Redstone and TNT</option><option value="eggs">Spawn eggs</option><option value="figurines">Figurines</option><option value="furniture">Furniture, food and toys</option><option value="plants">Plants</option><option value="blocks">Building blocks</option></select></label>
+      <label>Search <input type="search" id="block-find" placeholder="For example: tulip"></label></div>
     <div id="picker"></div>
+    <p id="block-more"></p>
     <button class="play">Back to the game (B)</button>
   </div></div>
   <div id="guide" class="screen" hidden><div class="panel wide">
     <h2>Animals</h2>
     <p id="animal-count"></p>
     <div class="find"><label>Animal <select id="species"></select></label><label>Search <input type="search" id="animal-find" placeholder="For example: reef shark"></label></div>
+    <label class="tick"><input type="checkbox" id="get-egg"> Give me a spawn egg instead of bringing the animal to me</label>
     <div id="animal-list"></div>
     <button class="play">Back to the game (N)</button>
   </div></div>

@@ -1,9 +1,14 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { H, REGION, World } from "./world.js";
-import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, TRAMPOLINE, DISHWASHER, COFFEE } from "./blocks.js";
+import { dustShape, HEROES } from "./gadgets.js";
+import { Redstone, joins } from "./redstone.js";
+import { WEAPONS, Battle } from "./weapons.js";
+import { Effects, modelOf } from "./effects.js";
+import * as ids from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
-import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
-import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
+import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
@@ -12,7 +17,7 @@ import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, heldModel } from "./models.js";
-import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
+import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage, partsImage, eggImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
 const CHUNK = 16;              // the world is drawn in 16x16 columns
@@ -56,7 +61,7 @@ texture.magFilter = texture.minFilter = THREE.NearestFilter;
 texture.generateMipmaps = false;
 const material = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, alphaTest: 0.5 });
 const waterMaterial = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false });
-const lampMaterial = new THREE.MeshBasicMaterial({ map: texture }); // stays bright at night
+const lampMaterial = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true }); // stays bright at night
 
 const outline = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
@@ -68,7 +73,7 @@ scene.add(outline);
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadMode, below
 const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.shape && !b.clear ? 1 : 0));
-const LAMP_TILE = 17;
+const LAMP_TILE = 17, GLOWING = [LAMP, LAVA, SCREEN, RED_LAMP_ON];
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
 const CORNER_LIGHT = [0.5, 0.68, 0.84, 1];                 // darker where blocks meet
@@ -83,12 +88,23 @@ const TURNS = [
 ];
 const WHITE_DYE = new THREE.Color(1, 1, 1), dyes = {}; // plants are dyed
 function addShape(layers, shape, x, y, z) {
-  const at = [x, y, z], [, , turn] = TURNS.find(([a, b]) => OPAQUE[world.get(x + a, y, z + b)]) ?? TURNS[0];
+  const at = [x, y, z], block = world.get(x, y, z);
+  let [, , turn] = TURNS.find(([a, b]) => OPAQUE[world.get(x + a, y, z + b)]) ?? TURNS[0];
+  if (block === GATE || block === GATE + 1) { // a gate fills the gap between two walls
+    const wall = (a, b) => { const next = world.get(x + a, y, z + b); return OPAQUE[next] || next === GATE || next === GATE + 1; };
+    [, , turn] = !wall(1, 0) && !wall(-1, 0) && (wall(0, 1) || wall(0, -1)) ? TURNS[2] : TURNS[0];
+  }
+  if (block === DUST || block === DUST_ON) { // dust reaches out to what's around it
+    [, , turn] = TURNS[0];
+    const ways = [[-1, 0], [1, 0], [0, -1], [0, 1]], dust = b => b === DUST || b === DUST_ON, covered = world.solid(x, y + 1, z);
+    const up = ways.map(([a, b]) => !covered && dust(world.get(x + a, y + 1, z + b)));
+    shape = dustShape(block === DUST_ON, ways.map(([a, b], i) => up[i] || joins(world.get(x + a, y, z + b)) || (!world.solid(x + a, y, z + b) && dust(world.get(x + a, y - 1, z + b)))), up);
+  }
   for (const part of shape) {
     const box = turn(part), dye = part[7] === undefined ? WHITE_DYE : dyes[part[7]] ??= new THREE.Color(part[7]);
-    const tile = box[6], { pos, uv, color, index } = layers[tile === LAMP_TILE ? 2 : 0];
+    const tile = box[6], glows = tile === LAMP_TILE || part[8], { pos, uv, color, index } = layers[glows ? 2 : 0];
     for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
-      const u = (axis + 1) % 3, v = (axis + 2) % 3, base = pos.length / 3, light = FACE_LIGHT[axis][side];
+      const u = (axis + 1) % 3, v = (axis + 2) % 3, base = pos.length / 3, light = glows ? 1 : FACE_LIGHT[axis][side];
       for (const [cu, cv] of side ? CORNERS : [...CORNERS].reverse()) {
         const c = [0, 0, 0];
         c[axis] = box[axis + side * 3];
@@ -125,7 +141,7 @@ function buildGeometry(cx, cz) {
           addShape(layers, BLOCKS[block].shape, x, y, z);
           continue;
         }
-        const { pos, uv, color, index } = layers[block === WATER ? 1 : [LAMP, LAVA, SCREEN].includes(block) ? 2 : 0];
+        const { pos, uv, color, index } = layers[block === WATER ? 1 : GLOWING.includes(block) ? 2 : 0], bright = GLOWING.includes(block);
         p[0] = x; p[1] = y; p[2] = z;
         for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
           q[0] = x; q[1] = y; q[2] = z;
@@ -147,7 +163,7 @@ function buildGeometry(cx, cz) {
             const du = cu ? 1 : -1, dv = cv ? 1 : -1;
             const a = filled(u, v, du, 0), b = filled(u, v, 0, dv);
             const open = a && b ? 0 : 3 - a - b - filled(u, v, du, dv);
-            const light = FACE_LIGHT[axis][side] * CORNER_LIGHT[open];
+            const light = bright ? 1 : FACE_LIGHT[axis][side] * CORNER_LIGHT[open];
             shade.push(light);
             color.push(light, light, light);
           }
@@ -232,11 +248,16 @@ function meetRegions() {
     for (let a = -1; a <= wide; a++) for (let b = -1; b <= wide; b++) if (world.loaded((c0 + a) * CHUNK, (k0 + b) * CHUNK)) redraw(c0 + a, k0 + b);
     guards.push(...makeGuards(settlements));
     villagers.arrive(settlements);
+    redstone.wake(region, REGION);
     hangBoards(region);
     const key = i + j * (world.w / REGION);
-    if (world.parked.has(key)) continue;
+    if (world.parked.has(key)) continue; // its vehicles are out already
     world.parked.add(key);
     vehicles.push(...parkVehicles(world, region, REGION));
+  }
+  for (const [key, region] of world.regions) if (!world.armed.has(key)) {
+    world.armed.add(key);
+    vehicles.push(...armRegion(world, region, REGION, vehicles));
   }
 }
 
@@ -255,8 +276,17 @@ function buildWaiting(milliseconds) {
   }
 }
 
+// Redstone switching something on or off: the same shape and size, so nothing else needs drawing again.
+function swapBlock([x, y, z], block) {
+  world.set(x, y, z, block);
+  redraw(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
+}
+function blowUp(cells) {
+  for (const cell of cells) changeBlock(cell, 0);
+}
 function changeBlock([x, y, z], block) {
   world.set(x, y, z, block);
+  redstone.touch([x, y, z]);
   // Neighbouring columns share faces and corner shadows at their borders.
   for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) redraw(Math.floor((x + dx) / CHUNK), Math.floor((z + dz) / CHUNK));
   save();
@@ -265,6 +295,9 @@ function changeBlock([x, y, z], block) {
 // ---------- Player ----------
 const player = { pos: [0, 0, 0], vel: [0, 0, 0], half: 0.3, tall: 1.8, yaw: 0, pitch: 0, grounded: false };
 let mode, survival = null; // survival is null in Creative
+let army = null;           // looks after the enemies in every mode: the same as survival, or a Practice in Creative
+let redstone = null, battle = null;
+let pep = 0;               // seconds of extra speed left, from coffee
 let vehicles = [], guards = [], driving = null, animals = null, villagers = null;
 let carrying = null, lifting = null; // the vehicle in your hands, and the one you could pick up
 let inside = false; // looking out from the driver's seat
@@ -287,7 +320,8 @@ function stepPlayer(dt) {
   const { vel } = player;
   const forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
   const swimming = liquidAt(0.4);
-  const speed = (running() ? RUN : WALK) * (swimming ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
+  pep = Math.max(0, pep - dt);
+  const speed = (running() ? RUN : WALK) * (pep ? 1.6 : 1) * (swimming ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const ease = 1 - Math.exp(-dt * (player.grounded ? 14 : 5));
   vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
@@ -303,6 +337,11 @@ function stepPlayer(dt) {
   player.grounded = false;
   const down = -vel[1];
   moveAxis(world, player, 1, vel[1] * dt);
+  if (player.grounded && down > 4 && [-1, 1].some(a => [-1, 1].some(b => world.get(Math.floor(player.pos[0] + a * 0.28), Math.floor(player.pos[1] - 0.1), Math.floor(player.pos[2] + b * 0.28)) === TRAMPOLINE))) {
+    vel[1] = Math.min(24, Math.max(keys.has("Space") ? down * 1.12 + 2 : down * 0.8, 6)); // boing!
+    player.grounded = false;
+    sound("boing", player.pos);
+  }
   if (player.grounded && !swimming) survival?.fall(down, GRAVITY);
   const hitX = moveAxis(world, player, 0, vel[0] * dt), hitZ = moveAxis(world, player, 2, vel[2] * dt);
   player.wall = hitX || hitZ;
@@ -394,10 +433,10 @@ function drive(dt) {
   }
   player.yaw += stepVehicle(world, v, controls, dt);
   player.pos = [v.pos[0], v.pos[1] + kind.seat, v.pos[2]];
-  if (survival && Math.abs(v.speed) > 5) for (const e of [...survival.enemies]) {
+  if (Math.abs(v.speed) > 5) for (const e of [...army.enemies]) {
     const close = Math.hypot(e.pos[0] - v.pos[0], e.pos[2] - v.pos[2]) < v.half + 0.9 && Math.abs(e.pos[1] - v.pos[1]) < 1.8;
     if (close && !e.stunned) {
-      survival.hit(e, Math.abs(v.speed), v);
+      army.hit(e, Math.abs(v.speed), v);
       damageVehicle(v, 3);
     }
   }
@@ -430,7 +469,8 @@ function aim() {
   const eyes = camera.position.toArray(), dir = look.toArray();
   lifting = carrying ? null : vehicleAt(world, vehicles, eyes, dir, 5);
   target = world.raycast(eyes, dir, REACH);
-  foe = survival?.enemyAt(eyes, dir, 3.5) ?? null;
+  const armed = weaponInHand();
+  foe = army.enemyAt(eyes, dir, Math.max(3.5, armed?.reach ?? 0));
   if (foe && world.raycast(eyes, dir, foe.distance)) foe = null; // hidden behind a block
   if (foe) target = null;
   pet = foe ? null : animals.at(eyes, dir, 7);
@@ -439,7 +479,7 @@ function aim() {
   if (person && world.raycast(eyes, dir, Math.max(0.1, person.distance - 0.4))) person = null;
   if (person && (!pet || person.distance < pet.distance)) pet = null; else person = null;
   if (pet || person) target = null;
-  beast = survival && pet?.animal.wild && pet.distance < 3.4 + pet.animal.half ? pet.animal : null;
+  beast = (survival || armed) && pet?.animal.wild && pet.distance < Math.max(3.4, armed?.reach ?? 0) + pet.animal.half ? pet.animal : null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
@@ -451,6 +491,8 @@ BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
 const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
 Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play a tune", [GUITAR]: "play a tune" });
 const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square", [PIANO]: "triangle", [GUITAR]: "sawtooth" };
+Object.assign(USES, { [LEVER]: "flip the lever", [LEVER_ON]: "flip the lever", [BUTTON]: "press the button", [TNT]: "light it. Then run", [DISHWASHER]: "wash the dishes", [COFFEE]: "make a coffee", [MICROWAVE]: "heat something up" });
+HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
 let rocking = 0; // seconds left on a rocking chair
 let spinning = 0; // seconds left on a spinning chair
 const CREATIVE_NOTES = {
@@ -463,6 +505,33 @@ function use(block) {
   if (block === SCREEN) {
     theater.start(theater.movie + 1);
     return say(`Now showing: ${theater.name}`);
+  }
+  if (redstone.press(target.cell)) {
+    sound("click", player.pos);
+    return save();
+  }
+  if (block === TNT) {
+    const { cell } = target;
+    changeBlock(cell, 0);
+    battle.light(cell, 3);
+    return say("The fuse is lit. Run!");
+  }
+  if (block >= HEROES_FROM && block < HEROES_FROM + HEROES.length) {
+    sound("tada", player.pos);
+    const { hero, says } = HEROES[block - HEROES_FROM];
+    return say(`${hero}: "${says}"`);
+  }
+  if (block === DISHWASHER) {
+    sound("splash", player.pos);
+    return say("Swish, swoosh... The dishes are sparkling clean!");
+  }
+  if (block === MICROWAVE) {
+    sound("beep", player.pos);
+    return say("Beep! Your food is nice and hot.");
+  }
+  if (block === COFFEE) {
+    pep = 20;
+    return say("Mmm, coffee! You run faster for 20 seconds.");
   }
   if (block === ARCADE || block === CONSOLE) return leaveTo("arcade");
   const { name, food } = BLOCKS[block];
@@ -520,12 +589,15 @@ function useThing() {
 }
 
 function place() {
-  if (!target) return;
-  const cell = target.cell.map((c, i) => c + target.normal[i]), block = bar[selected];
+  const block = bar[selected];
+  if (WEAPONS[block]) return say(`Left click to use the ${WEAPONS[block].name.toLowerCase()}. S places blocks.`);
+  if (!target) return EGGS.has(block) ? say("Point at the ground to put the egg down.") : undefined;
+  const cell = target.cell.map((c, i) => c + target.normal[i]);
   if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
   const overlaps = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half
     && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half;
-  if (overlaps(player) || survival?.enemies.some(overlaps) || villagers.list.some(overlaps)) return;
+  if (overlaps(player) || army.enemies.some(overlaps) || villagers.list.some(overlaps)) return;
+  if (EGGS.has(block)) return hatch(EGGS.get(block), cell);
   if (survival) {
     if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
     survival.items[block]--;
@@ -533,22 +605,202 @@ function place() {
   changeBlock(cell, block);
 }
 
+// ---------- Weapons ----------
+let reload = 0, swing = 0; // seconds until the next hit or shot, and how far through a swing your arm is
+// The weapon in your hand, or null.
+function weaponInHand() {
+  const weapon = driving || carrying ? null : WEAPONS[bar[selected]];
+  return weapon && (!survival || survival.count(bar[selected])) ? weapon : null;
+}
+function sound(kind, pos) {
+  if (musicOn && Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < 50) music?.effect(kind);
+}
+// Where something should fly to hit what's under the crosshair.
+function aimFrom(muzzle, ahead) {
+  const eyes = camera.position.toArray(), dir = look.toArray(), wall = world.raycast(eyes, dir, 80, true);
+  let far = wall ? battle.distance(eyes, dir, wall) : 80;
+  far = Math.min(far, battle.hit(eyes, dir, far)?.distance ?? far);
+  if (far < ahead + 1.5) return dir;
+  const to = muzzle.map((m, i) => eyes[i] + dir[i] * far - m), long = Math.hypot(...to);
+  return to.map(v => v / long);
+}
+function attack() { // called while the left button is held
+  if (reload > 0) return;
+  const eyes = camera.position.toArray(), dir = look.toArray();
+  if (driving) {
+    const { gun } = KINDS[driving.kind], { pos, yaw, speed } = driving;
+    if (!gun) return;
+    reload = gun.wait;
+    const base = [pos[0], driving.showY + gun.up, pos[2]];
+    if (gun.drops) return void battle.fire(gun.fires, base, [-Math.sin(yaw) * speed, -1, -Math.cos(yaw) * speed]);
+    const way = KINDS[driving.kind].wings ? yaw : player.yaw, muzzle = base.map((b, i) => b + (i === 1 ? 0 : (i ? -Math.cos(way) : -Math.sin(way)) * gun.ahead));
+    return void battle.fire(gun.fires, muzzle, aimFrom(muzzle, inside ? 0 : gun.ahead + KINDS[driving.kind].back), { speed: Math.max(0, speed) });
+  }
+  const key = bar[selected], w = WEAPONS[key];
+  if (!weaponInHand()) {
+    reload = 0.5;
+    return say(`You have no ${w.name.toLowerCase()}. Press C to make weapons.`);
+  }
+  if (w.fires) {
+    if (survival && w.ammo) {
+      if (!survival.count(w.ammo)) {
+        reload = 0.6;
+        return say(w.ammo === "arrow" ? "You're out of arrows. Press C to make more." : "This needs coal to fire.");
+      }
+      survival.items[w.ammo]--;
+    }
+    reload = w.wait;
+    swing = 1;
+    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw), muzzle = eyes.map((e, i) => e + dir[i] * 0.5 + (i === 0 ? cos * 0.25 : i === 2 ? -sin * 0.25 : -0.15));
+    const from = world.solid(...muzzle.map(Math.floor)) ? eyes : muzzle;
+    battle.fire(w.fires, from, aimFrom(from, 0), { harm: w.harm, parts: w.parts, push: w.push });
+    if (survival && w.once) survival.items[key]--;
+    return;
+  }
+  reload = w.wait;
+  swing = 1;
+  sound("whoosh", eyes);
+  const struck = battle.hit(eyes, dir, w.reach);
+  if (struck && !world.raycast(eyes, dir, struck.distance, true)) {
+    harm(struck.foe, Math.max(w.harm, army.bareHarm), player.pos, w.push ?? 1);
+    sound("hit", eyes);
+  } else if (target?.block === TARGET) bullseye(target.cell);
+}
+function harm(foe, damage, from, push = 1) {
+  if (foe.species) army.wound(animals, foe, damage);
+  else {
+    army.hit(foe, damage, { pos: from });
+    foe.vel[0] *= push;
+    foe.vel[2] *= push;
+  }
+}
+let scored = 0;
+function bullseye(cell) {
+  scored++;
+  effects.puff(cell.map(c => c + 0.5), 0xffd84a, 12, 3, 0.1, 0.7, true);
+  sound("bell", cell);
+  say(`Bullseye! That's ${scored} so far.`);
+}
+const effects = new Effects(scene);
+const battleHooks = {
+  effects, harm, sound, bullseye, blow: blowUp,
+  foes: () => [...army.enemies, ...animals.list.filter(a => a.wild)],
+  home: () => [player.pos[0], player.pos[1] + 1.1, player.pos[2]],
+  vehicles: () => vehicles.filter(v => !v.gone && !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW),
+  wreck: (v, damage) => damageVehicle(v, v === driving ? damage * 0.3 : damage),
+  near(pos, fade) {
+    const near = driving ? 0 : fade(player);
+    if (!near) return;
+    for (const i of [0, 1, 2]) player.vel[i] += (player.pos[i] + (i === 1 ? 1.2 : 0) - pos[i]) * near * 5;
+    survival?.damage(Math.ceil(5 * near) * (survival.tools.armor ? 0.5 : 1), "You were too close to an explosion.");
+  },
+  pull(pos) { // the grappling hook takes you to the wall it hit
+    if (driving) return;
+    for (const i of [0, 1, 2]) player.vel[i] = (pos[i] - player.pos[i]) * (i === 1 ? 1.4 : 2.2) + (i === 1 ? 7 : 0);
+  },
+};
+const redstoneHooks = {
+  swap: swapBlock,
+  event(kind, cell) {
+    const middle = cell.map(c => c + 0.5);
+    if (kind === "bell") sound("bell", cell);
+    if (kind === "firework") battle.fire("firework", [middle[0], cell[1] + 1.1, middle[2]], [0, 1, 0]);
+    if (kind === "tnt") {
+      changeBlock(cell, 0);
+      battle.light(cell);
+    }
+    if (kind === "mine") {
+      changeBlock(cell, 0);
+      battle.explode(middle, 2.4);
+    }
+  },
+  occupied: cell => everybody().some(({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half),
+};
+const everybody = () => [player, ...army.enemies, ...villagers.list, ...animals.list, ...vehicles.filter(v => !v.gone && !v.carried && Math.abs(v.pos[0] - player.pos[0]) < 60 && Math.abs(v.pos[2] - player.pos[2]) < 60)];
+const feet = () => everybody().map(b => [[Math.floor(b.pos[0]), Math.floor(b.pos[1] + 0.05), Math.floor(b.pos[2])], army.enemies.includes(b) || !!b.wild]);
+
+let handModel = null; // { key, model }: the weapon you see in front of you
+function drawHand(light, dt) {
+  const key = weaponInHand() ? bar[selected] : null;
+  if (handModel && handModel.key !== key) {
+    scene.remove(handModel.pivot);
+    dispose(handModel.pivot);
+    handModel = null;
+  }
+  swing = Math.max(0, swing - dt * 4.5);
+  if (!key) return;
+  const w = WEAPONS[key];
+  if (!handModel) {
+    const pivot = new THREE.Group(), model = modelOf(w.parts);
+    pivot.add(model);
+    // Drawn last and over everything, so it doesn't poke into walls.
+    model.traverse(part => {
+      if (!part.isMesh) return;
+      part.renderOrder = 7;
+      part.material.transparent = true;
+      part.material.depthWrite = true;
+    });
+    model.children[0].renderOrder = 6;
+    model.children[0].onBeforeRender = r => r.clearDepth();
+    handModel = { key, pivot, model };
+    scene.add(pivot);
+  }
+  const { pivot, model } = handModel, arc = Math.sin(swing * Math.PI);
+  pivot.position.copy(camera.position);
+  pivot.quaternion.copy(camera.quaternion);
+  if (w.gun) {
+    model.scale.setScalar(0.75);
+    model.position.set(0.32, -0.3, -0.55 + arc * 0.08);
+    model.rotation.set(-Math.PI / 2 + arc * 0.12, 0, 0);
+  } else if (w.fires === "arrow") {
+    model.scale.setScalar(0.8);
+    model.position.set(0.32, -0.2, -0.85);
+    model.rotation.set(0, Math.PI / 2 - 0.8, -0.3, "YXZ");
+  } else {
+    model.scale.setScalar(w.fires ? 0.6 : 0.9);
+    model.position.set(0.42 - arc * 0.3, -0.42 + arc * 0.1, -0.75 - arc * 0.12);
+    model.rotation.set(-0.35 - arc * 1.25, 0, 0.18 + arc * 0.5);
+  }
+  tint(pivot, Math.max(light, 0.5), false);
+}
+
+// ---------- Spawn eggs ----------
+function hatch({ species, type, enemy }, cell) {
+  const spot = [cell[0] + 0.5, cell[1] + 0.01, cell[2] + 0.5];
+  if (enemy !== undefined) {
+    if (army.enemies.length >= 40) return say("That's plenty of enemies for now!");
+    army.arrive(spot, enemy, true);
+    effects.puff([spot[0], spot[1] + 0.8, spot[2]], 0x9a7ad0, 16, 2.5, 0.14, 0.8);
+    return say(`A ${type.name} hatched! ${survival ? "Watch out!" : "It'll chase you, but it can't hurt you in Creative."}`);
+  }
+  if (!animals.hatch(species, type, spot)) return say(`The ${type.name} needs ${/[wf]/.test(species.homes) && !/[gbsdta]/.test(species.homes) ? "water: put its egg by the sea" : "more space"}.`);
+  effects.puff([spot[0], spot[1] + 0.4, spot[2]], type.main, 14, 2, 0.12, 0.8);
+  say(`It hatched: ${type.name}!`);
+}
+
 // Creative breaking, and placing in both modes: once per click, then repeating while held.
 function act(button) {
   aim();
   if (button === "place") place();
-  else if (button === 0 && !survival && target && !BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
+  else if (button === 0 && !survival && !weaponInHand() && target && !BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
   aim();
 }
 
 // ---------- Hotbar ----------
 const SLOTS = 10;
-const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => i < 15 || b >= FRIDGE);
+const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => (i < 15 || b >= FRIDGE) && !BLOCKS[b]?.hidden);
 const ICONS = Object.fromEntries(PLACEABLE.map(b => [b, BLOCKS[b].shape ? shapeImage(sheet, BLOCKS[b].shape) : tileImage(sheet, BLOCKS[b].tiles[1])]));
-let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block in each slot
+for (const [key, w] of Object.entries(WEAPONS)) ICONS[key] = partsImage(w.parts, w.gun);
+// Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e][enemy] })) };
+const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
+const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key);
+const icon = key => (ICONS[key] ??= EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : undefined);
+const owned = key => (EGGS.has(key) ? 1 : survival.count(key)); // eggs never run out
+let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block, weapon or egg in each slot
 try {
   const saved = JSON.parse(localStorage.getItem("jcraft-bar"));
-  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b))) bar = saved;
+  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b))) bar = saved;
 } catch { /* use the default */ }
 const counts = [];
 for (let i = 0; i < SLOTS; i++) {
@@ -562,23 +814,30 @@ for (let i = 0; i < SLOTS; i++) {
 function setSlot(i, block) {
   bar[i] = block;
   const img = $("hotbar").children[i].querySelector("img");
-  img.src = ICONS[block];
-  img.alt = BLOCKS[block].name;
+  img.src = icon(block);
+  img.alt = thing(block).name;
 }
 bar.forEach((block, i) => setSlot(i, block));
 
 // The picker: every block, to put in the slot that's selected.
 function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
-  let blocks = PLACEABLE.filter(b => BLOCKS[b].name.toLowerCase().includes(find));
-  if (survival) blocks = [...blocks.filter(b => survival.count(b)), ...blocks.filter(b => !survival.count(b))]; // yours first
+  const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
+  const lists = { all: [...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), plants: wild, eggs: [...EGGS.keys()],
+    furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
+  let blocks = lists[kind].filter(b => thing(b).name.toLowerCase().includes(find));
+  if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
+  const more = blocks.length - 200;
+  blocks = blocks.slice(0, 200);
+  $("block-more").textContent = more > 0 ? `And ${more.toLocaleString("en")} more. Search to find them.` : blocks.length ? "" : "Nothing with that name.";
+  if (survival) blocks = [...blocks.filter(owned), ...blocks.filter(b => !owned(b))]; // yours first
   $("picker").replaceChildren(...blocks.map(block => {
     const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
-    img.src = ICONS[block];
+    img.src = icon(block);
     img.alt = "";
-    name.textContent = BLOCKS[block].name + (survival ? ` (${survival.count(block)})` : "");
+    name.textContent = thing(block).name + (survival && !EGGS.has(block) ? ` (${survival.count(block)})` : "");
     button.className = "pick";
-    button.classList.toggle("none", !!survival && !survival.count(block));
+    button.classList.toggle("none", !!survival && !owned(block));
     button.append(img, name);
     button.addEventListener("click", () => {
       setSlot(selected, block);
@@ -596,7 +855,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = BLOCKS[bar[selected]].name;
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : "");
 }
 select(0);
 
@@ -618,13 +877,14 @@ function drawHud() {
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · K put it down · F get in · T storage`;
   if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
   if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
-  if (!carrying && !lifting && !near && survival && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
+  if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
+  if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (driving) {
-    const { air, dives, burn } = KINDS[driving.kind];
-    prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view · T storage`;
-    if (driving.kind === "plane" && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out · V view · T storage";
+    const { air, dives, burn, gun, wings } = KINDS[driving.kind];
+    prompt = `${gun ? "Left click fire · " : ""}W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view · T storage`;
+    if (wings && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out · V view · T storage";
     prompt += ` · Condition ${Math.ceil(driving.condition / STRONG * 100)}%`;
     if (survival && burn) prompt += ` · Fuel ${Math.ceil(driving.fuel + survival.count("coal") * burn)} s`;
   }
@@ -632,8 +892,8 @@ function drawHud() {
   if (!survival) return;
   const s = survival;
   counts.forEach((el, i) => {
-    const n = s.count(bar[i]);
-    setText(el, String(n));
+    const n = owned(bar[i]);
+    setText(el, EGGS.has(bar[i]) ? "" : String(n));
     el.parentElement.classList.toggle("none", n === 0);
   });
   $("health").style.width = `${s.health / HITS * 100}%`;
@@ -649,7 +909,7 @@ function drawHud() {
 
 // ---------- Vehicle storage ----------
 let cargoOf = null; // the vehicle whose storage is open
-const nameOf = key => ITEMS[key] ?? BLOCKS[key]?.name.toLowerCase() ?? key;
+const nameOf = key => ITEMS[key] ?? thing(key)?.name.toLowerCase() ?? key;
 function openCargo() {
   cargoOf = driving ?? carrying ?? nearbyVehicle();
   if (cargoOf) leaveTo("cargo");
@@ -662,7 +922,10 @@ function moveCargo(key, n) { // more than 0 goes into the vehicle
   v.cargo[key] = stored + n;
   if (!v.cargo[key]) delete v.cargo[key];
   if (survival) survival.give(key, -n);
-  else if (n < 0 && PLACEABLE.includes(Number(key)) && !bar.includes(Number(key))) setSlot(selected, Number(key));
+  else if (n < 0) {
+    const mine = PLACEABLE.includes(Number(key)) ? Number(key) : key;
+    if (thing(mine) && !bar.includes(mine)) setSlot(selected, mine);
+  }
   drawCargo();
   drawHud();
   save();
@@ -674,7 +937,7 @@ function drawCargo() {
   const row = (key, n, buttons) => {
     const li = document.createElement("li"), img = document.createElement("img"), text = document.createElement("span");
     img.alt = "";
-    if (ICONS[key]) img.src = ICONS[key]; else img.style.visibility = "hidden";
+    if (icon(key)) img.src = icon(key); else img.style.visibility = "hidden";
     text.textContent = n === null ? nameOf(key) : `${n} ${nameOf(key)}`;
     li.append(img, text, ...buttons.map(([label, amount]) => {
       const button = document.createElement("button");
@@ -701,8 +964,9 @@ const portraits = new Map(); // type -> picture
 function portrait(type) {
   if (portraits.has(type)) return portraits.get(type);
   studio ??= { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100), target: new THREE.WebGLRenderTarget(THUMB, THUMB, { samples: 4 }) };
-  const model = animalModel(type), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
-  moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
+  const model = type.enemy === undefined ? animalModel(type) : enemyModel(type.enemy), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
+  if (type.enemy === undefined) moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
+  else tint(model, 1, false);
   model.updateMatrixWorld(true);
   box.setFromObject(model);
   const middle = box.getCenter(new THREE.Vector3()), far = box.getSize(new THREE.Vector3()).length() * 1.75;
@@ -729,11 +993,13 @@ function portrait(type) {
 }
 const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
 $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
-$("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world. Click one to bring it to you.`;
+$("species").prepend(new Option("Enemies (3)", "Enemies"));
+$("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
-  const shown = find ? SPECIES.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
-    : SPECIES.filter(s => s.name === $("species").value).flatMap(s => s.types.map(t => [s, t]));
+  const kinds = [ENEMIES, ...SPECIES];
+  const shown = find ? kinds.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
+    : kinds.filter(s => s.name === $("species").value).flatMap(s => s.types.map(t => [s, t]));
   $("animal-list").replaceChildren(...shown.map(([species, type]) => {
     const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
     img.src = portrait(type);
@@ -742,6 +1008,13 @@ function drawGuide() {
     button.className = "pick big";
     button.append(img, name);
     button.addEventListener("click", () => {
+      if (species === ENEMIES || $("get-egg").checked) {
+        setSlot(selected, `egg:${species.name}/${type.name}`);
+        select(selected);
+        try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+        say(`You got a ${type.name} spawn egg. Point at the ground and press S to hatch it.`);
+        return play();
+      }
       const came = animals.call(species, type, player);
       if (came) { // look at it
         const dx = came.pos[0] - player.pos[0], dz = came.pos[2] - player.pos[2];
@@ -758,24 +1031,35 @@ function drawGuide() {
 $("species").addEventListener("change", () => { $("animal-find").value = ""; drawGuide(); });
 $("animal-find").addEventListener("input", drawGuide);
 $("block-find").addEventListener("input", drawPicker);
+$("block-kind").addEventListener("change", drawPicker);
+$("get-egg").addEventListener("change", () => $("animal-find").focus());
 
 let crafting = RECIPES; // or TRADES, at a store
 function drawCrafting() {
   const store = crafting === TRADES;
   $("craft-title").textContent = store ? "Store" : "Crafting";
-  $("recipes").replaceChildren(...crafting.map(recipe => {
+  $("craft-search").hidden = store;
+  const find = $("craft-find").value.trim().toLowerCase(), kind = $("craft-kind").value;
+  const shown = store ? crafting : crafting.filter(r => (find ? r.name.toLowerCase().includes(find) : (r.group ?? GROUPS[0]) === kind));
+  $("recipes").replaceChildren(...shown.map(recipe => {
     const row = document.createElement("li"), text = document.createElement("div"), name = document.createElement("strong");
     const use = document.createElement("small"), cost = document.createElement("small"), button = document.createElement("button");
     name.textContent = recipe.name;
     use.textContent = recipe.use;
-    cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${ITEMS[key]} (have ${survival.count(key)})`).join(", ");
+    cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${nameOf(key)} (have ${survival.count(key)})`).join(", ");
     text.append(name, use, cost);
-    const owned = survival.owned(recipe);
-    button.textContent = owned ? "Done" : store ? "Trade" : "Craft";
+    const done = survival.owned(recipe);
+    button.textContent = done ? "Done" : store ? "Trade" : "Craft";
     button.disabled = !survival.canCraft(recipe);
     button.setAttribute("aria-label", `${button.textContent}: ${recipe.name}`);
     button.addEventListener("click", () => {
       survival.craft(recipe);
+      if (recipe.weapon && !bar.includes(recipe.weapon)) { // put it in an empty slot, ready to use
+        const empty = bar.findIndex(b => !owned(b));
+        setSlot(empty < 0 ? selected : empty, recipe.weapon);
+        try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+        select(selected);
+      }
       drawCrafting();
       drawHud();
       save();
@@ -785,10 +1069,14 @@ function drawCrafting() {
   }));
 }
 
+for (const group of GROUPS) $("craft-kind").append(new Option(group, group));
+$("craft-kind").addEventListener("change", () => { $("craft-find").value = ""; drawCrafting(); });
+$("craft-find").addEventListener("input", drawCrafting);
+
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = survival?.enemies ?? [], close = ({ pos, carried }) => carried || Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
+  const enemies = army.enemies, close = ({ pos, carried }) => carried || Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -815,7 +1103,7 @@ function drawModels(light) {
     walk(model.userData, Math.sin(e.walked) * 0.6);
     arms[0].rotation.x = 1.3 + hit;
     arms[1].rotation.x = 1.3 - hit;
-    tint(model, Math.max(light, 0.6), e.flash > 0);
+    tint(model, Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
   }
   for (const g of guards) {
     const model = make(g, guardModel), { arms } = model.userData, down = g.health <= 0, swing = Math.sin(g.walked) * 0.5;
@@ -827,7 +1115,7 @@ function drawModels(light) {
     tint(model, Math.max(light, 0.6), g.flash > 0);
   }
   for (const v of vehicles) if (shown.has(v)) {
-    const model = make(v, () => vehicleModel(v.kind)), { prop, axis, wheel } = model.userData;
+    const model = make(v, () => vehicleModel(v.kind)), { prop, axis, wheel, turret, legs } = model.userData;
     model.position.y = v.showY;
     model.scale.setScalar(1);
     if (v.carried) { // a small one, held out in front
@@ -841,6 +1129,8 @@ function drawModels(light) {
     }
     if (prop) prop.rotation[axis] = v.spin;
     if (wheel) wheel.userData.rim.rotation.z = -v.steer * 1.5;
+    if (turret && v === driving) turret.rotation.y = player.yaw - v.yaw;
+    if (legs) walk({ legs }, Math.sin(v.walked ?? 0) * Math.min(0.6, Math.abs(v.speed) * 0.2));
     model.visible &&= !v.gone && !(v === driving && inside);
     if (model.visible) tint(model, Math.max(light, 0.45), v.flash > 0);
   }
@@ -1085,6 +1375,10 @@ function loadMode(next) {
   carrying = vehicles.find(v => v.carried) ?? null;
   lifting = null;
   guards = [];
+  redstone = new Redstone(world, redstoneHooks);
+  battle = new Battle(world, battleHooks);
+  effects.clear();
+  pep = reload = 0;
   animals = new Animals(world);
   villagers = new Villagers(world);
   meetRegions();
@@ -1092,6 +1386,7 @@ function loadMode(next) {
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
   survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
+  army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got }, guards);
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
   for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
@@ -1247,11 +1542,13 @@ document.addEventListener("mousemove", e => {
 document.addEventListener("mousedown", e => {
   if (!playing) return;
   e.preventDefault();
-  if (driving || e.button !== 0) return; // only the left button does anything
+  if (e.button !== 0) return; // only the left button does anything
   held = 0;
   heldFor = 0;
+  if (driving) return attack();
   act(held);
-  if (held === 0 && foe) survival.strike(foe.enemy);
+  if (WEAPONS[bar[selected]]) return attack();
+  if (held === 0 && foe) army.strike(foe.enemy);
   else if (held === 0 && beast) survival.strikeBeast(animals, beast);
 });
 document.addEventListener("mouseup", e => {
@@ -1305,8 +1602,8 @@ function step() {
     replaceVehicle(world, v, !!survival, STEP);
     if (!v.gone && near(v) && world.loaded(v.pos[0], v.pos[2])) stepVehicle(world, v, null, STEP);
   }
-  for (const g of guards) if (near(g)) stepGuard(world, g, survival, STEP);
-  survival?.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
+  for (const g of guards) if (near(g)) stepGuard(world, g, army, STEP);
+  army.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
 }
 let remembered = null;
 try { remembered = localStorage.getItem("jcraft-mode"); } catch { /* use the default */ }
@@ -1331,7 +1628,14 @@ renderer.setAnimationLoop(now => {
   if (playing) {
     // Dying or opening a screen part-way through stops the clock.
     for (spare += dt; spare >= STEP && playing; spare -= STEP) step();
-    if (held === 0 && survival && playing) {
+    reload = Math.max(0, reload - dt);
+    redstone.step(dt, feet);
+    battle.step(Math.min(dt, 0.05));
+    if (held === 0 && playing && (driving || WEAPONS[bar[selected]])) {
+      attack();
+      if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET) survival.mine(target, dt);
+      else if (survival) survival.mining = null;
+    } else if (held === 0 && survival && playing) {
       if (foe) {
         survival.mining = null;
         survival.strike(foe.enemy);
@@ -1372,9 +1676,11 @@ renderer.setAnimationLoop(now => {
   drawAnimals(light);
   drawVillagers(light);
   drawCockpit(light);
+  drawHand(light, dt);
+  effects.draw(battle.shots, playing ? dt : 0);
   drawHud();
   renderer.render(scene, camera);
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; }, get chunks() { return chunks.size; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };

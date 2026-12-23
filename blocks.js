@@ -2,6 +2,7 @@
 
 import { FURNITURE } from "./furniture.js";
 import { PLANTS } from "./plants.js";
+import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [
@@ -44,6 +45,9 @@ export const BLOCKS = [
   { name: "Volcanic rock", tiles: [59, 59, 59] },
   { name: "Swamp mud", tiles: [60, 60, 60] },
   { name: "Fossil bone", tiles: [61, 61, 61] },
+  ...CIRCUITS,
+  ...HEROES,
+  ...EXTRAS,
   // Add anything new here, at the very end, or the numbers above would change.
 ];
 export const GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, PLANKS = 7, BRICK = 8, BEDROCK = 9,
@@ -52,6 +56,10 @@ export const GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, PLA
 
 export const PLANTS_FROM = PURPLE + 1 + FURNITURE.length;
 export const [BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => PLANTS_FROM + PLANTS.length + i);
+export const [DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, BUTTON_ON, PLATE, PLATE_ON, TORCH, TORCH_OFF, RED_LAMP, RED_LAMP_ON, CONDUCTOR, CONDUCTOR_ON,
+  GATE, GATE_OPEN, BELL, BELL_ON, LAUNCHER, LAUNCHER_ON, BLINKER, BLINKER_ON, TNT, RED_BLOCK, TARGET, MINE] = CIRCUITS.map((_, i) => BONE + 1 + i);
+export const HEROES_FROM = MINE + 1;
+export const [TRAMPOLINE, SPOON, FORK, DISHWASHER, COFFEE, ISLAND] = EXTRAS.map((_, i) => HEROES_FROM + HEROES.length + i);
 export const EGG = PLANTS_FROM + PLANTS.findIndex(p => p.name === "Dinosaur egg");
 
 // Furniture comes next, in the order of the list in furniture.js.

@@ -68,7 +68,7 @@ class Region {
     if (gen > 1) this.plan();
   }
   build() {
-    this.cells = new Uint8Array(this.w * H * this.d);
+    this.cells = new Uint16Array(this.w * H * this.d);
     if (this.gen === 1) this.generateOld(); else this.generate();
     return this;
   }
@@ -489,7 +489,7 @@ export function makeRegion({ core, seed, i, j }) {
   else { // an older map, with new land around it
     const { old, rim, terrain } = middle(core, seed), size = CORE[core], outside = (x, z) => x < rim || z < rim || x >= rim + size || z >= rim + size;
     old.build();
-    region = Object.assign(Object.create(Region.prototype), { gen: 5, seed, w: REGION, d: REGION, cells: new Uint8Array(REGION * H * REGION), heights: new Uint8Array(REGION * REGION), zone: new Uint8Array(REGION * REGION), anchors: [] });
+    region = Object.assign(Object.create(Region.prototype), { gen: 5, seed, w: REGION, d: REGION, cells: new Uint16Array(REGION * H * REGION), heights: new Uint8Array(REGION * REGION), zone: new Uint8Array(REGION * REGION), anchors: [] });
     for (let x = 0; x < REGION; x++) for (let z = 0; z < REGION; z++) {
       if (outside(x, z)) {
         const { h, biome } = terrain(x, z), top = Math.round(h);
@@ -536,6 +536,7 @@ export class World {
     this.progress = save?.progress ?? null; // Survival health, materials and so on
     this.savedVehicles = Array.isArray(save?.vehicles) ? save.vehicles.map(v => (v?.pos?.length === 3 ? { ...v, pos: move(v.pos), home: v.home?.pos?.length === 3 ? { ...v.home, pos: move(v.home.pos) } : undefined } : v)) : null;
     this.parked = new Set(Array.isArray(save?.parked) ? save.parked : this.savedVehicles ? [MIDDLE + ACROSS * MIDDLE] : []); // regions whose vehicles have been put out
+    this.armed = new Set(Array.isArray(save?.armed) ? save.armed : []); // regions that have their war machines
     this.edits = new Map(); // cell index -> block, only for cells the player changed
     if (Array.isArray(save?.edits)) for (const [n, block] of save.edits) {
       if (!Number.isInteger(n) || n < 0 || !(block === 0 || BLOCKS[block])) continue;
@@ -675,7 +676,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], edits: [...this.edits] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits] }));
       return true;
     } catch { return false; }
   }

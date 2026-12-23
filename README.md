@@ -33,7 +33,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in two kinds: Sparkfangs, punk lizards crackling with electricity, and Flame Knights with burning swords.
+Survival enemies come in three kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords) and Shadowlings.
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 In Survival, prehistoric animals can hurt you. Hunters such as the T. rex chase you on sight. The others attack if you hit them or stand too close.
@@ -46,6 +46,16 @@ fire trucks, ambulances, planes, helicopters, hot-air balloons, boats, submarine
 Aircraft and submarines go up with Space and down with Shift. In Survival they burn coal, except the rowing boats.
 Crashes, enemies and lava damage vehicles. A wrecked one comes back to its parking spot after 20 seconds.
 A stone guardian looks after each city and village and fights enemies that come near.
+
+There are 60 weapons to craft or pick: swords, spears, axes, bows, blasters, grenades, bombs and more. Put one on your bar with B and left click to use it.
+Explosions break blocks. The practice target scores your hits.
+There are also nine war machines: a tank, war buggy, rocket truck, fighter jet, bomber, attack helicopter, battleship, battle robot and catapult. Left click fires.
+
+Redstone carries power from levers, buttons, pressure plates and blinkers to lamps, gates, bells, firework launchers and TNT.
+A redstone conductor is a solid block that carries power up walls. A redstone torch goes out when the block under it gets power.
+
+Spawn eggs hatch any animal, or an enemy. Find them in the inventory, or tick the box in the animal guide.
+Sixteen superhero figurines, all invented for jcraft, talk when you press T.
 
 ## Modes
 
@@ -72,6 +82,10 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `plants.js`: the list of plants and their shapes
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
+- `weapons.js`: the list of weapons, and how shots fly and explode
+- `effects.js`: draws sparks, smoke and shots
+- `redstone.js`: how redstone power travels
+- `gadgets.js`: redstone things, figurines, kitchen things and candy
 - `furniture.js`: shapes of beds, fridges, phones and so on
 - `music.js`: the soundtrack, made up as you play
 - `fun.js`: instruments and the arcade game

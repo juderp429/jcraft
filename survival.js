@@ -2,7 +2,9 @@
 // Drawing happens in game.js.
 
 import { FURNITURE } from "./furniture.js";
-import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE } from "./blocks.js";
+import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
+import { WEAPON_RECIPES, WEAPONS } from "./weapons.js";
+import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE } from "./blocks.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
 
@@ -12,6 +14,7 @@ export const RAID_EVERY = 5;         // enemies attack every this many nights
 export const HITS = 15;               // full health: how many enemy hits it takes to die
 export const FULL = 20;              // full food
 export const LIVES = 3;              // in Deathcore
+export const FOES = ["Spark Zoltblock", "Flame Zoltblock", "Shadowling"]; // the kinds of enemy, in the order of ENEMIES in models.js
 const KEEP = 0.5;                    // share of your materials you keep when you die
 const HUNGER_TIME = 14;              // seconds to lose one food
 const BERRY_FOOD = 4;
@@ -43,9 +46,12 @@ RULES[RED_ROCK] = RULES[BLACK_ROCK] = { mine: 2.4, pick: 1, enemy: 3, gives: [3,
 RULES[MUD] = { mine: 0.6, enemy: 0.8, gives: [2, 1] };
 RULES[BONE] = { mine: 1, enemy: 2 };
 FURNITURE.forEach((_, i) => { RULES[FRIDGE + i] = { mine: 0.5, enemy: 1.2 }; });
+[...CIRCUITS, ...HEROES, ...EXTRAS].forEach((b, i) => { RULES[DUST + i] = { mine: b.thin ? 0.2 : 0.5, enemy: 1.2, gives: [DUST + i - (b.off ?? 0), 1] }; });
+RULES[GATE].enemy = 5;
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
-export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries" };
+export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
+const redstone = ({ redstone: n, ...cost }) => (n ? { ...cost, [DUST]: n } : cost);
 export const RECIPES = [
   { name: "4 planks", use: "For building and tools", cost: { 5: 1 }, gives: [7, 4] },
   { name: "4 bricks", use: "Slowest for enemies to break", cost: { 3: 4, coal: 1 }, gives: [8, 4] },
@@ -57,11 +63,15 @@ export const RECIPES = [
   { name: "Stone sword", use: "Hits three times as hard", cost: { 7: 2, 3: 6 }, tool: ["sword", 2] },
   { name: "Iron sword", use: "Hits five times as hard", cost: { 7: 2, iron: 4, coal: 2 }, tool: ["sword", 3] },
   { name: "Iron armor", use: "Halves damage from enemies", cost: { iron: 8, coal: 3 }, tool: ["armor", 1] },
-  ...FURNITURE.map(({ name, use, cost }, i) => ({ name, use, cost, gives: [FRIDGE + i, 1] })).filter(r => r.cost),
+  ...WEAPON_RECIPES.map(r => ({ ...r, cost: redstone(r.cost), group: "Weapons" })),
+  ...[...CIRCUITS, ...HEROES, ...EXTRAS].map(({ name, use, cost, makes = 1 }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: cost && redstone(cost), gives: [DUST + i, makes],
+    group: i < CIRCUITS.length ? "Redstone and TNT" : i < CIRCUITS.length + HEROES.length ? "Figurines" : "Furniture" })).filter(r => r.cost),
+  ...FURNITURE.map(({ name, use, cost }, i) => ({ name, use, cost, gives: [FRIDGE + i, 1], group: "Furniture" })).filter(r => r.cost),
 ];
+export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Furniture", "Figurines"];
 
 // What stores and malls trade.
-const SNACKS = FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })).filter(s => s.food);
+const SNACKS = [...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })), ...EXTRAS.map(({ name, food }, i) => ({ name, food, block: TRAMPOLINE + i }))].filter(s => s.food);
 export const TRADES = [
   { name: "3 berries", use: "Food", cost: { coal: 1 }, gives: ["berries", 3] },
   { name: "2 coal", use: "For crafting and fuel", cost: { 3: 8 }, gives: ["coal", 2] },
@@ -194,7 +204,13 @@ export class Survival {
     for (const [item, n] of finds) this.give(item, n);
     const snack = SNACKS[roll(SNACKS.length) - 1];
     this.give(snack.block, 1);
-    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : item}`).join(", ")}, ${snack.name.toLowerCase()}.`);
+    let extra = "";
+    if (Math.random() < 0.4) { // sometimes a treasure as well
+      const weapons = Object.keys(WEAPONS), hero = roll(HEROES.length) - 1, weapon = weapons[roll(weapons.length) - 1], figure = Math.random() < 0.5;
+      this.give(figure ? HEROES_FROM + hero : weapon, 1);
+      extra = ` And a treasure: ${figure ? `a ${HEROES[hero].hero} figurine` : WEAPONS[weapon].name.toLowerCase()}!`;
+    }
+    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : item}`).join(", ")}, ${snack.name.toLowerCase()}.${extra}`);
   }
 
   // ---------- Damage ----------
@@ -248,7 +264,12 @@ export class Survival {
   strikeBeast(animals, beast) {
     if (this.hitClock > 0) return;
     this.hitClock = 0.4;
-    if (!animals.strike(beast, SWORD_DAMAGE[this.tools.sword])) return;
+    this.wound(animals, beast, SWORD_DAMAGE[this.tools.sword]);
+  }
+  get bareHarm() { return SWORD_DAMAGE[this.tools.sword]; }
+  wound(animals, beast, damage) {
+    if (beast.health <= 0 || !animals.strike(beast, damage)) return;
+    if (this.practice) return this.hooks.say(`You beat the ${beast.type.name}!`);
     const bones = 1 + Math.round(Math.min(4, beast.type.size));
     this.give(BONE, bones);
     this.hooks.say(`You beat the ${beast.type.name}! You got ${bones} bone${bones === 1 ? "" : "s"}.`);
@@ -260,6 +281,7 @@ export class Survival {
 
   // Also used by guardians and vehicles.
   hit(enemy, damage, from) {
+    if (enemy.health <= 0) return;
     enemy.health -= damage;
     enemy.flash = 0.15;
     const dx = enemy.pos[0] - from.pos[0], dz = enemy.pos[2] - from.pos[2], d = Math.hypot(dx, dz) || 1;
@@ -267,6 +289,7 @@ export class Survival {
     enemy.stunned = 0.3;
     if (enemy.health > 0) return;
     this.enemies.splice(this.enemies.indexOf(enemy), 1);
+    if (enemy.egg) return;
     this.beaten++;
     if (this.beaten >= this.raidSize) this.hooks.say("You beat them all! You're safe until the next attack.");
   }
@@ -309,8 +332,9 @@ export class Survival {
     }
 
     if (this.raid && this.spawned < this.raidSize && this.clock - DAY >= NIGHT * 0.5 * this.spawned / this.raidSize) this.spawn();
-    for (const enemy of [...this.enemies]) this.stepEnemy(enemy, dt);
+    this.stepEnemies(dt);
   }
+  stepEnemies(dt) { for (const enemy of [...this.enemies]) this.stepEnemy(enemy, dt); }
 
   dusk() {
     this.beaten = this.spawned = 0;
@@ -320,7 +344,7 @@ export class Survival {
 
   dawn() {
     const survived = this.day - 1;
-    this.enemies = [];
+    this.enemies = this.enemies.filter(e => e.egg);
     healGuards(this.guards);
     this.beaten = this.spawned = 0;
     this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.` : `Day ${this.day} begins.`);
@@ -334,21 +358,25 @@ export class Survival {
 
   // ---------- Enemies ----------
   spawn() {
-    const [px, , pz] = this.player.pos, level = this.day / RAID_EVERY;
+    const [px, , pz] = this.player.pos;
     for (let tries = 0; tries < 60; tries++) {
       const angle = Math.random() * Math.PI * 2, far = 16 + Math.random() * 10;
       const x = Math.floor(px + Math.cos(angle) * far), z = Math.floor(pz + Math.sin(angle) * far);
       if (x < 1 || z < 1 || x >= this.world.w - 1 || z >= this.world.d - 1) continue;
       if (this.world.get(x, this.world.surface(x, z) - 1, z) === WATER && tries < 40) continue; // prefer dry land
-      this.enemies.push({
-        kind: this.spawned % 2, pos: [x + 0.5, this.world.surface(x, z) + 0.01, z + 0.5], vel: [0, 0, 0],
-        half: 0.3, tall: 1.7, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
-        health: 10 + 3 * (level - 1), speed: Math.min(3 + 0.2 * level, 4.4),
-        bite: 0.5, stuck: 0, best: Infinity, dig: null,
-      });
+      this.arrive([x + 0.5, this.world.surface(x, z) + 0.01, z + 0.5], this.spawned % FOES.length);
       this.spawned++;
       return;
     }
+  }
+  arrive(pos, kind, egg = false) {
+    const level = Math.max(1, this.day / RAID_EVERY);
+    this.enemies.push({
+      kind, egg, pos, vel: [0, 0, 0],
+      half: 0.3, tall: 1.7, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
+      health: 10 + 3 * (level - 1), full: 10 + 3 * (level - 1), speed: Math.min(3 + 0.2 * level, 4.4),
+      bite: 0.5, stuck: 0, best: Infinity, dig: null,
+    });
   }
 
   // Enemies walk straight at you. They jump up steps, climb if you're higher up,
@@ -363,9 +391,10 @@ export class Survival {
     e.yaw = Math.atan2(-dx, -dz);
     e.flash = Math.max(0, e.flash - dt);
     e.stunned = Math.max(0, e.stunned - dt);
+    e.frozen = Math.max(0, (e.frozen ?? 0) - dt);
 
     if (!e.stunned) {
-      const go = flat > 0.7 ? e.speed / flat : 0;
+      const go = flat > (this.practice ? 2.2 : 0.7) ? e.speed / flat : 0;
       e.vel[0] = dx * go;
       e.vel[2] = dz * go;
       // Keep the group from standing inside each other.
@@ -433,5 +462,20 @@ export class Survival {
     if (seen) cells.push(seen.cell);
     const cell = cells.find(c => RULES[world.get(...c)]);
     return cell ? { cell, time: 0 } : null;
+  }
+}
+
+// In Creative, enemies only come out of spawn eggs. They chase you, but can't hurt you or break anything.
+export class Practice extends Survival {
+  constructor(world, player, hooks, guards) {
+    super(world, player, hooks, guards);
+    this.practice = true;
+  }
+  damage() {}
+  bitten() {}
+  pickDig() { return null; }
+  update(dt) {
+    this.hitClock = Math.max(0, this.hitClock - dt);
+    this.stepEnemies(dt);
   }
 }
