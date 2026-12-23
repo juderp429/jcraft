@@ -1,11 +1,13 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { H, BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, World } from "./world.js";
+import { H, World } from "./world.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
-import { Survival, RECIPES, ITEMS, FULL, HITS } from "./survival.js";
+import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater } from "./vehicles.js";
+import { playTune, startArcade, stopArcade, drawMovie } from "./fun.js";
 import { makeGuards, stepGuard } from "./guards.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose } from "./models.js";
-import { TILE, PAD, CELL, TILES, drawSheet, tileImage } from "./textures.js";
+import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
 const CHUNK = 16;              // the world is drawn in 16x16 columns
@@ -60,10 +62,40 @@ scene.add(outline);
 
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadMode, below
-const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) ? 1 : 0));
+const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.shape ? 1 : 0));
+const LAMP_TILE = 17;
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
 const CORNER_LIGHT = [0.5, 0.68, 0.84, 1];                 // darker where blocks meet
+
+// Furniture is made of small boxes, measured in sixteenths of a block.
+// They are drawn with their back (z = 16) to a wall.
+const TURNS = [
+  [0, 1, b => b],
+  [0, -1, ([a, b, c, d, e, f, t]) => [16 - d, b, 16 - f, 16 - a, e, 16 - c, t]],
+  [1, 0, ([a, b, c, d, e, f, t]) => [c, b, 16 - d, f, e, 16 - a, t]],
+  [-1, 0, ([a, b, c, d, e, f, t]) => [16 - f, b, a, 16 - c, e, d, t]],
+];
+function addShape(layers, shape, x, y, z) {
+  const at = [x, y, z], [, , turn] = TURNS.find(([a, b]) => OPAQUE[world.get(x + a, y, z + b)]) ?? TURNS[0];
+  for (const box of shape.map(turn)) {
+    const tile = box[6], { pos, uv, color, index } = layers[tile === LAMP_TILE ? 2 : 0];
+    for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
+      const u = (axis + 1) % 3, v = (axis + 2) % 3, base = pos.length / 3, light = FACE_LIGHT[axis][side];
+      for (const [cu, cv] of side ? CORNERS : [...CORNERS].reverse()) {
+        const c = [0, 0, 0];
+        c[axis] = box[axis + side * 3];
+        c[u] = box[u + cu * 3];
+        c[v] = box[v + cv * 3];
+        pos.push(at[0] + c[0] / 16, at[1] + c[1] / 16, at[2] + c[2] / 16);
+        const s = axis === 0 ? c[2] : axis === 1 ? c[2] : 16 - c[0], t = axis === 1 ? c[0] : Math.min(16, c[1]);
+        uv.push((tile * CELL + PAD + s) / (CELL * TILES), t / 16);
+        color.push(light, light, light);
+      }
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+}
 
 // Returns the shapes for normal blocks, water and lamps, in the same order as MATERIALS.
 const MATERIALS = [material, waterMaterial, lampMaterial];
@@ -82,7 +114,11 @@ function buildGeometry(cx, cz) {
       for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
         const block = world.get(x, y, z);
         if (!block) continue;
-        const { pos, uv, color, index } = layers[block === WATER ? 1 : block === LAMP || block === LAVA ? 2 : 0];
+        if (BLOCKS[block].shape) {
+          addShape(layers, BLOCKS[block].shape, x, y, z);
+          continue;
+        }
+        const { pos, uv, color, index } = layers[block === WATER ? 1 : [LAMP, LAVA, SCREEN].includes(block) ? 2 : 0];
         p[0] = x; p[1] = y; p[2] = z;
         for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
           q[0] = x; q[1] = y; q[2] = z;
@@ -323,9 +359,66 @@ function aim() {
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
 
+// Things you can use with a right click
+const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [BED]: "sleep", [OVEN]: "craft", [PHONE]: "call", [SPIN_CHAIR]: "spin", [CLOCK]: "see the time",
+  [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
+BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
+const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
+Object.assign(USES, { [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play a tune", [GUITAR]: "play a tune" });
+const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square", [PIANO]: "triangle", [GUITAR]: "sawtooth" };
+let rocking = 0; // seconds left on a rocking chair
+let spinning = 0; // seconds left on a spinning chair
+const CREATIVE_NOTES = {
+  [COUNTER]: "Everything is free in Creative. Stores trade in Survival.", [FIRST_AID]: "You can't get hurt in Creative. This heals you in Survival.",
+  [BED]: "There's no night in Creative. In Survival, sleeping skips to the morning.", [OVEN]: "You already have every block in Creative. This opens crafting in Survival.",
+  [PHONE]: "Hello? All quiet in Creative!", [CLOCK]: "It's always midday in Creative.",
+};
+function use(block) {
+  held = null;
+  if (block === ARCADE || block === CONSOLE) return leaveTo("arcade");
+  const { name, food } = BLOCKS[block];
+  if (food) {
+    if (survival && survival.food > FULL - 1) return say("You're full.");
+    changeBlock(target.cell, 0);
+    if (survival) survival.snack({ name, food });
+    else say(`Crunch! You ate: ${name}.`);
+    return;
+  }
+  if (block === SPIN_CHAIR) {
+    spinning = 2.5;
+    return say("Wheee!");
+  }
+  if (block === ROCKING_CHAIR) {
+    rocking = Math.PI * 2; // four gentle rocks
+    return say("Creak... creak...");
+  }
+  if (TUNES[block]) {
+    playTune(TUNES[block]);
+    return say("♪ ♫ ♪");
+  }
+  if (NEXT_PLANT[block]) {
+    if (survival && block === POT) {
+      if (!survival.count(LEAVES)) return say("You need some leaves to plant.");
+      survival.items[LEAVES]--;
+    }
+    return changeBlock(target.cell, NEXT_PLANT[block]);
+  }
+  if (!survival) return say(CREATIVE_NOTES[block]);
+  if (block === CLOCK) return say(`It's ${survival.night ? "night" : "day"} ${survival.day}, with ${clockText(survival.secondsLeft)} until ${survival.night ? "morning" : "dark"}.`);
+  if (block === FIRST_AID) return survival.firstAid();
+  if (block === BED) return survival.sleep();
+  if (block === PHONE) {
+    const nights = survival.nextRaid - survival.day;
+    return say(`"Hello, guardian here. ${nights ? `Expect an attack in ${nights} night${nights === 1 ? "" : "s"}.` : "They're coming tonight. Stay in town, I'll help!"}"`);
+  }
+  crafting = block === OVEN ? RECIPES : TRADES;
+  leaveTo("craft");
+}
+
 function place() {
   if (!target) return;
-  const cell = target.cell.map((c, i) => c + target.normal[i]), block = PLACEABLE[selected];
+  if (USES[target.block] && !keys.has("ShiftLeft") && !keys.has("ShiftRight")) return use(target.block); // hold Shift to build against it
+  const cell = target.cell.map((c, i) => c + target.normal[i]), block = bar[selected];
   if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
   const overlaps = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half
     && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half;
@@ -346,23 +439,58 @@ function act(button) {
 }
 
 // ---------- Hotbar ----------
-const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD], SLOTS = PLACEABLE.length;
-let selected = 0;
+const SLOTS = 10;
+const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => i < 15 || b >= FRIDGE);
+const ICONS = Object.fromEntries(PLACEABLE.map(b => [b, BLOCKS[b].shape ? shapeImage(sheet, BLOCKS[b].shape) : tileImage(sheet, BLOCKS[b].tiles[1])]));
+let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block in each slot
+try {
+  const saved = JSON.parse(localStorage.getItem("jcraft-bar"));
+  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b))) bar = saved;
+} catch { /* use the default */ }
 const counts = [];
 for (let i = 0; i < SLOTS; i++) {
-  const slot = document.createElement("div"), img = document.createElement("img"), num = document.createElement("span"), count = document.createElement("b");
+  const slot = document.createElement("div"), num = document.createElement("span"), count = document.createElement("b");
   slot.className = "slot";
-  img.src = tileImage(sheet, BLOCKS[PLACEABLE[i]].tiles[1]);
-  img.alt = BLOCKS[PLACEABLE[i]].name;
-  num.textContent = i < 9 ? i + 1 : i === 9 ? 0 : "";
+  num.textContent = (i + 1) % 10;
   counts.push(count);
-  slot.append(img, num, count);
+  slot.append(document.createElement("img"), num, count);
   $("hotbar").append(slot);
+}
+function setSlot(i, block) {
+  bar[i] = block;
+  const img = $("hotbar").children[i].querySelector("img");
+  img.src = ICONS[block];
+  img.alt = BLOCKS[block].name;
+}
+bar.forEach((block, i) => setSlot(i, block));
+
+// The picker: every block, to put in the slot that's selected.
+function drawPicker() {
+  $("picker").replaceChildren(...PLACEABLE.map(block => {
+    const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
+    img.src = ICONS[block];
+    img.alt = "";
+    name.textContent = BLOCKS[block].name + (survival ? ` (${survival.count(block)})` : "");
+    button.className = "pick";
+    button.classList.toggle("none", !!survival && !survival.count(block));
+    button.append(img, name);
+    button.addEventListener("click", () => {
+      setSlot(selected, block);
+      select(selected);
+      try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+      play();
+    });
+    return button;
+  }));
+}
+// Called when something is picked up in Survival.
+function got(block) {
+  if (PLACEABLE.includes(block) && !bar.includes(block)) say(`You picked up: ${BLOCKS[block].name}. Press B to put it on your bar.`);
 }
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = BLOCKS[PLACEABLE[selected]].name;
+  $("name").textContent = BLOCKS[bar[selected]].name;
 }
 select(0);
 
@@ -379,6 +507,7 @@ const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(se
 function drawHud() {
   const near = driving ? null : nearbyVehicle();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
+  if (!near && target && USES[target.block]) prompt = `Right click to ${USES[target.block]}`;
   if (driving) {
     const { air, dives, burn } = KINDS[driving.kind];
     prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out`;
@@ -390,7 +519,7 @@ function drawHud() {
   if (!survival) return;
   const s = survival;
   counts.forEach((el, i) => {
-    const n = s.count(PLACEABLE[i]);
+    const n = s.count(bar[i]);
     setText(el, String(n));
     el.parentElement.classList.toggle("none", n === 0);
   });
@@ -405,8 +534,11 @@ function drawHud() {
   $("when").classList.toggle("danger", nights === 0);
 }
 
+let crafting = RECIPES; // or TRADES, at a store
 function drawCrafting() {
-  $("recipes").replaceChildren(...RECIPES.map(recipe => {
+  const store = crafting === TRADES;
+  $("craft-title").textContent = store ? "Store" : "Crafting";
+  $("recipes").replaceChildren(...crafting.map(recipe => {
     const row = document.createElement("li"), text = document.createElement("div"), name = document.createElement("strong");
     const use = document.createElement("small"), cost = document.createElement("small"), button = document.createElement("button");
     name.textContent = recipe.name;
@@ -414,7 +546,7 @@ function drawCrafting() {
     cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${ITEMS[key]} (have ${survival.count(key)})`).join(", ");
     text.append(name, use, cost);
     const owned = survival.owned(recipe);
-    button.textContent = owned ? "Done" : "Craft";
+    button.textContent = owned ? "Done" : store ? "Trade" : "Craft";
     button.disabled = !survival.canCraft(recipe);
     button.setAttribute("aria-label", `${button.textContent}: ${recipe.name}`);
     button.addEventListener("click", () => {
@@ -478,6 +610,54 @@ function drawModels(light) {
   }
 }
 
+// ---------- Signs and theater screens ----------
+const movie = document.createElement("canvas");
+movie.width = 144;
+movie.height = 96;
+const movieTexture = new THREE.CanvasTexture(movie);
+movieTexture.colorSpace = THREE.SRGBColorSpace;
+movieTexture.magFilter = THREE.NearestFilter;
+let boards = [];
+function hang(w, h, map, x, y, z, back) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+  mesh.position.set(x, y, z + (back ? 0.04 : -0.04));
+  if (!back) mesh.rotation.y = Math.PI;
+  boards.push(mesh);
+  scene.add(mesh);
+}
+function hangBoards() {
+  for (const mesh of boards) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    if (mesh.material.map !== movieTexture) mesh.material.map.dispose();
+    mesh.material.dispose();
+  }
+  boards = [];
+  for (const { x, y, z, text, color, back } of world.signs) {
+    const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), font = "bold 48px system-ui, sans-serif";
+    ctx.font = font;
+    canvas.width = ctx.measureText(text).width + 40;
+    canvas.height = 64;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, canvas.width, 64);
+    ctx.fillStyle = "#fff";
+    ctx.font = font; // changing the size cleared it
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 20, 34);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    hang(canvas.width / 64, 1, map, x, y, z, back);
+  }
+  for (const { x, y, z, w, h } of world.screens) hang(w, h, movieTexture, x, y, z);
+}
+let nextFrame = 0;
+function playMovie(now) {
+  if (now < nextFrame || !world.screens.some(s => Math.hypot(s.x - player.pos[0], s.z - player.pos[2]) < 40)) return;
+  nextFrame = now + 80;
+  drawMovie(movie.getContext("2d"), now / 1000);
+  movieTexture.needsUpdate = true;
+}
+
 const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d);
 function drawSky() {
   const day = survival ? survival.daylight : 1, light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
@@ -516,10 +696,11 @@ function loadMode(next) {
   }
   if (!world.player || blocked(world, player)) respawn();
   redrawAll();
+  hangBoards();
   buildWaiting(300);
   vehicles = loadVehicles(world);
   guards = makeGuards(world);
-  survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield }, guards) : null;
+  survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
   for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
@@ -545,7 +726,7 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["menu", "craft", "dead"];
+const SCREENS = ["menu", "craft", "dead", "arcade", "blocks"];
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
 function show(screen) { for (const id of SCREENS) $(id).hidden = id !== screen; }
@@ -587,6 +768,7 @@ document.addEventListener("pointerlockchange", () => {
   held = null;
   if (survival) survival.mining = null;
   if (playing) {
+    stopArcade();
     show(null);
     nextScreen = "menu";
     $("note").textContent = "";
@@ -595,6 +777,8 @@ document.addEventListener("pointerlockchange", () => {
     if (survival && survival.time === 0) say("Hold left click on a tree to get wood, then press C to craft.");
   } else {
     if (nextScreen === "craft") drawCrafting();
+    if (nextScreen === "blocks") drawPicker();
+    if (nextScreen === "arcade") startArcade($("game"));
     show(nextScreen);
     saveNow();
   }
@@ -604,7 +788,7 @@ addEventListener("blur", () => { keys.clear(); held = null; });
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing) {
-    if (e.code === "KeyC" && !e.repeat && !$("craft").hidden) play();
+    if (!e.repeat && (e.code === "KeyC" && !$("craft").hidden || e.code === "KeyB" && !$("blocks").hidden)) play();
     return;
   }
   if (["Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) e.preventDefault();
@@ -613,8 +797,12 @@ addEventListener("keydown", e => {
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
   if (e.code === "KeyF") useVehicle();
+  if (e.code === "KeyB") leaveTo("blocks");
   if (survival) {
-    if (e.code === "KeyC") leaveTo("craft");
+    if (e.code === "KeyC") {
+      crafting = RECIPES;
+      leaveTo("craft");
+    }
     if (e.code === "KeyE") survival.eat();
   } else if (e.code === "KeyR") respawn();
 });
@@ -668,6 +856,14 @@ loadMode(remembered === "survival" ? "survival" : "creative");
 renderer.setAnimationLoop(now => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
+  if (playing && spinning > 0) {
+    player.yaw += Math.min(spinning, 1) * 9 * dt; // slows down at the end
+    spinning -= dt;
+  }
+  if (playing && rocking > 0) {
+    player.pitch += (Math.sin(rocking * 4) - Math.sin(Math.max(0, rocking - dt) * 4)) * 0.12;
+    rocking -= dt;
+  }
   if (playing) {
     // Dying or opening a screen part-way through stops the clock.
     for (spare += dt; spare >= STEP && playing; spare -= STEP) step();
@@ -687,6 +883,7 @@ renderer.setAnimationLoop(now => {
   }
   buildWaiting(6);
   aim();
+  playMovie(now);
   drawModels(drawSky());
   drawHud();
   renderer.render(scene, camera);

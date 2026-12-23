@@ -1,7 +1,8 @@
 // The rules of Survival mode: day and night, hunger, materials, crafting and enemies.
 // Drawing happens in game.js.
 
-import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST } from "./world.js";
+import { FURNITURE } from "./furniture.js";
+import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE } from "./blocks.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
 
@@ -29,11 +30,13 @@ const RULES = {
   [BUSH]: { mine: 0.3, enemy: 0.3, gives: ["berries", 3] },
   [SNOW]: { mine: 0.5, enemy: 0.8 }, [GLASS]: { mine: 0.4, enemy: 0.6 }, [LAMP]: { mine: 0.4, enemy: 1 },
   [CONCRETE]: { mine: 2.6, pick: 1, enemy: 4 }, [ROAD]: { mine: 2.4, pick: 1, enemy: 3 },
+  [RED]: { mine: 0.8, enemy: 1.5 }, [PURPLE]: { mine: 0.8, enemy: 1.5 },
   [CHEST]: { mine: 0.8, enemy: 2 }, // gives a random find, see openChest
 };
+FURNITURE.forEach((_, i) => { RULES[FRIDGE + i] = { mine: 0.5, enemy: 1.2 }; });
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
-export const ITEMS = { 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries" };
+export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries" };
 export const RECIPES = [
   { name: "4 planks", use: "For building and tools", cost: { 5: 1 }, gives: [7, 4] },
   { name: "4 bricks", use: "Slowest for enemies to break", cost: { 3: 4, coal: 1 }, gives: [8, 4] },
@@ -45,7 +48,21 @@ export const RECIPES = [
   { name: "Stone sword", use: "Hits three times as hard", cost: { 7: 2, 3: 6 }, tool: ["sword", 2] },
   { name: "Iron sword", use: "Hits five times as hard", cost: { 7: 2, iron: 4, coal: 2 }, tool: ["sword", 3] },
   { name: "Iron armor", use: "Halves damage from enemies", cost: { iron: 8, coal: 3 }, tool: ["armor", 1] },
+  ...FURNITURE.map(({ name, use, cost }, i) => ({ name, use, cost, gives: [FRIDGE + i, 1] })).filter(r => r.cost),
 ];
+
+// What stores and malls trade.
+const SNACKS = FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })).filter(s => s.food);
+export const TRADES = [
+  { name: "3 berries", use: "Food", cost: { coal: 1 }, gives: ["berries", 3] },
+  { name: "2 coal", use: "For crafting and fuel", cost: { 3: 8 }, gives: ["coal", 2] },
+  { name: "1 iron", use: "For the best gear", cost: { coal: 6 }, gives: ["iron", 1] },
+  { name: "4 iron", use: "Swap a big load of wood", cost: { 5: 30 }, gives: ["iron", 4] },
+  { name: "8 bricks", use: "Slowest for enemies to break", cost: { iron: 1 }, gives: [8, 8] },
+  { name: "4 lamps", use: "Bright at night", cost: { coal: 2 }, gives: [LAMP, 4] },
+  ...SNACKS.map(({ name, block }) => ({ name: `2 ${name.toLowerCase()}`, use: "Snack", cost: { 3: 5 }, gives: [block, 2] })),
+];
+const CARE_EVERY = 30; // seconds between visits to a first-aid station
 
 const number = (value, fallback, max = Infinity) => (Number.isFinite(value) && value >= 0 ? Math.min(value, max) : fallback);
 
@@ -103,10 +120,37 @@ export class Survival {
   }
 
   eat() {
-    if (!this.count("berries")) return this.hooks.say("You have no berries. Look for bushes with red dots.");
     if (this.food > FULL - 1) return this.hooks.say("You're full.");
+    if (!this.count("berries")) {
+      const snack = SNACKS.find(s => this.count(s.block));
+      if (!snack) return this.hooks.say("You have nothing to eat. Look for bushes with red dots, or trade for snacks in a store.");
+      this.items[snack.block]--;
+      return this.snack(snack);
+    }
     this.items.berries--;
     this.food = Math.min(FULL, this.food + BERRY_FOOD);
+  }
+
+  firstAid() {
+    if (this.health >= HITS) return this.hooks.say("You're already healthy.");
+    const wait = Math.ceil((this.careAt ?? 0) - this.time);
+    if (wait > 0) return this.hooks.say(`The first-aid station will be ready again in ${wait} seconds.`);
+    this.careAt = this.time + CARE_EVERY;
+    this.health = HITS;
+    this.hooks.say("All patched up. You're back to full health.");
+  }
+
+  sleep() {
+    if (!this.night) return this.hooks.say(`You can sleep once it's dark, in ${Math.ceil(this.secondsLeft)} seconds.`);
+    if (this.raid) return this.hooks.say("You can't sleep while enemies are attacking!");
+    this.time += this.secondsLeft + 0.01;
+    this.health = HITS;
+    this.food = Math.max(0, this.food - 2);
+  }
+
+  snack({ name, food }) {
+    this.food = Math.min(FULL, this.food + food);
+    this.hooks.say(`Crunch! You ate: ${name}.`);
   }
 
   // ---------- Mining ----------
@@ -131,13 +175,16 @@ export class Survival {
       this.hooks.say("You found a berry in the leaves.");
     }
     this.hooks.changeBlock(target.cell, 0);
+    this.hooks.got?.(target.block);
   }
 
   openChest() {
     const roll = n => 1 + Math.floor(Math.random() * n);
     const finds = [["iron", roll(3)], ["coal", roll(3)], ["berries", 1 + roll(3)]];
     for (const [item, n] of finds) this.give(item, n);
-    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : item}`).join(", ")}.`);
+    const snack = SNACKS[roll(SNACKS.length) - 1];
+    this.give(snack.block, 1);
+    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : item}`).join(", ")}, ${snack.name.toLowerCase()}.`);
   }
 
   // ---------- Damage ----------

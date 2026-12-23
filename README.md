@@ -10,18 +10,22 @@ A small 3D block-building game that runs in the browser.
 | W A S D | Walk (hold Shift to run) |
 | Space | Jump, or swim up |
 | Left click | Break a block |
-| Right click | Place a block |
+| Right click | Place a block, or use a machine or counter |
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |
 | C | Craft (Survival) |
 | E | Eat berries (Survival) |
+| B | See all blocks and furniture |
 | F | Get in or out of a vehicle |
 | Esc | Pause |
 
 ## The map
 
 Every new world has a grassland, snow, desert and underwater city, one in each corner, and four villages
-between them, plus sandy beaches along the sea. You start in the middle. Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
+between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
+There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (right click to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.
+Right click to play arcade machines, trade at counters and heal at first-aid stations.
+Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
 or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.
 
 There are 14 kinds of vehicle around the towns: cars, police cars, race cars, motorbikes, buses, trucks,
@@ -44,11 +48,14 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `game.js`: graphics, player movement and controls
 - `survival.js`: Survival rules, crafting and enemies, with the main settings at the top
 - `physics.js`: walking into and landing on blocks
-- `world.js`: block types, terrain and saving
+- `blocks.js`: the list of blocks
+- `world.js`: terrain and saving
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
+- `furniture.js`: shapes of beds, fridges, phones and so on
+- `fun.js`: the arcade game and the theater movie
 - `textures.js`: draws the block pictures
 - `vendor/`: [three.js](https://threejs.org) 0.188.0, minified with esbuild (MIT license)
 

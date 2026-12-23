@@ -2,7 +2,7 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 22;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 53;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -55,7 +55,53 @@ export function drawSheet() {
   fill(19, () => [70, 72, 78], 14);
   fill(20, (x, y) => (x > 6 && x < 9 && y > 4 && y < 9 ? [236, 200, 84] : x === 0 || y === 0 || x === 15 || y === 15 || y === 6 ? [84, 54, 26] : [164, 108, 50]), 12);
   fill(21, (x, y) => ((x + y * 3) % 11 < 2 ? [84, 150, 214] : [52, 116, 192]), 10);
+  const purple = [112, 72, 168], red = [200, 48, 52];
+  fill(22, (x, y) => (y > 1 && y < 8 && x > 2 && x < 13 ? ((x * 5 + y * 3) % 7 < 2 ? [255, 220, 90] : [28, 34, 70]) : y === 9 && x > 3 && x < 12 ? (x % 3 ? [40, 40, 48] : [255, 80, 90]) : y > 12 && x > 5 && x < 10 ? [40, 30, 60] : purple), 10);
+  fill(23, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? [190, 198, 204] : (x > 5 && x < 10 && y > 2 && y < 13) || (y > 5 && y < 10 && x > 2 && x < 13) ? red : [246, 248, 250]), 6);
+  fill(24, (x, y) => (y < 3 ? [236, 236, 228] : y > 5 && y < 11 && x > 4 && x < 11 ? [80, 190, 110] : [52, 104, 128]), 10);
+  fill(25, () => [232, 238, 244], 6);
+  fill(26, () => red, 14);
+  fill(27, () => purple, 14);
+  const frame = (x, y) => x === 0 || y === 0 || x === 15 || y === 15;
+  fill(28, (x, y) => (y === 5 ? [150, 160, 168] : x > 11 && x < 14 && (y > 1 && y < 5 || y > 6 && y < 11) ? [130, 138, 146] : [232, 238, 242]), 6); // fridge
+  fill(29, (x, y) => (y < 4 ? (y === 2 && x % 4 === 2 ? [230, 80, 60] : [70, 74, 80]) : y > 5 && y < 13 && x > 2 && x < 13 ? (y === 6 ? [190, 196, 200] : [34, 30, 34]) : [206, 210, 214]), 6); // oven
+  fill(30, (x, y) => (frame(x, y) || y % 5 === 0 ? [96, 64, 34] : y % 5 === 2 && x > 6 && x < 9 ? [236, 200, 84] : [168, 116, 62]), 10); // drawers
+  fill(31, (x, y) => (frame(x, y) || y === 5 || y === 10 ? [110, 74, 40] : [[190, 52, 48], [52, 110, 180], [70, 150, 80], [220, 180, 70], [130, 80, 160]][(x + (y > 5 ? 2 : 0) + (y > 10 ? 1 : 0)) % 5]), 14); // books
+  fill(32, (x, y) => (x < 2 || x > 13 || y < 4 || y > 11 ? [30, 32, 36] : y > 8 ? [90, 170, 80] : (x - 10) ** 2 + (y - 6) ** 2 < 3 ? [255, 214, 80] : [110, 190, 240]), 6); // TV
+  fill(33, (x, y) => (x < 4 || x > 11 || y < 5 || y > 10 ? [40, 42, 48] : y % 2 && x < 5 + (y * 5) % 7 ? [120, 230, 140] : [18, 34, 48]), 4); // computer
+  fill(34, () => [58, 104, 160], 16); // sofa cloth
+  fill(35, () => [214, 170, 72], 16); // brass
+  fill(36, () => [178, 94, 60], 14); // clay
+  const round = (x, y, size) => Math.hypot(x - 7.5, y - 7.5) < size;
+  fill(37, (x, y) => (round(x, y, 3.5) ? [70, 120, 160] : round(x, y, 5) ? [150, 158, 166] : y < 2 && x > 10 ? [80, 200, 120] : [236, 240, 243]), 6); // washing machine
+  fill(38, (x, y) => (!round(x, y, 7) ? [120, 80, 44] : (x === 7 && y > 2 && y < 9) || (y === 8 && x > 6 && x < 12) ? [30, 30, 34] : [246, 244, 236]), 4); // clock
+  fill(39, (x, y) => (y > 6 && Math.hypot(x - 4.5, y - 11) < 3 || y > 6 && Math.hypot(x - 10.5, y - 11) < 3 ? [40, 38, 40] : y > 3 && y < 7 && x > 3 && x < 12 ? [250, 226, 150] : [150, 60, 50]), 8); // radio
+  fill(40, (x, y) => (x > 1 && x < 10 && y > 6 && y < 14 ? [30, 34, 38] : x > 11 && x < 14 && y % 2 ? [90, 200, 130] : [198, 204, 208]), 4); // microwave
+  // Snack packets: a colour, a pale band, and a picture of what's inside
+  const packet = (color, snack, inside) => (x, y) => (y < 2 || y > 14 ? color.map(c => c * 0.75) : y > 2 && y < 6 && x > 3 && x < 12 ? [248, 240, 220] : inside(x, y) ? snack : color);
+  fill(41, packet([222, 226, 232], [226, 186, 120], (x, y) => y > 6 && y < 13 && x > 4 && x < 11 && (x + y) % 4), 6);
+  fill(42, packet([236, 120, 30], [255, 196, 60], (x, y) => y > 7 && y < 14 && (x * 2 + y * 3) % 7 < 3 && x > 3 && x < 12), 8);
+  fill(43, packet([190, 40, 44], [246, 176, 60], (x, y) => y > 6 && y < 13 && Math.abs(x - 7.5) < (y - 6) * 0.8), 8);
+  fill(44, packet([34, 84, 170], [246, 214, 110], (x, y) => y > 6 && y < 13 && x > 3 && x < 12 && (y + (x >> 1) % 2) % 3), 8);
+  fill(45, packet([208, 150, 40], [250, 226, 140], (x, y) => y > 7 && y < 13 && (x + y) % 5 < 2 && x > 3 && x < 12), 8);
+  fill(46, packet([240, 204, 60], [252, 238, 170], (x, y) => Math.hypot((x - 7.5) / 1.3, y - 10) < 3), 8);
+  fill(47, packet([96, 58, 130], [150, 90, 44], (x, y) => { const d = Math.hypot(x - 7.5, y - 10); return d > 1.6 && d < 3.4; }), 8);
+  fill(48, x => ((x >> 1) % 2 ? [208, 44, 48] : [248, 244, 238]), 6);
+  fill(49, () => [250, 236, 180], 40);
+  fill(50, packet([60, 130, 110], [176, 118, 62], (x, y) => Math.hypot(x - 5.5, y - 10) < 2.4 || Math.hypot(x - 10.5, y - 10) < 2.4), 8);
+  fill(51, (x, y) => (x < 4 || x > 11 || y < 2 || y > 13 ? [214, 170, 72] : (x + y) % 9 < 2 ? [236, 246, 252] : [176, 208, 226]), 6); // mirror
+  fill(52, (x, y) => (x === 0 || x === 15 || y < 2 || y > 13 ? [120, 80, 44] : y > 9 ? [84, 148, 74] : Math.hypot(x - 11, y - 5) < 2 ? [255, 206, 84] : y > 12 - Math.abs(x - 5) * 1.2 && y > 5 ? [110, 118, 150] : [238, 160, 110]), 10); // painting
   return canvas;
+}
+
+// A front view of a shaped block, for the hotbar.
+export function shapeImage(sheet, shape) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = TILE;
+  const ctx = canvas.getContext("2d");
+  for (const [x0, y0, z0, x1, y1, , tile] of [...shape].sort((a, b) => b[2] - a[2]))
+    ctx.drawImage(sheet, tile * CELL + PAD + x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0, x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0);
+  return canvas.toDataURL();
 }
 
 export function tileImage(sheet, tile) {

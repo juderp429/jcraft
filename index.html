@@ -50,6 +50,14 @@
     #recipes small { display: block; font-size: 13px; line-height: 1.35; color: #cfdcd3; }
     #recipes button { padding: 8px; }
     button:disabled { background: #35463b; color: #a9b8ae; cursor: default; }
+    #game { width: 100%; border-radius: 4px; background: #10142c; }
+    #hint { margin: 8px 0 16px; color: #cfdcd3; }
+    .panel.wide { max-width: 720px; }
+    #picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 0 0 16px; }
+    .pick { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; background: #2a3d32; color: #fff; font-size: 13px; font-weight: 400; }
+    .pick:hover:not(:disabled) { background: #3a5344; }
+    .pick img { width: 40px; height: 40px; image-rendering: pixelated; }
+    .pick.none { opacity: .55; }
     #cause { margin: 0 0 16px; }
     h1 { margin: 0 0 12px; font-size: 40px; line-height: 1; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 20px 0; }
@@ -85,20 +93,32 @@
       <dt>W A S D</dt><dd>Walk (hold Shift to run)</dd>
       <dt>Space</dt><dd>Jump, or swim up</dd>
       <dt>Left click</dt><dd class="needs-creative">Break a block</dd><dd class="needs-survival">Hold to mine, click to fight</dd>
-      <dt>Right click</dt><dd>Place a block</dd>
+      <dt>Right click</dt><dd>Place a block, or use a machine or counter</dd>
       <dt>0–9 or wheel</dt><dd>Choose a block</dd>
       <dt class="needs-creative">R</dt><dd class="needs-creative">Return to the start</dd>
       <dt class="needs-survival">C</dt><dd class="needs-survival">Craft</dd>
-      <dt class="needs-survival">E</dt><dd class="needs-survival">Eat berries</dd>
+      <dt class="needs-survival">E</dt><dd class="needs-survival">Eat berries or snacks</dd>
+      <dt>B</dt><dd>See all blocks and furniture</dd>
       <dt>F</dt><dd>Get in or out of a vehicle</dd>
       <dt>Esc</dt><dd>Pause</dd>
     </dl>
     <button id="reset">Start a new world</button>
   </div></div>
   <div id="craft" class="screen" hidden><div class="panel">
-    <h2>Crafting</h2>
+    <h2 id="craft-title">Crafting</h2>
     <ul id="recipes"></ul>
     <button class="play">Back to the game (C)</button>
+  </div></div>
+  <div id="blocks" class="screen" hidden><div class="panel wide">
+    <h2>Choose a block</h2>
+    <div id="picker"></div>
+    <button class="play">Back to the game (B)</button>
+  </div></div>
+  <div id="arcade" class="screen" hidden><div class="panel">
+    <h2>Brick Bounce</h2>
+    <canvas id="game" width="372" height="260"></canvas>
+    <p id="hint">Move with A and D or the arrow keys. Press Space to launch the ball.</p>
+    <button class="play">Leave the machine</button>
   </div></div>
   <div id="dead" class="screen" hidden><div class="panel">
     <h2>You died</h2>

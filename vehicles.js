@@ -1,6 +1,7 @@
 // Everything you can drive, fly or sail: where they're parked and how they move.
 
-import { WATER, LAVA, WATER_TOP } from "./world.js";
+import { WATER_TOP } from "./world.js";
+import { WATER, LAVA } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 
 // half and tall are the size used for bumping into things. burn: seconds of driving per piece of coal in Survival.

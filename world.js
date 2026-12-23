@@ -1,38 +1,12 @@
-// The block world: block types, terrain generation, saving, and ray casting.
+// The block world: terrain generation, saving, and ray casting.
 // Nothing in here knows about graphics.
 
+import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
 
 export const H = 48;        // world height in blocks; width and depth are world.w and world.d
 export const WATER_TOP = 14; // the sea fills everything below here, up to and including this layer
 
-// tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
-export const BLOCKS = [
-  null, // 0 is air
-  { name: "Grass", tiles: [0, 1, 2] },
-  { name: "Dirt", tiles: [2, 2, 2] },
-  { name: "Stone", tiles: [3, 3, 3] },
-  { name: "Sand", tiles: [4, 4, 4] },
-  { name: "Wood", tiles: [6, 5, 6] },
-  { name: "Leaves", tiles: [7, 7, 7] },
-  { name: "Planks", tiles: [8, 8, 8] },
-  { name: "Brick", tiles: [9, 9, 9] },
-  { name: "Bedrock", tiles: [10, 10, 10], unbreakable: true },
-  // Add new blocks at the end: saved worlds store these numbers.
-  { name: "Coal ore", tiles: [11, 11, 11] },
-  { name: "Iron ore", tiles: [12, 12, 12] },
-  { name: "Berry bush", tiles: [13, 13, 13] },
-  { name: "Water", tiles: [21, 21, 21] },
-  { name: "Snow", tiles: [14, 14, 14] },
-  { name: "Glass", tiles: [16, 16, 16] },
-  { name: "Lamp", tiles: [17, 17, 17] },
-  { name: "Concrete", tiles: [18, 18, 18] },
-  { name: "Road", tiles: [19, 19, 19] },
-  { name: "Chest", tiles: [8, 20, 8] },
-  { name: "Lava", tiles: [15, 15, 15] },
-];
-export const GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, PLANKS = 7, BRICK = 8, BEDROCK = 9,
-  COAL_ORE = 10, IRON_ORE = 11, BUSH = 12, WATER = 13, SNOW = 14, GLASS = 15, LAMP = 16, CONCRETE = 17, ROAD = 18, CHEST = 19, LAVA = 20;
 const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1" };
 
 export function hash(x, z, seed) {
@@ -55,9 +29,12 @@ export class World {
     this.mode = mode;
     let save = null;
     try { save = JSON.parse(localStorage.getItem(SAVE_KEYS[mode])); } catch { /* unreadable save: start fresh */ }
-    // Worlds saved before cities existed keep their old, smaller map, so nothing the player built moves.
-    if (save && !save.gen && !save.edits?.length) save = null;
-    this.gen = save ? save.gen ?? 1 : 2;
+    // A saved world keeps the map version it was made with, so nothing the player built moves.
+    // 1: the first small map. 2: cities and villages. 3: also stores, malls, arcades, theaters and hospitals.
+    if (save && (save.gen ?? 1) < 3 && !save.edits?.length) save = null;
+    this.gen = save ? save.gen ?? 1 : 3;
+    this.signs = [];   // { x, y, z, text, color }: a sign on a wall facing -z, centred on x
+    this.screens = []; // { x, y, z, w, h }: theater screens, also facing -z
     this.w = this.d = this.gen === 1 ? 96 : 192;
     this.seed = Number.isInteger(save?.seed) ? save.seed : Math.floor(Math.random() * 1e9);
     this.player = Array.isArray(save?.player) && save.player.length === 5 && save.player.every(Number.isFinite) ? save.player : null;
@@ -85,7 +62,7 @@ export class World {
     if (y >= H) return x < 0 || z < 0 || x >= this.w || z >= this.d;
     if (!this.inside(x, y, z)) return true;
     const block = this.cells[this.index(x, y, z)];
-    return block !== 0 && block !== WATER && block !== LAVA;
+    return block !== 0 && block !== WATER && block !== LAVA && !BLOCKS[block].thin;
   }
 
   set(x, y, z, block) {
