@@ -65,8 +65,8 @@
     button { font: inherit; font-weight: 600; width: 100%; padding: 12px; border: 0; border-radius: 6px; background: #5fae4b; color: #0c1a0d; cursor: pointer; }
     button:hover:not(:disabled) { background: #74c45f; }
     button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-    #reset { margin-top: 8px; background: none; color: #cfdcd3; font-weight: 400; }
-    #reset:hover { background: #fff1; }
+    .quiet { margin-top: 8px; background: none; color: #cfdcd3; font-weight: 400; }
+    .quiet:hover:not(:disabled) { background: #fff1; }
     #note { margin: 0 0 12px; color: #ffd98a; }
     #note:empty { display: none; }
   </style>
@@ -100,9 +100,11 @@
       <dt class="needs-survival">E</dt><dd class="needs-survival">Eat berries or snacks</dd>
       <dt>B</dt><dd>See all blocks and furniture</dd>
       <dt>F</dt><dd>Get in or out of a vehicle</dd>
+      <dt>M</dt><dd>Music on or off</dd>
       <dt>Esc</dt><dd>Pause</dd>
     </dl>
-    <button id="reset">Start a new world</button>
+    <button id="music" class="quiet"></button>
+    <button id="reset" class="quiet">Start a new world</button>
   </div></div>
   <div id="craft" class="screen" hidden><div class="panel">
     <h2 id="craft-title">Crafting</h2>

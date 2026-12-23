@@ -17,6 +17,7 @@ A small 3D block-building game that runs in the browser.
 | E | Eat berries (Survival) |
 | B | See all blocks and furniture |
 | F | Get in or out of a vehicle |
+| M | Music on or off |
 | Esc | Pause |
 
 ## The map
@@ -55,7 +56,8 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
 - `furniture.js`: shapes of beds, fridges, phones and so on
-- `fun.js`: the arcade game and the theater movie
+- `music.js`: the soundtrack, made up as you play
+- `fun.js`: instruments, the arcade game and the theater movie
 - `textures.js`: draws the block pictures
 - `vendor/`: [three.js](https://threejs.org) 0.188.0, minified with esbuild (MIT license)
 

@@ -1,0 +1,127 @@
+// The soundtrack. Nothing is recorded: every note is made on the spot, and the tune changes with what's happening.
+
+// Each mood: speed in beats per minute, four chords (steps above A), and which instruments play.
+const MOODS = {
+  day: { bpm: 104, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], drums: "easy", arp: 0.05, lead: 0.05, bass: 0.13, pad: 0.03 },
+  night: { bpm: 76, chords: [[0, 3, 7, 14], [-4, 3, 7, 10], [-7, 0, 3, 8], [-5, 2, 5, 10]], drums: "none", arp: 0.045, lead: 0.03, bass: 0.09, pad: 0.045 },
+  raid: { bpm: 148, chords: [[0, 3, 7, 12], [0, 3, 8, 12], [-2, 2, 5, 10], [-1, 2, 5, 8]], drums: "hard", arp: 0.05, lead: 0.055, bass: 0.17, pad: 0.025 },
+  drive: { bpm: 126, chords: [[0, 3, 7, 10], [3, 7, 10, 14], [-2, 2, 5, 9], [-4, 0, 3, 7]], drums: "dance", arp: 0.055, lead: 0.05, bass: 0.16, pad: 0.03 },
+  sea: { bpm: 66, chords: [[0, 7, 10, 14], [-4, 3, 7, 12], [-5, 2, 7, 10], [-7, 0, 5, 8]], drums: "none", arp: 0.05, lead: 0.02, bass: 0.08, pad: 0.05 },
+};
+// Beats are split into 4 steps; a bar has 16. x marks a hit.
+const DRUMS = {
+  none: { kick: "", snare: "", hat: "" },
+  easy: { kick: "x.....x.x.......", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.xx" },
+  dance: { kick: "x...x...x...x...", snare: "....x.......x..x", hat: "..x...x...x...xx" },
+  hard: { kick: "x..x..x.x..x..x.", snare: "....x.......x.xx", hat: "xxxxxxxxxxxxxxxx" },
+};
+const BASS = { easy: "x..x..x.x..x....", dance: "..x...x...x...x.", hard: "x.xxx.xxx.xxx.xx", none: "x.......x......." };
+const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19]; // a minor pentatonic never clashes with these chords
+
+export class Music {
+  constructor(context, output = context.destination) {
+    this.context = context;
+    this.mood = "day";
+    this.step = 0;
+    this.next = context.currentTime + 0.1;
+    this.phrase = [];
+
+    this.volume = context.createGain();
+    const limiter = context.createDynamicsCompressor();
+    this.volume.connect(limiter).connect(output);
+    // An echo makes the high instruments sound wide.
+    this.echo = context.createDelay(1);
+    this.echo.delayTime.value = 0.32;
+    const feedback = context.createGain(), wet = context.createGain();
+    feedback.gain.value = 0.42;
+    wet.gain.value = 0.4;
+    this.echo.connect(feedback).connect(this.echo);
+    this.echo.connect(wet).connect(this.volume);
+
+    const length = context.sampleRate * 0.3;
+    this.noise = context.createBuffer(1, length, context.sampleRate);
+    const samples = this.noise.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+
+  tone(type, steps, at, length, loud, { cutoff = 6000, echo = false, attack = 0.01, detune = 0 } = {}) {
+    const { context } = this, source = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain();
+    source.type = type;
+    source.frequency.value = 220 * 2 ** (steps / 12);
+    source.detune.value = detune;
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(cutoff, at);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(200, cutoff * 0.35), at + length);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(loud, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(filter).connect(gain).connect(this.volume);
+    if (echo) gain.connect(this.echo);
+    source.start(at);
+    source.stop(at + length + 0.05);
+  }
+
+  kick(at) {
+    const { context } = this, source = context.createOscillator(), gain = context.createGain();
+    source.frequency.setValueAtTime(150, at);
+    source.frequency.exponentialRampToValueAtTime(42, at + 0.12);
+    gain.gain.setValueAtTime(0.5, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.28);
+    source.connect(gain).connect(this.volume);
+    source.start(at);
+    source.stop(at + 0.3);
+  }
+
+  hiss(at, length, loud, pitch) { // snares and hi-hats
+    const { context } = this, source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
+    source.buffer = this.noise;
+    filter.type = "highpass";
+    filter.frequency.value = pitch;
+    gain.gain.setValueAtTime(loud, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    source.connect(filter).connect(gain).connect(this.volume);
+    source.start(at);
+    source.stop(at + length);
+  }
+
+  // Writes the notes for the next moment. Call often; it stays a little ahead of what you hear.
+  play(mood, ahead = 0.25) {
+    const now = this.context.currentTime;
+    if (this.next < now) this.next = now + 0.05; // the page was asleep
+    while (this.next < now + ahead) {
+      if (this.step % 16 === 0) this.mood = mood; // change tune on the bar line
+      this.playStep(MOODS[this.mood], this.step, this.next);
+      this.next += 15 / MOODS[this.mood].bpm;
+      this.step++;
+    }
+  }
+
+  playStep(mood, step, at) {
+    const beat = 60 / mood.bpm, i = step % 16, bar = Math.floor(step / 16), chord = mood.chords[bar % 4], drums = DRUMS[mood.drums];
+    const section = Math.floor(bar / 4) % 4; // 0: calm opening, 1 and 3: everything, 2: a breather
+    if (section !== 2 || mood.drums === "hard") {
+      if (drums.kick[i] === "x") this.kick(at);
+      if (drums.snare[i] === "x") this.hiss(at, 0.16, 0.16, 1400);
+    }
+    if (drums.hat[i] === "x") this.hiss(at, i % 4 === 2 ? 0.09 : 0.04, i % 4 === 2 ? 0.07 : 0.04, 7000);
+    if (BASS[mood.drums][i] === "x") this.tone("sawtooth", chord[0] - 24 + (i === 14 ? 12 : 0), at, beat * (mood.drums === "none" ? 1.8 : 0.45), mood.bass, { cutoff: 700 });
+    if (i === 0) for (const note of chord) for (const detune of [-7, 7])
+      this.tone("sawtooth", note, at, beat * 4.2, mood.pad, { cutoff: 1500, attack: beat * 0.7, detune });
+    if (i % 2 === 0 || mood.drums !== "none") {
+      const order = [0, 1, 2, 3, 2, 1, 3, 2][(step + bar) % 8];
+      this.tone("square", chord[order] + 12, at, beat * 0.35, mood.arp * (i % 4 ? 0.6 : 1), { cutoff: 2600, echo: true });
+    }
+    // The melody: a fresh two-bar phrase, played twice so it sticks.
+    if (section % 2 === 0) return;
+    if (step % 64 === 0) {
+      let place = 4;
+      this.phrase = Array.from({ length: 32 }, (_, n) => {
+        if (Math.random() > (n % 4 === 0 ? 0.8 : n % 2 === 0 ? 0.4 : 0.08)) return null;
+        place = Math.max(0, Math.min(SCALE.length - 1, place + Math.floor(Math.random() * 5) - 2));
+        return SCALE[place];
+      });
+    }
+    const note = this.phrase[step % 32];
+    if (note !== null && note !== undefined) this.tone("triangle", note + 12, at, beat * 1.1, mood.lead * 2, { echo: true, attack: 0.02 });
+  }
+}

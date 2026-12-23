@@ -1,10 +1,11 @@
-// Things to do in town: music, the arcade game and the theater movie.
+// Things to do in town: instruments, the arcade game and the theater movie.
 
-// ---------- Music ----------
+// ---------- Instruments, radios and headphones ----------
 let audio = null, tuneEnds = 0;
+export const getAudio = () => (audio ??= new AudioContext());
 const MELODY = [0, 4, 7, 12, 7, 4, 5, 9, 12, 17, 12, 9, 7, 11, 14, 19, 14, 11, 12, null, 7, null, 12]; // steps above middle C
 export function playTune(sound) {
-  audio ??= new AudioContext();
+  getAudio();
   audio.resume();
   if (audio.currentTime < tuneEnds) return; // one at a time
   const beat = 0.19, start = audio.currentTime + 0.05;
@@ -21,6 +22,7 @@ export function playTune(sound) {
   });
   tuneEnds = start + MELODY.length * beat;
 }
+export const tunePlaying = () => !!audio && audio.currentTime < tuneEnds;
 
 // ---------- Arcade: bounce the ball and clear the blocks ----------
 const COLORS = ["#e5484d", "#f0b429", "#5fae4b", "#3f9dd8", "#a06be0"];

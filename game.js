@@ -4,7 +4,8 @@ import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE,
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater } from "./vehicles.js";
-import { playTune, startArcade, stopArcade, drawMovie } from "./fun.js";
+import { Music } from "./music.js";
+import { getAudio, tunePlaying, playTune, startArcade, stopArcade, drawMovie } from "./fun.js";
 import { makeGuards, stepGuard } from "./guards.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
@@ -798,6 +799,7 @@ addEventListener("keydown", e => {
   if (e.repeat) return;
   if (e.code === "KeyF") useVehicle();
   if (e.code === "KeyB") leaveTo("blocks");
+  if (e.code === "KeyM") toggleMusic();
   if (survival) {
     if (e.code === "KeyC") {
       crafting = RECIPES;
@@ -835,6 +837,33 @@ document.addEventListener("wheel", e => {
   lastWheel = e.timeStamp;
   select(selected + Math.sign(e.deltaY));
 }, { passive: true });
+
+// ---------- Music ----------
+let music = null, musicOn = true;
+try { musicOn = localStorage.getItem("jcraft-music") !== "off"; } catch { /* on by default */ }
+function showMusic() { $("music").textContent = `Music: ${musicOn ? "on" : "off"} (M)`; }
+function toggleMusic() {
+  musicOn = !musicOn;
+  showMusic();
+  say(`Music ${musicOn ? "on" : "off"}`);
+  try { localStorage.setItem("jcraft-music", musicOn ? "on" : "off"); } catch { /* the choice just isn't remembered */ }
+}
+$("music").addEventListener("click", toggleMusic);
+showMusic();
+function playMusic() {
+  if (!music) {
+    if (!playing || !musicOn) return; // browsers only allow sound after a click
+    const audio = getAudio();
+    audio.resume();
+    music = new Music(audio);
+  }
+  // Quieter in menus, and out of the way of instruments
+  const loud = !musicOn || document.hidden ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
+  music.volume.gain.setTargetAtTime(loud, music.context.currentTime, 0.25);
+  if (!musicOn) return;
+  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : survival?.night ? "night" : "day");
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) music?.volume.gain.setValueAtTime(0, music.context.currentTime); });
 
 // ---------- Main loop ----------
 const STEP = 1 / 120; // small fixed steps, so nobody falls through the floor
@@ -883,6 +912,7 @@ renderer.setAnimationLoop(now => {
   }
   buildWaiting(6);
   aim();
+  playMusic();
   playMovie(now);
   drawModels(drawSky());
   drawHud();
@@ -890,4 +920,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get target() { return target; }, get foe() { return foe; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; } };
