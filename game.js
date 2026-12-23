@@ -7,7 +7,8 @@ import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceV
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
-import { getAudio, tunePlaying, playTune, startArcade, stopArcade, drawMovie } from "./fun.js";
+import { getAudio, tunePlaying, playTune, startArcade, stopArcade } from "./fun.js";
+import { Theater, MOVIES } from "./movies.js";
 import { makeGuards, stepGuard } from "./guards.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
@@ -379,7 +380,7 @@ const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [BED]: 
   [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
 BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
 const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
-Object.assign(USES, { [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play a tune", [GUITAR]: "play a tune" });
+Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play a tune", [GUITAR]: "play a tune" });
 const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square", [PIANO]: "triangle", [GUITAR]: "sawtooth" };
 let rocking = 0; // seconds left on a rocking chair
 let spinning = 0; // seconds left on a spinning chair
@@ -390,6 +391,10 @@ const CREATIVE_NOTES = {
 };
 function use(block) {
   held = null;
+  if (block === SCREEN) {
+    theater.start(theater.movie + 1);
+    return say(`Now showing: ${theater.name}`);
+  }
   if (block === ARCADE || block === CONSOLE) return leaveTo("arcade");
   const { name, food } = BLOCKS[block];
   if (food) {
@@ -757,12 +762,7 @@ function drawModels(light) {
 }
 
 // ---------- Signs and theater screens ----------
-const movie = document.createElement("canvas");
-movie.width = 144;
-movie.height = 96;
-const movieTexture = new THREE.CanvasTexture(movie);
-movieTexture.colorSpace = THREE.SRGBColorSpace;
-movieTexture.magFilter = THREE.NearestFilter;
+const theater = new Theater(renderer);
 // Animals share their shapes, so these models are only taken out of the scene, never destroyed.
 const creatures = new Map();
 function drawAnimals(light) {
@@ -828,7 +828,7 @@ function hangBoards() {
   for (const mesh of boards) {
     scene.remove(mesh);
     mesh.geometry.dispose();
-    if (mesh.material.map !== movieTexture) mesh.material.map.dispose();
+    if (mesh.material.map !== theater.picture) mesh.material.map.dispose();
     mesh.material.dispose();
   }
   boards = [];
@@ -847,14 +847,15 @@ function hangBoards() {
     map.colorSpace = THREE.SRGBColorSpace;
     hang(canvas.width / 64, 1, map, x, y, z, back);
   }
-  for (const { x, y, z, w, h } of world.screens) hang(w, h, movieTexture, x, y, z);
+  for (const { x, y, z, w, h } of world.screens) hang(w, h, theater.picture, x, y, z);
 }
-let nextFrame = 0;
+let filmed = 0, watching = false; // when the last picture was made, and whether you're close to a screen
 function playMovie(now) {
-  if (now < nextFrame || !world.screens.some(s => Math.hypot(s.x - player.pos[0], s.z - player.pos[2]) < 40)) return;
-  nextFrame = now + 80;
-  drawMovie(movie.getContext("2d"), now / 1000);
-  movieTexture.needsUpdate = true;
+  const away = Math.min(...world.screens.map(s => Math.hypot(s.x - player.pos[0], s.y - player.pos[1], s.z - player.pos[2])));
+  watching = away < 9;
+  if (now - filmed < 40 || away > 40) return;
+  theater.roll(Math.min(now - filmed, 100) / 1000);
+  filmed = now;
 }
 
 const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d);
@@ -1073,7 +1074,7 @@ function playMusic() {
   const loud = !musicOn || document.hidden ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
   music.volume.gain.setTargetAtTime(loud, music.context.currentTime, 0.25);
   if (!musicOn) return;
-  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
+  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : watching ? theater.mood : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) music?.volume.gain.setValueAtTime(0, music.context.currentTime); });
 
@@ -1130,8 +1131,8 @@ renderer.setAnimationLoop(now => {
   }
   buildWaiting(6);
   aim();
-  playMusic();
   playMovie(now);
+  playMusic();
   const light = drawSky();
   if (playing) animals.update(player, Math.min(dt, 0.05));
   drawModels(light);
@@ -1142,4 +1143,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, get animals() { return animals; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; } };

@@ -4,7 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 
 const SHADES = [0.75, 0.75, 1, 0.5, 0.88, 0.88];
 // x, y, z is the middle of the box, or the middle of its top when `hang` is set, so limbs swing from there.
-function box(w, h, d, color, x, y, z, { glow = false, hang = false, clear = false } = {}) {
+export function box(w, h, d, color, x, y, z, { glow = false, hang = false, clear = false } = {}) {
   const geometry = new THREE.BoxGeometry(w, h, d);
   if (hang) geometry.translate(0, -h / 2, 0);
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(SHADES.flatMap(s => Array(12).fill(glow ? 1 : s)), 3));
@@ -13,7 +13,7 @@ function box(w, h, d, color, x, y, z, { glow = false, hang = false, clear = fals
   mesh.userData = { color: new THREE.Color(color), glow, clear };
   return mesh;
 }
-function group(parts, extra = {}) {
+export function group(parts, extra = {}) {
   const g = new THREE.Group();
   g.add(...parts);
   g.userData = extra;

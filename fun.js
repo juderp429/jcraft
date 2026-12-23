@@ -1,4 +1,4 @@
-// Things to do in town: instruments, the arcade game and the theater movie.
+// Things to do in town: instruments and the arcade game.
 
 // ---------- Instruments, radios and headphones ----------
 let audio = null, tuneEnds = 0;
@@ -141,54 +141,3 @@ addEventListener("keyup", e => {
   held.delete(e.code);
 });
 addEventListener("blur", () => held.clear());
-
-// ---------- Theater: a short film, over and over ----------
-export function drawMovie(ctx, seconds) {
-  const { width: w, height: h } = ctx.canvas, t = seconds % 32;
-  const rect = (color, x, y, a, b) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), a, b); };
-  const title = (...lines) => {
-    rect("#1a1030", 0, 0, w, h);
-    ctx.fillStyle = "#ffd98a";
-    ctx.textAlign = "center";
-    ctx.font = "bold 14px system-ui, sans-serif";
-    lines.forEach((line, i) => ctx.fillText(line, w / 2, h / 2 + 5 + (i - (lines.length - 1) / 2) * 20));
-  };
-  const person = (x, y, shirt, skin) => {
-    const leg = Math.sin(t * 12) * 3;
-    rect("#2b3a67", x + leg, y - 7, 4, 7);
-    rect("#2b3a67", x + 4 - leg, y - 7, 4, 7);
-    rect(shirt, x, y - 17, 8, 10);
-    rect(skin, x, y - 25, 8, 8);
-  };
-  if (t < 3) return title("THE FIFTH NIGHT");
-  if (t > 29) return title("THE END");
-
-  const night = t > 10 && t < 22;
-  rect(night ? "#141a3c" : "#8fc7ea", 0, 0, w, h);
-  rect(night ? "#e8ecf4" : "#ffd23e", night ? 110 : 20, 12, 12, 12);
-  for (let i = -1; i < 5; i++) { // hills and trees slide past
-    const x = i * 40 - (t * 18) % 40;
-    rect(night ? "#1f3a2a" : "#4f9440", x, 58, 36, 16);
-    rect("#5b4028", x + 16, 44, 4, 14);
-    rect(night ? "#27502f" : "#3e7c32", x + 9, 32, 18, 14);
-  }
-  rect(night ? "#2c5a34" : "#68a848", 0, 70, w, h - 70);
-  if (t < 10) person(-10 + (t - 3) * 11, 82, "#d8433b", "#e0a878"); // the hero sets out
-  else if (t < 17) { // chased
-    person(80 + Math.sin(t * 2) * 6, 82, "#d8433b", "#e0a878");
-    for (let i = 0; i < 3; i++) person(-30 + (t - 10) * 9 + i * 14 - 14, 82, "#4a3d5e", "#7d6b96");
-  } else if (t < 22) { // the guardian arrives
-    person(100, 82, "#d8433b", "#e0a878");
-    const x = 80 - (t - 17) * 4;
-    rect("#b9c0c7", x, 50, 16, 32);
-    rect("#3f7fbf", x, 64, 16, 3);
-    rect("#7fe3ff", x + 3, 54, 3, 2);
-    for (let i = 0; i < 3; i++) person(30 - (t - 17) * 16 - i * 14, 82, "#4a3d5e", "#7d6b96");
-  } else { // home by car
-    const x = (t - 22) * 22 - 20;
-    rect("#d8433b", x, 70, 34, 9);
-    rect("#9fd3e8", x + 9, 62, 16, 8);
-    rect("#26282c", x + 4, 77, 7, 7);
-    rect("#26282c", x + 23, 77, 7, 7);
-  }
-}
