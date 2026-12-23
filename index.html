@@ -5,21 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>jcraft</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center;
-           gap: 16px; background: #87ceeb; color: #1d2b1f; font: 18px system-ui, sans-serif; text-align: center; }
-    h1 { margin: 0; font-size: 56px; }
-    p { margin: 0; }
-    button { font: inherit; padding: 12px 24px; border: 0; border-radius: 6px; background: #2f6b34; color: #fff; cursor: pointer; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #8fc7ea; color: #fff; font: 16px/1.5 system-ui, sans-serif; user-select: none; }
+    canvas { display: block; }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; pointer-events: none; mix-blend-mode: difference;
+      background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
+    #hud { position: fixed; left: 0; right: 0; bottom: 16px; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+    #name { text-shadow: 0 1px 3px #000; }
+    #hotbar { display: flex; gap: 4px; padding: 4px; background: #0008; border-radius: 6px; }
+    .slot { position: relative; width: 48px; height: 48px; padding: 6px; border: 2px solid transparent; border-radius: 4px; }
+    .slot.on { border-color: #fff; background: #fff3; }
+    .slot img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+    .slot span { position: absolute; left: 4px; top: 0; font-size: 12px; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+    #menu { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #0a1a2699; overflow: auto; }
+    #menu[hidden] { display: none; }
+    #panel { width: 100%; max-width: 380px; padding: 24px; background: #1b2a22; border-radius: 8px; }
+    h1 { margin: 0 0 12px; font-size: 40px; line-height: 1; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 20px; }
+    dt { font-weight: 600; } dd { margin: 0; color: #cfdcd3; }
+    button { font: inherit; font-weight: 600; width: 100%; padding: 12px; border: 0; border-radius: 6px; background: #5fae4b; color: #0c1a0d; cursor: pointer; }
+    button:hover { background: #74c45f; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    #reset { margin-top: 8px; background: none; color: #cfdcd3; font-weight: 400; }
+    #reset:hover { background: #fff1; }
+    #note { margin: 0 0 12px; color: #ffd98a; }
+    #note:empty { display: none; }
   </style>
 </head>
 <body>
-  <h1>jcraft</h1>
-  <p>It works! The game will go here.</p>
-  <button id="btn">Clicks: 0</button>
-  <script>
-    let clicks = 0;
-    const btn = document.getElementById("btn");
-    btn.addEventListener("click", () => { btn.textContent = `Clicks: ${++clicks}`; });
-  </script>
+  <div id="crosshair"></div>
+  <div id="hud"><div id="name"></div><div id="hotbar"></div></div>
+  <div id="menu"><div id="panel">
+    <h1>jcraft</h1>
+    <dl>
+      <dt>Mouse</dt><dd>Look around</dd>
+      <dt>W A S D</dt><dd>Walk (hold Shift to run)</dd>
+      <dt>Space</dt><dd>Jump</dd>
+      <dt>Left click</dt><dd>Break a block</dd>
+      <dt>Right click</dt><dd>Place a block</dd>
+      <dt>1–8 or wheel</dt><dd>Choose a block</dd>
+      <dt>R</dt><dd>Return to the start</dd>
+      <dt>Esc</dt><dd>Pause</dd>
+    </dl>
+    <p id="note" role="status"></p>
+    <button id="play">Play</button>
+    <button id="reset">Start a new world</button>
+  </div></div>
+  <noscript>jcraft needs JavaScript to run.</noscript>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
