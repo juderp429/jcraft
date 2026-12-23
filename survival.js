@@ -11,6 +11,7 @@ export const DAY = 80, NIGHT = 40;   // seconds
 export const RAID_EVERY = 5;         // enemies attack every this many nights
 export const HITS = 15;               // full health: how many enemy hits it takes to die
 export const FULL = 20;              // full food
+export const LIVES = 3;              // in Deathcore
 const KEEP = 0.5;                    // share of your materials you keep when you die
 const HUNGER_TIME = 14;              // seconds to lose one food
 const BERRY_FOOD = 4;
@@ -83,6 +84,7 @@ export class Survival {
     this.time = number(s.time, 0);
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
+    this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
     this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 3), armor: number(s.tools?.armor, 0, 1) };
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
@@ -96,8 +98,8 @@ export class Survival {
   }
 
   toJSON() {
-    const { time, health, food, tools, items, beaten } = this;
-    return { time, health, food, tools, items, beaten };
+    const { time, health, food, tools, items, beaten, lives } = this;
+    return { lives, time, health, food, tools, items, beaten };
   }
 
   get day() { return Math.floor(this.time / CYCLE) + 1; }

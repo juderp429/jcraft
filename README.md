@@ -51,6 +51,7 @@ A stone guardian looks after each city and village and fights enemies that come 
 - **Creative**: unlimited blocks and no enemies.
 - **Survival**: gather materials, craft with C and eat berries with E. Enemies attack every 5th night, a few more each time.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
+- **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
 
 Each mode has its own world. Your worlds are saved in your browser, on that computer only.
 

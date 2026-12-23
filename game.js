@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { H, REGION, World } from "./world.js";
 import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
-import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
+import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
@@ -639,7 +639,7 @@ function drawHud() {
   $("health").style.width = `${s.health / HITS * 100}%`;
   $("food").style.width = `${s.food / FULL * 100}%`;
   $("mining").style.width = `${(s.mining?.part ?? 0) * 100}%`;
-  setText($("bag"), (s.air < 19.9 ? `Air ${Math.ceil(s.air)} · ` : "") + `Coal ${s.count("coal")} · Iron ${s.count("iron")} · Berries ${s.count("berries")}`);
+  setText($("bag"), (s.lives < Infinity ? `Lives ${"♥".repeat(s.lives)}${"♡".repeat(LIVES - s.lives)} · ` : "") + (s.air < 19.9 ? `Air ${Math.ceil(s.air)} · ` : "") + `Coal ${s.count("coal")} · Iron ${s.count("iron")} · Berries ${s.count("berries")}`);
   const nights = s.nextRaid - s.day;
   if (s.raid) setText($("when"), `Night ${s.day} · ${s.raidSize - s.beaten} enemies left · Morning in ${clockText(s.secondsLeft)}`);
   else setText($("when"), `${s.night ? "Night" : "Day"} ${s.day} · ${s.night ? "Morning" : "Night"} in ${clockText(s.secondsLeft)} · `
@@ -1060,6 +1060,7 @@ let saveTimer = null;
 function saveNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
+  if (over) return;
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page.";
 }
@@ -1090,11 +1091,11 @@ function loadMode(next) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
   for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
-  $("about").textContent = survival
+  $("about").textContent = mode === "deathcore" ? `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing.` : survival
     ? "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands."
     : "Build whatever you like, with unlimited blocks and no enemies.";
   $("play").textContent = "Play";
@@ -1107,11 +1108,23 @@ function hurt() {
   void $("hurt").offsetWidth; // restart the flash
   $("hurt").classList.add("on");
 }
+let over = false; // out of lives in Deathcore: a new world is about to start
 function die(cause) {
+  survival.lives--;
+  const { lives } = survival;
+  if (!lives) {
+    over = true;
+    World.erase(mode);
+    $("dead-title").textContent = "Game over";
+    $("cause").textContent = `${cause} That was your last life. You made it to day ${survival.day}. A new world is ready, with ${LIVES} new lives.`;
+    return leaveTo("dead");
+  }
+  $("dead-title").textContent = lives < Infinity ? `You have ${lives} ${lives === 1 ? "life" : "lives"} left` : "You died";
   $("cause").textContent = `${cause} You made it to day ${survival.day}. You keep your tools and buildings, but you lost half of your materials.`;
   survival.revive();
   respawn();
   for (const a of animals.list) if (a.wild) animals.calm(a, 20);
+  saveNow(); // so that closing the page doesn't bring a life back
   leaveTo("dead");
 }
 
@@ -1297,11 +1310,16 @@ function step() {
 }
 let remembered = null;
 try { remembered = localStorage.getItem("jcraft-mode"); } catch { /* use the default */ }
-loadMode(remembered === "survival" ? "survival" : "creative");
+loadMode(["survival", "deathcore"].includes(remembered) ? remembered : "creative");
 
 renderer.setAnimationLoop(now => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
+  if (over) {
+    over = false;
+    loadMode(mode);
+    saveNow();
+  }
   if (playing && spinning > 0) {
     player.yaw += Math.min(spinning, 1) * 9 * dt; // slows down at the end
     spinning -= dt;

@@ -34,7 +34,7 @@ const MIDDLE = ACROSS >> 1;
 const CORE = { 1: 96, 2: 192, 3: 192, 4: REGION }; // how wide the whole map was in earlier versions
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
-const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1" };
+const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1", deathcore: "jcraft-deathcore-v1" };
 
 export function hash(x, z, seed) {
   let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(seed, 1274126177);

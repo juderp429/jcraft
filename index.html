@@ -39,8 +39,8 @@
     .screen { position: fixed; inset: 0; display: grid; place-items: safe center; padding: 16px; background: #0a1a2699; overflow: auto; }
     [hidden] { display: none !important; }
     .panel { width: 100%; max-width: 420px; padding: 24px; background: #1b2a22; border-radius: 8px; }
-    fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
-    fieldset label { padding: 8px 12px; border: 2px solid #46594d; border-radius: 6px; cursor: pointer; }
+    fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; border: 0; }
+    fieldset label { padding: 8px; white-space: nowrap; border: 2px solid #46594d; border-radius: 6px; cursor: pointer; }
     fieldset label:has(:checked) { border-color: #74c45f; background: #74c45f26; }
     fieldset label:has(:focus-visible) { outline: 3px solid #fff; }
     #about { margin: 8px 0 16px; color: #cfdcd3; }
@@ -95,6 +95,7 @@
     <fieldset id="modes" aria-label="Game mode">
       <label><input type="radio" name="mode" value="creative"> Creative</label>
       <label><input type="radio" name="mode" value="survival"> Survival</label>
+      <label><input type="radio" name="mode" value="deathcore"> Deathcore</label>
     </fieldset>
     <p id="about"></p>
     <p id="note" role="status"></p>
@@ -154,7 +155,7 @@
     <button class="play">Leave the machine</button>
   </div></div>
   <div id="dead" class="screen" hidden><div class="panel">
-    <h2>You died</h2>
+    <h2 id="dead-title">You died</h2>
     <p id="cause"></p>
     <button class="play">Try again</button>
   </div></div>
