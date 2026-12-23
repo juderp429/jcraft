@@ -11,7 +11,9 @@ const CITY_HALF = (PITCH * LOTS + 3) >> 1, VILLAGE_HALF = 17;
 const STOREY = 4;
 
 // One city in each corner of the map, with kinds shuffled by seed, and a village between each pair.
-export function planSettlements({ w, seed }) {
+// `edge` is how much wild land lies around the settled middle of the map.
+export function planSettlements({ w: whole, seed, edge = 0 }) {
+  const w = whole - edge * 2;
   const kinds = ["plains", "snow", "desert", "ocean"];
   for (let i = 3; i > 0; i--) {
     const j = Math.floor(hash(i, 1, seed + 50) * (i + 1));
@@ -24,7 +26,7 @@ export function planSettlements({ w, seed }) {
     { city: true, biome: kinds[i], level: levels[kinds[i]], half: CITY_HALF, x: x + nudge(i, 5), z: z + nudge(i + 4, 5) }));
   const villages = [[mid, 28], [mid, w - 28], [28, mid], [w - 28, mid]].map(([x, z], i) => (
     { city: false, half: VILLAGE_HALF, x: x + nudge(i + 8, 2), z: z + nudge(i + 12, 4) }));
-  return [...cities, ...villages];
+  return [...cities, ...villages].map(s => ({ ...s, x: s.x + edge, z: s.z + edge }));
 }
 
 export function buildSettlement(world, place) {

@@ -53,9 +53,20 @@
     #game { width: 100%; border-radius: 4px; background: #10142c; }
     #hint { margin: 8px 0 16px; color: #cfdcd3; }
     .panel.wide { max-width: 720px; }
-    #picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 0 0 16px; }
+    #picker, #animal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 0 0 16px; }
     .pick { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; background: #2a3d32; color: #fff; font-size: 13px; font-weight: 400; }
     .pick:hover:not(:disabled) { background: #3a5344; }
+    .pick.big img { width: 100%; max-width: 112px; height: auto; border-radius: 4px; }
+    input[type=search], select { font: inherit; width: 100%; padding: 10px 12px; margin: 0 0 12px; border: 2px solid #46594d; border-radius: 6px; background: #12201a; color: #fff; }
+    input[type=search]:focus-visible, select:focus-visible { outline: 3px solid #fff; }
+    .find { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .find label { font-size: 14px; }
+    .cargo { list-style: none; margin: 0 0 16px; padding: 0; }
+    .cargo li { display: grid; grid-template-columns: 32px 1fr 84px 92px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #ffffff1f; }
+    .cargo li:not(:has(img)) { display: block; color: #cfdcd3; }
+    .cargo img { width: 32px; height: 32px; image-rendering: pixelated; }
+    .cargo button { padding: 8px 4px; font-size: 14px; }
+    h3 { margin: 0; font-size: 17px; }
     .pick img { width: 40px; height: 40px; image-rendering: pixelated; }
     .pick.none { opacity: .55; }
     #cause { margin: 0 0 16px; }
@@ -93,13 +104,16 @@
       <dt>W A S D</dt><dd>Walk (hold Shift to run)</dd>
       <dt>Space</dt><dd>Jump, or swim up</dd>
       <dt>Left click</dt><dd class="needs-creative">Break a block</dd><dd class="needs-survival">Hold to mine, click to fight</dd>
-      <dt>Right click</dt><dd>Place a block, or use a machine or counter</dd>
+      <dt>Right click</dt><dd>Place a block</dd>
+      <dt>T</dt><dd>Use or open what you're pointing at, pet an animal, or open a vehicle's storage</dd>
       <dt>0–9 or wheel</dt><dd>Choose a block</dd>
       <dt class="needs-creative">R</dt><dd class="needs-creative">Return to the start</dd>
       <dt class="needs-survival">C</dt><dd class="needs-survival">Craft</dd>
       <dt class="needs-survival">E</dt><dd class="needs-survival">Eat berries or snacks</dd>
-      <dt>B</dt><dd>See all blocks and furniture</dd>
+      <dt>B or I</dt><dd>Inventory: blocks, furniture and plants</dd>
+      <dt>N</dt><dd>Animal guide</dd>
       <dt>F</dt><dd>Get in or out of a vehicle</dd>
+      <dt>V</dt><dd>Sit inside or look from outside, when driving</dd>
       <dt>M</dt><dd>Music on or off</dd>
       <dt>Esc</dt><dd>Pause</dd>
     </dl>
@@ -112,9 +126,24 @@
     <button class="play">Back to the game (C)</button>
   </div></div>
   <div id="blocks" class="screen" hidden><div class="panel wide">
-    <h2>Choose a block</h2>
+    <h2>Inventory</h2>
+    <input type="search" id="block-find" placeholder="Search, for example: tulip" aria-label="Search the inventory">
     <div id="picker"></div>
     <button class="play">Back to the game (B)</button>
+  </div></div>
+  <div id="guide" class="screen" hidden><div class="panel wide">
+    <h2>Animals</h2>
+    <p id="animal-count"></p>
+    <div class="find"><label>Animal <select id="species"></select></label><label>Search <input type="search" id="animal-find" placeholder="For example: reef shark"></label></div>
+    <div id="animal-list"></div>
+    <button class="play">Back to the game (N)</button>
+  </div></div>
+  <div id="cargo" class="screen" hidden><div class="panel wide">
+    <h2 id="cargo-title"></h2>
+    <p id="cargo-room"></p>
+    <h3>In the vehicle</h3><ul id="cargo-in" class="cargo"></ul>
+    <h3>Yours</h3><ul id="cargo-yours" class="cargo"></ul>
+    <button class="play">Back to the game (T)</button>
   </div></div>
   <div id="arcade" class="screen" hidden><div class="panel">
     <h2>Brick Bounce</h2>

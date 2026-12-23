@@ -10,13 +10,16 @@ A small 3D block-building game that runs in the browser.
 | W A S D | Walk (hold Shift to run) |
 | Space | Jump, or swim up |
 | Left click | Break a block |
-| Right click | Place a block, or use a machine or counter |
+| Right click | Place a block |
+| T | Use or open what you're pointing at, pet an animal, or open a vehicle's storage |
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |
 | C | Craft (Survival) |
 | E | Eat berries (Survival) |
-| B | See all blocks and furniture |
+| B or I | Inventory: blocks, furniture and plants |
+| N | Animal guide: see every type and bring one to you |
 | F | Get in or out of a vehicle |
+| V | Look from inside or outside a vehicle |
 | M | Music on or off |
 | Esc | Pause |
 
@@ -24,8 +27,11 @@ A small 3D block-building game that runs in the browser.
 
 Every new world has a grassland, snow, desert and underwater city, one in each corner, and four villages
 between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
-There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (right click to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.
-Right click to play arcade machines, trade at counters and heal at first-aid stations.
+There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press T to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.
+Press T to play arcade machines, trade at counters and heal at first-aid stations.
+Eight prehistoric lands lie around the outside of the map: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
+giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
+More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
 or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.
 
@@ -53,6 +59,9 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `world.js`: terrain and saving
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
+- `animals.js`: the list of animals, where they live and how they move
+- `creatures.js`: 3D shapes of the animals
+- `plants.js`: the list of plants and their shapes
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
 - `furniture.js`: shapes of beds, fridges, phones and so on

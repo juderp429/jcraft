@@ -3,7 +3,7 @@
 // The back is turned to a wall when there is one beside it.
 // `thin` things can be walked through. `cost` is the Survival recipe.
 // `food` things are snacks: how much hunger they fill. They come from stores and chests.
-// Add new ones at the end: saved worlds store their numbers.
+// Saved worlds store their numbers, so the list must stay as it is. New things go at the end of blocks.js.
 
 const PLANK = 8, WHITE = 14, LAMP = 17, STEEL = 18, DARK = 19, WATER = 21, RED = 26, CLOTH = 34, BRASS = 35, CLAY = 36, LEAF = 7, FUR = 5, DIRT = 2, GLASS = 16, PURPLE = 27, SAND = 4;
 const POT_SHAPE = [[5, 0, 5, 11, 5, 11, CLAY], [4, 5, 4, 12, 7, 12, CLAY], [5, 7, 5, 11, 7.2, 11, DIRT]];
@@ -14,7 +14,7 @@ const carton = tile => [[2, 0, 5, 14, 12, 11, tile]];
 
 export const FURNITURE = [
   { name: "Fridge", use: "For the kitchen", cost: { iron: 3 }, shape: [[1, 0, 1, 15, 16, 15, 28]] },
-  { name: "Oven", use: "Right click to craft", cost: { 3: 6, iron: 1 },
+  { name: "Oven", use: "Press T to craft", cost: { 3: 6, iron: 1 },
     shape: [[0, 0, 0, 16, 15, 16, 29], [2, 15, 2, 7, 16, 7, DARK], [9, 15, 2, 14, 16, 7, DARK], [2, 15, 9, 7, 16, 14, DARK], [9, 15, 9, 14, 16, 14, DARK]] },
   { name: "Sink", use: "For the kitchen or bathroom", cost: { 3: 4, iron: 1 },
     shape: [[1, 0, 1, 15, 11, 15, WHITE], [0, 11, 0, 16, 15, 3, STEEL], [0, 11, 13, 16, 15, 16, STEEL], [0, 11, 3, 3, 15, 13, STEEL], [13, 11, 3, 16, 15, 13, STEEL],
@@ -25,9 +25,9 @@ export const FURNITURE = [
     shape: [[7, 8, 7, 9, 16, 9, BRASS], [1, 8, 7, 15, 10, 9, BRASS], [7, 8, 1, 9, 10, 15, BRASS],
       ...[[1, 7], [13, 7], [7, 1], [7, 13]].map(([x, z]) => [x, 10, z, x + 2, 14, z + 2, LAMP])] },
   { name: "Drawers", use: "For the bedroom", cost: { 7: 6 }, shape: [[0, 0, 0, 16, 16, 16, 30]] },
-  { name: "Bed", use: "Right click to sleep until morning", cost: { 7: 3, 6: 6 },
+  { name: "Bed", use: "Press T to sleep until morning", cost: { 7: 3, 6: 6 },
     shape: [[0, 0, 0, 16, 4, 16, PLANK], [0, 4, 0, 16, 8, 16, WHITE], [0, 8, 0, 16, 9, 11, RED], [2, 8, 11, 14, 10, 15, WHITE]] },
-  { name: "Phone", use: "Right click to ask about attacks", thin: true, cost: { iron: 1, coal: 1 },
+  { name: "Phone", use: "Press T to ask about attacks", thin: true, cost: { iron: 1, coal: 1 },
     shape: [[4, 0, 5, 12, 3, 12, RED], [4, 3, 6, 6, 5, 9, RED], [10, 3, 6, 12, 5, 9, RED], [2, 5, 6, 14, 7, 9, RED], [6, 3, 9, 10, 4, 11, WHITE]] },
   { name: "Table", use: "Put things on top", cost: { 7: 4 }, shape: [[0, 13, 0, 16, 16, 16, PLANK], ...legs(1, 13, 13, PLANK)] },
   { name: "Chair", use: "Goes with a table", cost: { 7: 3 }, shape: [[2, 7, 2, 14, 9, 14, PLANK], ...legs(2, 12, 7, PLANK), [2, 9, 12, 14, 16, 14, PLANK]] },
@@ -38,7 +38,7 @@ export const FURNITURE = [
   { name: "Bookshelf", use: "Full of books", cost: { 7: 6, 6: 3 }, shape: [[0, 0, 0, 16, 16, 16, 31]] },
   { name: "Toilet", use: "For the bathroom", cost: { 3: 5 }, shape: [[5, 0, 4, 11, 5, 13, WHITE], [3, 5, 1, 13, 8, 13, WHITE], [3, 5, 12, 13, 16, 16, WHITE], [5, 8, 3, 11, 9, 11, STEEL]] },
   { name: "Potted plant", use: "Brightens up a room", thin: true, cost: { 2: 1, 6: 2 }, shape: [...POT_SHAPE, [3, 7, 3, 13, 16, 13, LEAF]] },
-  { name: "Spinning chair", use: "Right click to spin", cost: { iron: 1, 7: 2 },
+  { name: "Spinning chair", use: "Press T to spin", cost: { iron: 1, 7: 2 },
     shape: [[2, 0, 7, 14, 1, 9, DARK], [7, 0, 2, 9, 1, 14, DARK], [7, 1, 7, 9, 7, 9, STEEL], [2, 7, 2, 14, 9, 14, CLOTH], [7, 9, 13, 9, 11, 14, DARK], [2, 10, 12, 14, 16, 14, CLOTH]] },
   { name: "Teddy bear", use: "A toy", thin: true, cost: { 6: 6 },
     shape: [[5, 0, 5, 11, 6, 10, FUR], [4, 6, 4, 12, 12, 10, FUR], [3, 11, 6, 6, 14, 8, FUR], [10, 11, 6, 13, 14, 8, FUR], [3, 2, 5, 5, 5, 8, FUR], [11, 2, 5, 13, 5, 8, FUR],
@@ -47,7 +47,7 @@ export const FURNITURE = [
     shape: [[5, 1, 2, 11, 4, 14, RED], [5, 4, 5, 11, 7, 11, CLOTH], ...[[4, 3], [11, 3], [4, 10], [11, 10]].map(([x, z]) => [x, 0, z, x + 1, 3, z + 3, DARK])] },
   { name: "Ball", use: "A toy", thin: true, cost: { 6: 3 }, shape: [[4, 2, 4, 12, 8, 12, RED], [5, 0, 5, 11, 10, 11, WHITE], [5, 2, 3, 11, 8, 13, CLOTH], [3, 2, 5, 13, 8, 11, BRASS]] },
   { name: "Toy blocks", use: "A toy", thin: true, cost: { 7: 2 }, shape: [[2, 0, 4, 7, 5, 9, RED], [8, 0, 5, 13, 5, 10, CLOTH], [5, 5, 4, 10, 10, 9, BRASS], [9, 0, 11, 13, 4, 15, PURPLE]] },
-  { name: "Plant pot", use: "Right click to put a plant in it", thin: true, cost: { 2: 2 }, shape: POT_SHAPE },
+  { name: "Plant pot", use: "Press T to put a plant in it", thin: true, cost: { 2: 2 }, shape: POT_SHAPE },
   { name: "Potted flower", use: "Brightens up a room", thin: true, cost: { 2: 2, 6: 2 },
     shape: [...POT_SHAPE, [7, 7, 7, 9, 12, 9, LEAF], [5, 12, 5, 11, 15, 11, RED], [7, 13, 4, 9, 15, 12, BRASS]] },
   { name: "Potted cactus", use: "Don't hug it", thin: true, cost: { 2: 2, 4: 1, 6: 1 }, shape: [...POT_SHAPE, [6, 7, 6, 10, 16, 10, 13], [3, 10, 7, 6, 12, 9, 13], [3, 12, 7, 5, 15, 9, 13]] },
@@ -59,7 +59,7 @@ export const FURNITURE = [
   { name: "Bathtub", use: "For the bathroom", cost: { iron: 2, 3: 2 },
     shape: [[0, 0, 0, 16, 3, 16, WHITE], [0, 3, 0, 16, 11, 2, WHITE], [0, 3, 14, 16, 11, 16, WHITE], [0, 3, 2, 2, 11, 14, WHITE], [14, 3, 2, 16, 11, 14, WHITE], [2, 3, 2, 14, 9, 14, WATER], [7, 11, 14, 9, 15, 15, STEEL], [7, 14, 11, 9, 15, 14, STEEL]] },
   { name: "Rug", use: "Walk right over it", thin: true, cost: { 6: 3 }, shape: [[0, 0, 0, 16, 0.6, 16, RED], [2, 0.6, 2, 14, 0.8, 14, BRASS], [3, 0.8, 3, 13, 1, 13, RED]] },
-  { name: "Clock", use: "Right click to see the time", cost: { 7: 4, iron: 1 }, shape: [[3, 0, 5, 13, 1, 11, PLANK], [1, 1, 6, 15, 16, 10, 38]] },
+  { name: "Clock", use: "Press T to see the time", cost: { 7: 4, iron: 1 }, shape: [[3, 0, 5, 13, 1, 11, PLANK], [1, 1, 6, 15, 16, 10, 38]] },
   { name: "Washing machine", use: "For the bathroom", cost: { iron: 3 }, shape: [[0, 0, 0, 16, 16, 16, 37]] },
   { name: "Microwave", use: "Put it on a counter", cost: { iron: 2 }, shape: [[0, 0, 2, 16, 10, 14, 40]] },
   { name: "Trash can", use: "Keeps things tidy", cost: { iron: 1 }, shape: [[3, 0, 3, 13, 12, 13, STEEL], [2, 12, 2, 14, 14, 14, DARK], [6, 14, 7, 10, 15, 9, STEEL]] },
@@ -72,9 +72,9 @@ export const FURNITURE = [
   { name: "Pretzels", thin: true, food: 3, shape: bag(47) },
   { name: "Popcorn", thin: true, food: 4, shape: [[4, 0, 4, 12, 10, 12, 48], [3, 10, 3, 13, 13, 13, 49], [5, 13, 5, 11, 15, 11, 49]] },
   { name: "Cookies", thin: true, food: 5, shape: carton(50) },
-  { name: "Headphones", use: "Right click for music", thin: true, cost: { iron: 1, coal: 1 },
+  { name: "Headphones", use: "Press T for music", thin: true, cost: { iron: 1, coal: 1 },
     shape: [[3, 0, 6, 6, 6, 10, CLOTH], [10, 0, 6, 13, 6, 10, CLOTH], [2, 5, 7, 4, 11, 9, DARK], [12, 5, 7, 14, 11, 9, DARK], [3, 10, 7, 13, 12, 9, DARK]] },
-  { name: "Earbuds", use: "Right click for music", thin: true, cost: { iron: 1 },
+  { name: "Earbuds", use: "Press T for music", thin: true, cost: { iron: 1 },
     shape: [[4, 0, 6, 12, 3, 11, WHITE], [4, 3, 10, 12, 8, 11, WHITE], [5, 3, 7, 7, 5, 9, STEEL], [9, 3, 7, 11, 5, 9, STEEL]] },
   { name: "Shower", use: "For the bathroom", thin: true, cost: { iron: 2, [15]: 2 },
     shape: [[0, 0, 0, 16, 1, 16, WHITE], [7, 1, 14, 9, 29, 15, STEEL], [7, 28, 8, 9, 29, 14, STEEL], [5, 27, 5, 11, 28, 11, STEEL], [0, 1, 0, 0.6, 28, 16, GLASS], [6, 10, 13, 10, 11, 14, STEEL]] },
@@ -83,19 +83,19 @@ export const FURNITURE = [
       [3, 11, 14, 5, 13, 16, LEAF], [11, 11, 14, 13, 13, 16, LEAF], [6, 1, 13, 10, 4, 14, RED], [2, 7, 13.5, 3, 8, 14, RED], [13, 8, 13.5, 14, 9, 14, RED], [7, 13, 13.5, 8, 14, 14, RED]] },
   { name: "Window", use: "Build it into a wall", cost: { [15]: 1, 7: 1 },
     shape: [[0, 0, 5, 16, 2, 11, PLANK], [0, 14, 5, 16, 16, 11, PLANK], [0, 2, 5, 2, 14, 11, PLANK], [14, 2, 5, 16, 14, 11, PLANK], [7, 2, 7, 9, 14, 9, PLANK], [2, 7, 7, 14, 9, 9, PLANK]] },
-  { name: "Rocking chair", use: "Right click to rock", cost: { 7: 4 },
+  { name: "Rocking chair", use: "Press T to rock", cost: { 7: 4 },
     shape: [[2, 1, 1, 4, 2, 15, PLANK], [12, 1, 1, 14, 2, 15, PLANK], [2, 0, 4, 4, 1, 12, PLANK], [12, 0, 4, 14, 1, 12, PLANK], ...[[2, 3], [12, 3], [2, 11], [12, 11]].map(([x, z]) => [x, 2, z, x + 2, 6, z + 2, PLANK]),
       [2, 6, 2, 14, 8, 14, PLANK], [2, 8, 12, 14, 16, 14, PLANK], [2, 11, 3, 4, 12, 12, PLANK], [12, 11, 3, 14, 12, 12, PLANK]] },
   { name: "Mirror", use: "Hang it on a wall", thin: true, cost: { [15]: 1, iron: 1 }, shape: [[2, 0, 14, 14, 16, 16, 51]] },
   { name: "Painting", use: "Hang it on a wall", thin: true, cost: { 7: 2, 6: 2 }, shape: [[0, 1, 14, 16, 15, 16, 52]] },
-  { name: "Piano", use: "Right click to play", cost: { 7: 8, iron: 2 },
+  { name: "Piano", use: "Press T to play", cost: { 7: 8, iron: 2 },
     shape: [[0, 0, 8, 16, 16, 16, DARK], [0, 6, 2, 16, 8, 8, DARK], [1, 8, 2, 15, 9, 6, WHITE], ...[2, 4, 7, 9, 11, 13].map(x => [x, 9, 4, x + 1, 9.6, 6, DARK]), [0, 0, 2, 2, 6, 4, DARK], [14, 0, 2, 16, 6, 4, DARK]] },
-  { name: "Guitar", use: "Right click to play", thin: true, cost: { 7: 4 },
+  { name: "Guitar", use: "Press T to play", thin: true, cost: { 7: 4 },
     shape: [[4, 0, 11, 12, 5, 14, CLAY], [5, 5, 11, 11, 9, 14, CLAY], [7, 4, 10.8, 9, 6, 11, DARK], [7, 9, 12, 9, 20, 13, PLANK], [6, 20, 12, 10, 23, 13, DARK]] },
   { name: "Mailbox", use: "For outside the house", cost: { iron: 1, 7: 1 }, shape: [[7, 0, 7, 9, 9, 9, PLANK], [4, 9, 2, 12, 16, 14, CLOTH], [12, 12, 8, 13, 16, 9, RED]] },
   { name: "Backpack", use: "Ready for an adventure", thin: true, cost: { 6: 6 }, shape: [[3, 0, 6, 13, 12, 12, RED], [4, 1, 4, 12, 6, 6, PURPLE], [6, 12, 8, 10, 14, 9, DARK]] },
   { name: "Candle", use: "Bright at night", thin: true, cost: { coal: 1 }, shape: [[4, 0, 4, 12, 1, 12, BRASS], [6, 1, 6, 10, 9, 10, WHITE], [7, 9, 7, 9, 12, 9, LAMP]] },
-  { name: "Game console", use: "Right click to play", thin: true, cost: { iron: 3, coal: 2 },
+  { name: "Game console", use: "Press T to play", thin: true, cost: { iron: 3, coal: 2 },
     shape: [[2, 0, 7, 14, 3, 14, DARK], [3, 0, 1, 8, 2, 5, WHITE], [4, 2, 2, 5, 3, 3, RED], [6, 2, 2, 7, 3, 3, CLOTH], [11, 1, 6.6, 13, 2, 7, LAMP]] },
   { name: "Skateboard", use: "A toy", thin: true, cost: { 7: 2, iron: 1 }, shape: [[5, 2, 0, 11, 3, 16, PURPLE], ...[[4, 2], [10, 2], [4, 12], [10, 12]].map(([x, z]) => [x, 0, z, x + 2, 2, z + 2, WHITE])] },
 ];

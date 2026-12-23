@@ -2,7 +2,7 @@
 // Drawing happens in game.js.
 
 import { FURNITURE } from "./furniture.js";
-import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE } from "./blocks.js";
+import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE } from "./blocks.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
 
@@ -33,6 +33,14 @@ const RULES = {
   [RED]: { mine: 0.8, enemy: 1.5 }, [PURPLE]: { mine: 0.8, enemy: 1.5 },
   [CHEST]: { mine: 0.8, enemy: 2 }, // gives a random find, see openChest
 };
+BLOCKS.forEach((b, i) => {
+  if (b?.plant) RULES[i] = { mine: 0.2, enemy: 0.2 };
+  if (b?.clear) RULES[i] = { mine: 0.25, enemy: 0.3, gives: [6, 1] };
+});
+RULES[BIRCH] = { mine: 1.2, enemy: 2, gives: [5, 1] };
+RULES[RED_ROCK] = RULES[BLACK_ROCK] = { mine: 2.4, pick: 1, enemy: 3, gives: [3, 1] };
+RULES[MUD] = { mine: 0.6, enemy: 0.8, gives: [2, 1] };
+RULES[BONE] = { mine: 1, enemy: 2 };
 FURNITURE.forEach((_, i) => { RULES[FRIDGE + i] = { mine: 0.5, enemy: 1.2 }; });
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 

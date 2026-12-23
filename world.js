@@ -1,11 +1,29 @@
 // The block world: terrain generation, saving, and ray casting.
 // Nothing in here knows about graphics.
 
-import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA } from "./blocks.js";
+import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
 
 export const H = 48;        // world height in blocks; width and depth are world.w and world.d
 export const WATER_TOP = 14; // the sea fills everything below here, up to and including this layer
+
+// Which plants grow wild where.
+const wild = home => BLOCKS.flatMap((b, i) => (b?.plant?.includes(home) ? [i] : []));
+const WILD = { g: wild("g"), s: wild("s"), d: wild("d"), b: wild("b"), w: wild("w"), p: wild("p") };
+
+// The prehistoric lands, in a ring around everything else.
+// low, hills: lowest ground and hill height. trees, plants: how thickly they grow. `beside` puts it behind that city.
+export const LANDS = [
+  { name: "Dinosaur Jungle", low: 17, hills: 6, trees: 0.022, plants: 0.13, wild: "pg", beside: "plains" },
+  { name: "Red Badlands", low: 17, hills: 12, top: RED_ROCK, trees: 0, plants: 0.012, wild: "d", nests: 0.0015, beside: "desert" },
+  { name: "Ice Age Tundra", low: 18, hills: 9, top: SNOW, trees: 0.008, plants: 0.02, wild: "s", beside: "snow" },
+  { name: "Ancient Sea", low: 2, hills: 4, top: SAND, trees: 0, plants: 0.09, wild: "w", beside: "ocean" },
+  { name: "Fern Prairie", low: 17, hills: 5, trees: 0.004, plants: 0.17, wild: "p", nests: 0.001 },
+  { name: "Volcano Land", low: 17, hills: 7, top: BLACK_ROCK, trees: 0.004, plants: 0.008, wild: "p" },
+  { name: "Giant Bug Swamp", low: 12.4, hills: 6, top: MUD, trees: 0.012, plants: 0.14, wild: "p" },
+  { name: "Flying Reptile Cliffs", low: 17, hills: 6, trees: 0.004, plants: 0.05, wild: "pg", nests: 0.0025 },
+];
+const EDGE = 64; // how wide the ring is
 
 const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1" };
 
@@ -31,11 +49,13 @@ export class World {
     try { save = JSON.parse(localStorage.getItem(SAVE_KEYS[mode])); } catch { /* unreadable save: start fresh */ }
     // A saved world keeps the map version it was made with, so nothing the player built moves.
     // 1: the first small map. 2: cities and villages. 3: also stores, malls, arcades, theaters and hospitals.
-    if (save && (save.gen ?? 1) < 3 && !save.edits?.length) save = null;
-    this.gen = save ? save.gen ?? 1 : 3;
+    // 4: wild plants, more kinds of tree, and the prehistoric lands around the outside.
+    if (save && (save.gen ?? 1) < 4 && !save.edits?.length) save = null;
+    this.gen = save ? save.gen ?? 1 : 4;
     this.signs = [];   // { x, y, z, text, color }: a sign on a wall facing -z, centred on x
     this.screens = []; // { x, y, z, w, h }: theater screens, also facing -z
-    this.w = this.d = this.gen === 1 ? 96 : 192;
+    this.w = this.d = this.gen === 1 ? 96 : this.gen < 4 ? 192 : 192 + EDGE * 2;
+    this.edge = this.gen < 4 ? 0 : EDGE;
     this.seed = Number.isInteger(save?.seed) ? save.seed : Math.floor(Math.random() * 1e9);
     this.player = Array.isArray(save?.player) && save.player.length === 5 && save.player.every(Number.isFinite) ? save.player : null;
     this.progress = save?.progress ?? null; // Survival health, materials and so on
@@ -94,6 +114,20 @@ export class World {
     this.ground = new Uint8Array(w * d);  // ground height everywhere
     const areas = [{ x: half, z: half, biome: "plains", pull: 8 }, ...this.settlements.filter(s => s.city).map(s => ({ ...s, pull: 0 }))];
     const LAND = { plains: [16, 7], snow: [18, 10], desert: [16, 5], ocean: [3, 4] }; // lowest ground, hill size
+    this.zone = new Uint8Array(w * d); // which prehistoric land each column is in: its place in LANDS + 1, or 0
+    this.anchors = [];
+    if (this.edge) {
+      const out = 128, sides = [[0, -out], [0, out], [-out, 0], [out, 0]];
+      let side = Math.floor(hash(1, 1, seed + 320) * 4);
+      for (const land of LANDS) {
+        const city = this.settlements.find(s => s.city && s.biome === land.beside);
+        const [a, b] = city ? [Math.sign(city.x - half) * out, Math.sign(city.z - half) * out] : sides[side++ % 4];
+        LAND[land.name] = [land.low, land.hills];
+        this.anchors.push({ x: half + a, z: half + b, biome: land.name, land });
+        areas.push({ x: half + a, z: half + b, biome: land.name, pull: -16 });
+      }
+    }
+    const volcano = this.anchors.find(a => a.biome === "Volcano Land");
 
     const terrain = (x, z) => {
       const wx = x + (noise(x / 14, z / 14, seed + 5) - 0.5) * 16, wz = z + (noise(x / 14, z / 14, seed + 6) - 0.5) * 16;
@@ -107,6 +141,9 @@ export class World {
       }
       // Level off the land where it meets the sea, to make wide beaches.
       let h = sum / total;
+      if (biome === "Red Badlands") h = Math.round(h / 4) * 4 + 1; // flat-topped steps
+      if (biome === "Flying Reptile Cliffs" && noise(x / 9, z / 9, seed + 330) > 0.55) h += 11;
+      if (biome === "Volcano Land") h = Math.max(h, 42 - Math.hypot(x - volcano.x, z - volcano.z) * 1.15);
       const above = h - WATER_TOP;
       if (above > -1 && above < 2.5) h = WATER_TOP + 1;
       else if (above >= 2.5 && above < 4) h = WATER_TOP + 1 + (above - 2.5) * 2;
@@ -114,7 +151,7 @@ export class World {
     };
     for (const s of this.settlements) if (!s.city) {
       const here = terrain(s.x, s.z);
-      s.biome = here.biome === "ocean" ? "plains" : here.biome; // a village at sea gets its own island
+      s.biome = here.biome === "snow" || here.biome === "desert" ? here.biome : "plains"; // a village at sea gets its own island
       s.level = Math.max(WATER_TOP + 2, Math.round(here.h));
     }
 
@@ -128,25 +165,111 @@ export class World {
         if (out <= 2) biome = s.biome;
       }
       h = Math.round(h);
-      const top = h <= WATER_TOP + 1 || biome === "desert" ? SAND : biome === "snow" ? SNOW : GRASS;
-      const under = top === SAND ? SAND : DIRT;
+      const place = LANDS.findIndex(l => l.name === biome), land = LANDS[place], crater = biome === "Volcano Land" && Math.hypot(x - volcano.x, z - volcano.z) < 5;
+      if (crater) h = 33;
+      this.zone[x + w * z] = place + 1;
+      const top = land?.top ? land.top : h <= WATER_TOP + 1 || biome === "desert" ? SAND : biome === "snow" ? SNOW : GRASS;
+      const under = [SAND, RED_ROCK, BLACK_ROCK].includes(top) ? top : DIRT;
       for (let y = 0; y <= h; y++) this.put(x, y, z, y === 0 ? BEDROCK : y < h - 3 ? this.ore(x, y, z) : y < h ? under : top);
       for (let y = h + 1; y <= WATER_TOP; y++) this.put(x, y, z, WATER);
+      const pool = biome === "Volcano Land" && h < 27 && h > WATER_TOP + 1 && noise(x / 5, z / 5, seed + 331) > 0.84;
+      if (crater) for (const y of [34, 35]) this.put(x, y, z, LAVA);
+      if (pool) this.put(x, h, z, LAVA);
       this.ground[x + w * z] = h;
-      this.heights[x + w * z] = room > 3 ? h : 0;
+      this.heights[x + w * z] = room > 3 && !crater && !pool ? h : 0;
     }
 
     for (const s of this.settlements) buildSettlement(this, s);
     this.addLavaLakes();
     this.addSecretPassages();
+    this.addFossils();
     for (let x = 3; x < w - 3; x++) for (let z = 3; z < d - 3; z++) {
       const h = this.heights[x + w * z];
       if (!h || (Math.abs(x - half) < 9 && Math.abs(z - half) < 9)) continue;
-      const ground = this.get(x, h, z), chance = hash(x, z, seed + 2);
-      if ((ground === GRASS && chance < 0.012) || (ground === SNOW && chance < 0.007)) this.tree(x, h + 1, z);
+      const ground = this.get(x, h, z), chance = hash(x, z, seed + 2), land = LANDS[this.zone[x + w * z] - 1];
+      if (land) {
+        this.growAncient(land, x, h, z, chance);
+        continue;
+      }
+      if ((ground === GRASS && chance < 0.012) || (ground === SNOW && chance < 0.007)) this.tree(x, h + 1, z, ground === SNOW ? "pine" : this.gen >= 4 ? this.woods(x, z) : "oak");
       else if (ground === SAND && h === WATER_TOP + 1 && chance < 0.015) this.palm(x, h + 1, z);
       else if (ground === GRASS && hash(x, z, seed + 4) < 0.01) this.addBush(x, z);
+      else if (this.gen >= 4) this.addPlant(x, h, z, ground);
     }
+  }
+
+  // Plants, trees and nests of the prehistoric lands.
+  growAncient(land, x, h, z, chance) {
+    const { seed } = this, wet = h < WATER_TOP - 1, more = hash(x, z, seed + 340);
+    if (h <= WATER_TOP && !wet) return;
+    if (!wet && chance < land.trees) {
+      if (land.name === "Ice Age Tundra") return this.tree(x, h + 1, z, "pine");
+      if (land.name === "Volcano Land") { // burnt
+        for (let y = 1; y < 4 + more * 4; y++) this.put(x, h + y, z, WOOD);
+        return;
+      }
+      if (more < 0.35 && x > 6 && z > 6 && x < this.w - 7 && z < this.d - 7) return this.giantTree(x, h + 1, z);
+      return more < 0.8 ? this.palm(x, h + 1, z) : this.tree(x, h + 1, z);
+    }
+    if (hash(x, z, seed + 341) < (land.nests ?? 0)) {
+      for (const [a, b] of [[0, 0], [1, 0], [0, 1]]) if (this.heights[x + a + this.w * (z + b)] === h) this.put(x + a, h + 1, z + b, EGG);
+      return;
+    }
+    if (hash(x, z, seed + 310) > land.plants || ![0, WATER].includes(this.get(x, h + 1, z))) {
+      if (land.top === undefined && hash(x, z, seed + 4) < 0.006) this.addBush(x, z);
+      return;
+    }
+    const list = WILD[wet ? "w" : more < 0.7 ? land.wild[0] : land.wild.at(-1)];
+    if (wet || land.wild !== "w") this.put(x, h + 1, z, list[Math.floor(hash(x >> 2, z >> 2, seed + 342) * 0.999 * list.length + more * 3) % list.length]);
+  }
+
+  giantTree(x, y, z) {
+    const tall = Math.min(11 + Math.floor(hash(x, z, this.seed + 3) * 5), H - y - 4);
+    if (tall < 7) return;
+    for (let i = -1; i < tall; i++) for (const a of [0, 1]) for (const b of [0, 1]) this.put(x + a, y + i, z + b, WOOD);
+    for (let up = -2; up <= 2; up++) {
+      const r = [3.2, 4.6, 4.8, 3.8, 2.2][up + 2];
+      for (let a = -5; a <= 6; a++) for (let b = -5; b <= 6; b++)
+        if (Math.hypot(a - 0.5, b - 0.5) < r && !this.get(x + a, y + tall + up, z + b)) this.put(x + a, y + tall + up, z + b, LEAVES);
+    }
+  }
+
+  // Skeletons of long-dead dinosaurs, mostly in the badlands.
+  addFossils() {
+    const { w, d, seed } = this;
+    for (let i = 0, found = 0; i < 900 && found < 16; i++) {
+      const x = 12 + Math.floor(hash(i, 1, seed + 350) * (w - 30)), z = 12 + Math.floor(hash(i, 2, seed + 350) * (d - 24)), name = LANDS[this.zone[x + w * z] - 1]?.name;
+      if (name !== "Red Badlands" && !(name === "Volcano Land" && i % 3 === 0) && !(name === "Fern Prairie" && i % 5 === 0)) continue;
+      const h = this.heights[x + w * z];
+      if (h <= WATER_TOP + 1) continue;
+      let flat = true;
+      for (let a = -5; a <= 7; a++) for (let b = -2; b <= 2; b++) flat &&= this.heights[x + a + w * (z + b)] === h;
+      if (!flat) continue;
+      found++;
+      for (let a = -5; a <= 5; a++) this.put(x + a, h + (a < -2 ? 1 : 3), z, BONE); // spine and tail
+      this.put(x - 2, h + 2, z, BONE);
+      for (const a of [-1, 1, 3]) for (const side of [-1, 1]) for (const y of [1, 2, 3]) this.put(x + a, h + y, z + side * (y === 3 ? 1 : 2), BONE); // ribs
+      for (const [a, y] of [[6, 3], [6, 4], [7, 3]]) for (const b of [-1, 0, 1]) this.put(x + a, h + y, z + b, BONE); // skull
+      for (let a = -5; a <= 7; a++) for (let b = -2; b <= 2; b++) this.heights[x + a + w * (z + b)] = 0;
+    }
+  }
+
+  // The prehistoric land at a place, or null.
+  landAt(x, z) { return this.zone && this.inside(Math.floor(x), 0, Math.floor(z)) ? LANDS[this.zone[Math.floor(x) + this.w * Math.floor(z)] - 1] ?? null : null; }
+
+  // Trees of one kind grow near each other.
+  woods(x, z) {
+    const kinds = ["oak", "birch", "cherry", "maple", "pine", "aspen", "oak"];
+    return kinds[Math.floor(Math.min(0.999, Math.max(0, noise(x / 18, z / 18, this.seed + 300) * 1.4 - 0.2)) * kinds.length)];
+  }
+
+  addPlant(x, h, z, ground) {
+    const { seed } = this, wet = h < WATER_TOP - 1, home = wet ? "w" : ground === GRASS ? "g" : ground === SNOW ? "s" : h <= WATER_TOP + 1 ? "b" : "d";
+    if (h < WATER_TOP + 1 && !wet) return;
+    if (hash(x, z, seed + 310) > { g: 0.07, s: 0.025, d: 0.03, b: 0.015, w: 0.08 }[home]) return;
+    // Often the same kind as its neighbours, so meadows form.
+    const patch = hash(x, z, seed + 311) < 0.65, pick = patch ? hash(x >> 3, z >> 3, seed + 312) : hash(x, z, seed + 313);
+    this.put(x, h + 1, z, WILD[home][Math.floor(pick * WILD[home].length)]);
   }
 
   // Lava lakes in caves near the bottom of the world. A sloping tunnel with lamps at the top leads to each one.
@@ -275,16 +398,28 @@ export class World {
     }
   }
 
-  tree(x, y, z) {
+  tree(x, y, z, kind = "oak") {
+    if (this.gen < 4) kind = "oak";
+    if (kind === "pine") {
+      const tall = 7 + Math.floor(hash(x, z, this.seed + 3) * 3);
+      for (let dy = 2; dy <= tall; dy++) {
+        const r = dy === tall ? 0 : (tall - dy) % 2 ? Math.min(2, 1 + Math.floor((tall - dy) / 4)) : (dy > tall - 2 ? 0 : 1);
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
+          if (Math.abs(dx) + Math.abs(dz) <= r + (r > 1 ? 1 : 0) && !this.get(x + dx, y + dy, z + dz)) this.put(x + dx, y + dy, z + dz, PINE);
+      }
+      for (let dy = 0; dy < tall - 1; dy++) this.put(x, y + dy, z, WOOD);
+      return;
+    }
+    const leaf = { cherry: CHERRY, maple: MAPLE, aspen: ASPEN }[kind] ?? LEAVES, wood = kind === "birch" || kind === "aspen" ? BIRCH : WOOD;
     const trunk = 4 + Math.floor(hash(x, z, this.seed + 3) * 2);
     for (let dy = trunk - 2; dy <= trunk + 1; dy++) {
       const r = dy < trunk ? 2 : 1;
       for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
         if (Math.abs(dx) === r && Math.abs(dz) === r && (r === 2 || dy > trunk)) continue;
-        if (!this.get(x + dx, y + dy, z + dz)) this.cells[this.index(x + dx, y + dy, z + dz)] = LEAVES;
+        if (!this.get(x + dx, y + dy, z + dz)) this.cells[this.index(x + dx, y + dy, z + dz)] = leaf;
       }
     }
-    for (let dy = 0; dy < trunk; dy++) this.cells[this.index(x, y + dy, z)] = WOOD;
+    for (let dy = 0; dy < trunk; dy++) this.cells[this.index(x, y + dy, z)] = wood;
   }
 
   // Lowest standing height at a column that is above every block in it.

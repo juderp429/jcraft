@@ -22,6 +22,10 @@ export const KINDS = {
   cruise: { name: "cruise ship", speed: 9, power: 3, turn: 0.7, half: 2.4, tall: 4.5, seat: 3, back: 19, burn: 15, sea: true },
   submarine: { name: "submarine", speed: 9, power: 5, turn: 1.5, half: 0.95, tall: 1.7, seat: 0, back: 9, burn: 20, sea: true, dives: true },
 };
+// How many things fit in the storage of each kind.
+const ROOM = { car: 100, bus: 300, truck: 600, plane: 150, helicopter: 100, boat: 60, racecar: 30, motorbike: 20, police: 100, firetruck: 300, ambulance: 200, balloon: 40, submarine: 200, cruise: 2000 };
+export const roomIn = v => ROOM[v.kind] - Object.values(v.cargo).reduce((a, b) => a + b, 0);
+
 const TAKEOFF = 10, CEILING = 70, START_FUEL = 45;
 export const STRONG = 100;    // condition of a vehicle in perfect shape
 const REPLACE_TIME = 20;      // seconds until a wrecked vehicle is back at its parking spot
@@ -29,14 +33,18 @@ const ABANDON_TIME = 60;      // the same, for one left behind with no fuel
 
 function make(kind, pos, yaw, fuel = START_FUEL, home = { pos: [...pos], yaw }, condition = STRONG, gone = 0) {
   const { half, tall } = KINDS[kind];
-  return { kind, pos, yaw, fuel, home, condition, gone, empty: 0, half, tall, vel: [0, 0, 0], speed: 0, grounded: false, spin: 0, showY: pos[1] };
+  return { kind, pos, yaw, fuel, home, condition, gone, empty: 0, half, tall, vel: [0, 0, 0], speed: 0, grounded: false, spin: 0, steer: 0, cargo: {}, showY: pos[1] };
 }
 
 export function loadVehicles(world) {
   const list = [];
   if (Array.isArray(world.savedVehicles)) {
     for (const v of world.savedVehicles)
-      if (KINDS[v?.kind] && v.pos?.length === 3 && [...v.pos, v.yaw, v.fuel].every(Number.isFinite)) list.push(make(v.kind, v.pos, v.yaw, v.fuel, v.home?.pos?.length === 3 ? v.home : undefined, v.condition ?? STRONG, v.gone ?? 0));
+      if (KINDS[v?.kind] && v.pos?.length === 3 && [...v.pos, v.yaw, v.fuel].every(Number.isFinite)) {
+        const vehicle = make(v.kind, v.pos, v.yaw, v.fuel, v.home?.pos?.length === 3 ? v.home : undefined, v.condition ?? STRONG, v.gone ?? 0);
+        for (const [key, n] of Object.entries(v.cargo ?? {})) if (Number.isInteger(n) && n > 0) vehicle.cargo[key] = n;
+        list.push(vehicle);
+      }
     return list;
   }
   const park = (kind, x, z, yaw = 0) => {
@@ -90,7 +98,7 @@ function openWater(world, x, z, room) {
   return best;
 }
 
-export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone }) => ({ kind, pos, yaw, fuel, home, condition, gone }));
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo }));
 
 export function damageVehicle(v, amount) {
   v.condition = Math.max(0, v.condition - amount);
@@ -107,7 +115,7 @@ export function replaceVehicle(world, v, burnsFuel, dt) {
   }
   v.gone -= dt;
   if (v.gone > 0) return;
-  Object.assign(v, make(v.kind, [...v.home.pos], v.home.yaw, START_FUEL, v.home));
+  Object.assign(v, make(v.kind, [...v.home.pos], v.home.yaw, START_FUEL, v.home), { cargo: v.cargo }); // whatever was stored in it is safe
   while (blocked(world, v) && v.pos[1] < CEILING) v.pos[1]++; // something was built there
   v.showY = v.pos[1];
 }
@@ -167,6 +175,7 @@ export function stepVehicle(world, v, controls, dt) {
   if (world.get(...v.pos.map((a, i) => Math.floor(a + (i === 1 ? 0.2 : 0)))) === LAVA) damageVehicle(v, 30 * dt);
   const gap = v.pos[1] - v.showY;
   v.showY = Math.abs(gap) > 3 ? v.pos[1] : v.showY + gap * (1 - Math.exp(-dt * 14));
+  v.steer += (steer - v.steer) * (1 - Math.exp(-dt * 8)); // the steering wheel
   v.spin += dt * (controls ? 25 : 0);
   return turned;
 }

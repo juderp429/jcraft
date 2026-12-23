@@ -6,6 +6,7 @@ const MOODS = {
   night: { bpm: 76, chords: [[0, 3, 7, 14], [-4, 3, 7, 10], [-7, 0, 3, 8], [-5, 2, 5, 10]], drums: "none", arp: 0.045, lead: 0.03, bass: 0.09, pad: 0.045 },
   raid: { bpm: 148, chords: [[0, 3, 7, 12], [0, 3, 8, 12], [-2, 2, 5, 10], [-1, 2, 5, 8]], drums: "hard", arp: 0.05, lead: 0.055, bass: 0.17, pad: 0.025 },
   drive: { bpm: 126, chords: [[0, 3, 7, 10], [3, 7, 10, 14], [-2, 2, 5, 9], [-4, 0, 3, 7]], drums: "dance", arp: 0.055, lead: 0.05, bass: 0.16, pad: 0.03 },
+  ancient: { bpm: 92, chords: [[0, 7, 12, 15], [-2, 5, 10, 14], [-4, 3, 8, 12], [-5, 2, 7, 11]], drums: "tribal", arp: 0.03, lead: 0.06, bass: 0.17, pad: 0.04 },
   sea: { bpm: 66, chords: [[0, 7, 10, 14], [-4, 3, 7, 12], [-5, 2, 7, 10], [-7, 0, 5, 8]], drums: "none", arp: 0.05, lead: 0.02, bass: 0.08, pad: 0.05 },
 };
 // Beats are split into 4 steps; a bar has 16. x marks a hit.
@@ -13,9 +14,10 @@ const DRUMS = {
   none: { kick: "", snare: "", hat: "" },
   easy: { kick: "x.....x.x.......", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.xx" },
   dance: { kick: "x...x...x...x...", snare: "....x.......x..x", hat: "..x...x...x...xx" },
+  tribal: { kick: "x..x..x...x.x...", snare: "......x.......x.", hat: "x...x..xx...x..x" },
   hard: { kick: "x..x..x.x..x..x.", snare: "....x.......x.xx", hat: "xxxxxxxxxxxxxxxx" },
 };
-const BASS = { easy: "x..x..x.x..x....", dance: "..x...x...x...x.", hard: "x.xxx.xxx.xxx.xx", none: "x.......x......." };
+const BASS = { easy: "x..x..x.x..x....", dance: "..x...x...x...x.", hard: "x.xxx.xxx.xxx.xx", tribal: "x.....x...x.....", none: "x.......x......." };
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19]; // a minor pentatonic never clashes with these chords
 
 export class Music {

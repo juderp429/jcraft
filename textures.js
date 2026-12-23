@@ -2,7 +2,7 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 53;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 62;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -91,6 +91,16 @@ export function drawSheet() {
   fill(50, packet([60, 130, 110], [176, 118, 62], (x, y) => Math.hypot(x - 5.5, y - 10) < 2.4 || Math.hypot(x - 10.5, y - 10) < 2.4), 8);
   fill(51, (x, y) => (x < 4 || x > 11 || y < 2 || y > 13 ? [214, 170, 72] : (x + y) % 9 < 2 ? [236, 246, 252] : [176, 208, 226]), 6); // mirror
   fill(52, (x, y) => (x === 0 || x === 15 || y < 2 || y > 13 ? [120, 80, 44] : y > 9 ? [84, 148, 74] : Math.hypot(x - 11, y - 5) < 2 ? [255, 206, 84] : y > 12 - Math.abs(x - 5) * 1.2 && y > 5 ? [110, 118, 150] : [238, 160, 110]), 10); // painting
+  fill(53, (x, y) => ((x * 5 + y * 3) % 17 < 2 && x % 5 > 0 ? [60, 58, 56] : [226, 224, 214]), 14); // birch
+  const leaves = color => () => (rand() < 0.16 ? null : color);
+  fill(54, leaves([38, 92, 66]), 34);
+  fill(55, leaves([246, 170, 200]), 34);
+  fill(56, leaves([204, 58, 38]), 50);
+  fill(57, leaves([238, 184, 48]), 40);
+  fill(58, (x, y) => (y % 5 === 4 ? [150, 70, 44] : y % 5 === 0 ? [214, 124, 78] : [190, 94, 58]), 18); // red rock
+  fill(59, () => (rand() < 0.12 ? [92, 60, 54] : [58, 56, 62]), 18); // volcanic rock
+  fill(60, () => (rand() < 0.2 ? [66, 74, 40] : [86, 68, 48]), 18); // mud
+  fill(61, (x, y) => ((x + y * 2) % 13 === 0 ? [186, 176, 150] : [232, 224, 200]), 10); // bone
   return canvas;
 }
 
@@ -99,8 +109,12 @@ export function shapeImage(sheet, shape) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = TILE;
   const ctx = canvas.getContext("2d");
-  for (const [x0, y0, z0, x1, y1, , tile] of [...shape].sort((a, b) => b[2] - a[2]))
-    ctx.drawImage(sheet, tile * CELL + PAD + x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0, x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0);
+  const top = Math.max(16, ...shape.map(b => b[4]));
+  for (const [x0, y0, , x1, y1, , tile, color] of [...shape].sort((a, b) => b[2] - a[2])) if (color !== undefined) {
+    const k = 16 / top;
+    ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+    ctx.fillRect(8 + (x0 - 8) * k, 16 - y1 * k, (x1 - x0) * k, (y1 - y0) * k);
+  } else ctx.drawImage(sheet, tile * CELL + PAD + x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0, x0, Math.max(0, 16 - y1), x1 - x0, Math.min(16, y1) - y0);
   return canvas.toDataURL();
 }
 

@@ -3,11 +3,13 @@ import { H, World } from "./world.js";
 import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
-import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater } from "./vehicles.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater, roomIn } from "./vehicles.js";
 import { Music } from "./music.js";
+import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
+import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
 import { getAudio, tunePlaying, playTune, startArcade, stopArcade, drawMovie } from "./fun.js";
 import { makeGuards, stepGuard } from "./guards.js";
-import { enemyModel, guardModel, vehicleModel, tint, dispose } from "./models.js";
+import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
@@ -63,7 +65,7 @@ scene.add(outline);
 
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadMode, below
-const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.shape ? 1 : 0));
+const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.shape && !b.clear ? 1 : 0));
 const LAMP_TILE = 17;
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
@@ -77,9 +79,11 @@ const TURNS = [
   [1, 0, ([a, b, c, d, e, f, t]) => [c, b, 16 - d, f, e, 16 - a, t]],
   [-1, 0, ([a, b, c, d, e, f, t]) => [16 - f, b, a, 16 - c, e, d, t]],
 ];
+const WHITE_DYE = new THREE.Color(1, 1, 1), dyes = {}; // plants are dyed
 function addShape(layers, shape, x, y, z) {
   const at = [x, y, z], [, , turn] = TURNS.find(([a, b]) => OPAQUE[world.get(x + a, y, z + b)]) ?? TURNS[0];
-  for (const box of shape.map(turn)) {
+  for (const part of shape) {
+    const box = turn(part), dye = part[7] === undefined ? WHITE_DYE : dyes[part[7]] ??= new THREE.Color(part[7]);
     const tile = box[6], { pos, uv, color, index } = layers[tile === LAMP_TILE ? 2 : 0];
     for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
       const u = (axis + 1) % 3, v = (axis + 2) % 3, base = pos.length / 3, light = FACE_LIGHT[axis][side];
@@ -91,7 +95,7 @@ function addShape(layers, shape, x, y, z) {
         pos.push(at[0] + c[0] / 16, at[1] + c[1] / 16, at[2] + c[2] / 16);
         const s = axis === 0 ? c[2] : axis === 1 ? c[2] : 16 - c[0], t = axis === 1 ? c[0] : Math.min(16, c[1]);
         uv.push((tile * CELL + PAD + s) / (CELL * TILES), t / 16);
-        color.push(light, light, light);
+        color.push(light * dye.r, light * dye.g, light * dye.b);
       }
       index.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -218,7 +222,8 @@ function changeBlock([x, y, z], block) {
 // ---------- Player ----------
 const player = { pos: [0, 0, 0], vel: [0, 0, 0], half: 0.3, tall: 1.8, yaw: 0, pitch: 0, grounded: false };
 let mode, survival = null; // survival is null in Creative
-let vehicles = [], guards = [], driving = null;
+let vehicles = [], guards = [], driving = null, animals = null;
+let inside = false; // looking out from the driver's seat
 
 function respawn() {
   driving = null;
@@ -335,19 +340,25 @@ function drive(dt) {
 }
 
 // ---------- Breaking, placing and fighting ----------
-let target = null, foe = null;
+let target = null, foe = null, pet = null;
 const look = new THREE.Vector3();
 function aim() {
   camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.getWorldDirection(look);
+  if (driving && inside) {
+    camera.position.set(driving.pos[0], driving.showY + Math.max(1.1, driving.tall * 0.8), driving.pos[2]);
+    target = foe = pet = null;
+    outline.visible = false;
+    return;
+  }
   if (driving) { // follow from behind, but stay in front of walls
     const { back } = KINDS[driving.kind], from = [driving.pos[0], driving.showY + driving.tall + 0.4, driving.pos[2]];
     const away = look.toArray().map(v => -v);
     let room = 0;
     while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
     camera.position.set(...from.map((v, i) => v + away[i] * room));
-    target = foe = null;
+    target = foe = pet = null;
     outline.visible = false;
     return;
   }
@@ -356,11 +367,14 @@ function aim() {
   foe = survival?.enemyAt(eyes, dir, 3.5) ?? null;
   if (foe && world.raycast(eyes, dir, foe.distance)) foe = null; // hidden behind a block
   if (foe) target = null;
+  pet = foe ? null : animals.at(eyes, dir, 7);
+  if (pet && world.raycast(eyes, dir, Math.max(0.1, pet.distance - 0.3))) pet = null;
+  if (pet) target = null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
 
-// Things you can use with a right click
+// Things you can use with T
 const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [BED]: "sleep", [OVEN]: "craft", [PHONE]: "call", [SPIN_CHAIR]: "spin", [CLOCK]: "see the time",
   [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
 BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
@@ -416,9 +430,21 @@ function use(block) {
   leaveTo("craft");
 }
 
+const PET_WORDS = { quad: "loves it", bird: "ruffles its feathers", fish: "swims in a circle", bug: "tickles your hand", theropod: "roars happily", primate: "gives you a high five", snake: "says hisss", flop: "blinks at you" };
+// The T key: pet the animal, or use the thing, that you're pointing at. Otherwise open the nearest vehicle's storage.
+function useThing() {
+  if (driving) return openCargo();
+  if (pet) {
+    const { species, type } = pet.animal;
+    pet.animal.happy = 3;
+    return say(`♥ You pet the ${type.name}. It ${PET_WORDS[species.plan] ?? "looks happy"}!`);
+  }
+  if (target && USES[target.block]) return use(target.block);
+  openCargo();
+}
+
 function place() {
   if (!target) return;
-  if (USES[target.block] && !keys.has("ShiftLeft") && !keys.has("ShiftRight")) return use(target.block); // hold Shift to build against it
   const cell = target.cell.map((c, i) => c + target.normal[i]), block = bar[selected];
   if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
   const overlaps = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half
@@ -467,7 +493,10 @@ bar.forEach((block, i) => setSlot(i, block));
 
 // The picker: every block, to put in the slot that's selected.
 function drawPicker() {
-  $("picker").replaceChildren(...PLACEABLE.map(block => {
+  const find = $("block-find").value.trim().toLowerCase();
+  let blocks = PLACEABLE.filter(b => BLOCKS[b].name.toLowerCase().includes(find));
+  if (survival) blocks = [...blocks.filter(b => survival.count(b)), ...blocks.filter(b => !survival.count(b))]; // yours first
+  $("picker").replaceChildren(...blocks.map(block => {
     const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
     img.src = ICONS[block];
     img.alt = "";
@@ -508,11 +537,14 @@ const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(se
 function drawHud() {
   const near = driving ? null : nearbyVehicle();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
-  if (!near && target && USES[target.block]) prompt = `Right click to ${USES[target.block]}`;
+  if (near) prompt += " · T storage";
+  if (!near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
+  if (!near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
+  if (!near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (driving) {
     const { air, dives, burn } = KINDS[driving.kind];
-    prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out`;
-    if (driving.kind === "plane" && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out";
+    prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view · T storage`;
+    if (driving.kind === "plane" && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out · V view · T storage";
     prompt += ` · Condition ${Math.ceil(driving.condition / STRONG * 100)}%`;
     if (survival && burn) prompt += ` · Fuel ${Math.ceil(driving.fuel + survival.count("coal") * burn)} s`;
   }
@@ -534,6 +566,118 @@ function drawHud() {
     + (nights ? `Attack on night ${s.nextRaid}` : "Enemies attack tonight"));
   $("when").classList.toggle("danger", nights === 0);
 }
+
+// ---------- Vehicle storage ----------
+let cargoOf = null; // the vehicle whose storage is open
+const nameOf = key => ITEMS[key] ?? BLOCKS[key]?.name.toLowerCase() ?? key;
+function openCargo() {
+  cargoOf = driving ?? nearbyVehicle();
+  if (cargoOf) leaveTo("cargo");
+  else say("There's nothing to use here. Point at something like a bed, a phone or an animal, or stand next to a vehicle.");
+}
+function moveCargo(key, n) { // more than 0 goes into the vehicle
+  const v = cargoOf, stored = v.cargo[key] ?? 0;
+  n = n > 0 ? Math.min(n, roomIn(v), survival ? survival.count(key) : n) : -Math.min(-n, stored);
+  if (!n) return;
+  v.cargo[key] = stored + n;
+  if (!v.cargo[key]) delete v.cargo[key];
+  if (survival) survival.give(key, -n);
+  else if (n < 0 && PLACEABLE.includes(Number(key)) && !bar.includes(Number(key))) setSlot(selected, Number(key));
+  drawCargo();
+  drawHud();
+  save();
+}
+function drawCargo() {
+  const { name } = KINDS[cargoOf.kind], room = roomIn(cargoOf);
+  $("cargo-title").textContent = `Storage: ${name}`;
+  $("cargo-room").textContent = `${room} more thing${room === 1 ? "" : "s"} will fit.`;
+  const row = (key, n, buttons) => {
+    const li = document.createElement("li"), img = document.createElement("img"), text = document.createElement("span");
+    img.alt = "";
+    if (ICONS[key]) img.src = ICONS[key]; else img.style.visibility = "hidden";
+    text.textContent = n === null ? nameOf(key) : `${n} ${nameOf(key)}`;
+    li.append(img, text, ...buttons.map(([label, amount]) => {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.disabled = amount > 0 && !room;
+      button.setAttribute("aria-label", `${label}: ${nameOf(key)}`);
+      button.addEventListener("click", () => moveCargo(key, amount));
+      return button;
+    }));
+    return li;
+  };
+  const empty = text => { const li = document.createElement("li"); li.textContent = text; return li; };
+  const stored = Object.entries(cargoOf.cargo).map(([key, n]) => row(key, n, [["Take 1", -1], ["Take all", -n]]));
+  const yours = survival ? Object.entries(survival.items).filter(([, n]) => n > 0).map(([key, n]) => row(key, n, [["Put 1", 1], ["Put all", n]]))
+    : bar.map(key => row(key, null, [["Put 1", 1], ["Put 10", 10]]));
+  $("cargo-in").replaceChildren(...(stored.length ? stored : [empty("Nothing yet")]));
+  $("cargo-yours").replaceChildren(...(yours.length ? yours : [empty("You aren't carrying anything")]));
+}
+
+// ---------- Animal guide ----------
+const THUMB = 112;
+let studio = null;
+const portraits = new Map(); // type -> picture
+function portrait(type) {
+  if (portraits.has(type)) return portraits.get(type);
+  studio ??= { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100), target: new THREE.WebGLRenderTarget(THUMB, THUMB, { samples: 4 }) };
+  const model = animalModel(type), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
+  moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
+  model.updateMatrixWorld(true);
+  box.setFromObject(model);
+  const middle = box.getCenter(new THREE.Vector3()), far = box.getSize(new THREE.Vector3()).length() * 1.75;
+  studio.camera.position.copy(middle).add(new THREE.Vector3(-0.7, 0.42, -0.62).normalize().multiplyScalar(far));
+  studio.camera.lookAt(middle);
+  studio.scene.background = new THREE.Color(0x3a5344);
+  studio.scene.add(model);
+  animalMaterial.color.set(0xffffff);
+  renderer.setRenderTarget(studio.target);
+  renderer.render(studio.scene, studio.camera);
+  renderer.readRenderTargetPixels(studio.target, 0, 0, THUMB, THUMB, pixels);
+  renderer.setRenderTarget(null);
+  studio.scene.remove(model);
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+  canvas.width = canvas.height = THUMB;
+  const image = ctx.createImageData(THUMB, THUMB);
+  for (let y = 0; y < THUMB; y++) for (let x = 0; x < THUMB; x++) for (let c = 0; c < 4; c++) { // it comes out upside down, in linear light
+    const v = pixels[((THUMB - 1 - y) * THUMB + x) * 4 + c] / 255;
+    image.data[(y * THUMB + x) * 4 + c] = c === 3 ? 255 : 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+  }
+  ctx.putImageData(image, 0, 0);
+  portraits.set(type, canvas.toDataURL());
+  return portraits.get(type);
+}
+const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
+$("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
+$("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world. Click one to bring it to you.`;
+function drawGuide() {
+  const find = $("animal-find").value.trim().toLowerCase();
+  const shown = find ? SPECIES.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
+    : SPECIES.filter(s => s.name === $("species").value).flatMap(s => s.types.map(t => [s, t]));
+  $("animal-list").replaceChildren(...shown.map(([species, type]) => {
+    const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
+    img.src = portrait(type);
+    img.alt = "";
+    name.textContent = type.name;
+    button.className = "pick big";
+    button.append(img, name);
+    button.addEventListener("click", () => {
+      const came = animals.call(species, type, player);
+      if (came) { // look at it
+        const dx = came.pos[0] - player.pos[0], dz = came.pos[2] - player.pos[2];
+        if (!driving) player.yaw = Math.atan2(-dx, -dz);
+        player.pitch = Math.atan2(came.pos[1] + came.tall / 2 - player.pos[1] - EYE, Math.hypot(dx, dz));
+      }
+      say(came ? `Here it is: ${type.name}!` : `The ${type.name} needs more ${/[wf]/.test(species.homes) ? "water. Go near the sea" : "space. Go outside"} and try again.`);
+      play();
+    });
+    return button;
+  }));
+  if (!shown.length) $("animal-list").textContent = "No animal with that name.";
+}
+$("species").addEventListener("change", () => { $("animal-find").value = ""; drawGuide(); });
+$("animal-find").addEventListener("input", drawGuide);
+$("block-find").addEventListener("input", drawPicker);
 
 let crafting = RECIPES; // or TRADES, at a store
 function drawCrafting() {
@@ -603,10 +747,11 @@ function drawModels(light) {
     tint(model, Math.max(light, 0.6), g.flash > 0);
   }
   for (const v of vehicles) {
-    const model = make(v, () => vehicleModel(v.kind)), { prop, axis } = model.userData;
+    const model = make(v, () => vehicleModel(v.kind)), { prop, axis, wheel } = model.userData;
     model.position.y = v.showY;
     if (prop) prop.rotation[axis] = v.spin;
-    model.visible &&= !v.gone;
+    if (wheel) wheel.userData.rim.rotation.z = -v.steer * 1.5;
+    model.visible &&= !v.gone && !(v === driving && inside);
     if (model.visible) tint(model, Math.max(light, 0.45), v.flash > 0);
   }
 }
@@ -618,6 +763,59 @@ movie.height = 96;
 const movieTexture = new THREE.CanvasTexture(movie);
 movieTexture.colorSpace = THREE.SRGBColorSpace;
 movieTexture.magFilter = THREE.NearestFilter;
+// Animals share their shapes, so these models are only taken out of the scene, never destroyed.
+const creatures = new Map();
+function drawAnimals(light) {
+  const shown = new Set(animals.list);
+  for (const [a, model] of creatures) if (!shown.has(a)) {
+    scene.remove(model);
+    creatures.delete(a);
+  }
+  animalMaterial.color.setScalar(Math.max(light, 0.45));
+  for (const a of animals.list) {
+    let model = creatures.get(a);
+    if (!model) {
+      model = animalModel(a.type);
+      creatures.set(a, model);
+      scene.add(model);
+    }
+    model.position.set(...a.pos);
+    if (a.happy > 0) model.position.y += Math.abs(Math.sin(a.happy * 7)) * 0.15;
+    model.rotation.y = a.yaw;
+    const moving = a.speed > 0.1 || a.move !== "walk";
+    moveLimbs(model, a.walked, moving, a.move === "fly", a.type.size);
+  }
+}
+
+let cockpit = null;
+function drawCockpit(light) {
+  const kind = driving && inside ? driving.kind : null;
+  if (cockpit && cockpit.kind !== kind) {
+    scene.remove(cockpit.model);
+    dispose(cockpit.model);
+    cockpit = null;
+  }
+  if (!kind) return;
+  if (!cockpit) {
+    cockpit = { kind, model: cockpitModel(kind) };
+    // Drawn last and over everything, so flowers and walls don't poke through the dashboard.
+    cockpit.model.traverse(part => {
+      if (!part.isMesh) return;
+      part.renderOrder = 5;
+      part.material.transparent = true;
+      part.material.depthWrite = true;
+    });
+    const first = cockpit.model.children[0];
+    first.renderOrder = 4;
+    first.onBeforeRender = r => r.clearDepth();
+    scene.add(cockpit.model);
+  }
+  cockpit.model.position.copy(camera.position);
+  cockpit.model.rotation.y = driving.yaw;
+  cockpit.model.userData.wheel.userData.rim.rotation.z = -driving.steer * 1.5;
+  tint(cockpit.model, Math.max(light, 0.45), false);
+}
+
 let boards = [];
 function hang(w, h, map, x, y, z, back) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
@@ -701,6 +899,8 @@ function loadMode(next) {
   buildWaiting(300);
   vehicles = loadVehicles(world);
   guards = makeGuards(world);
+  animals = new Animals(world);
+  for (let i = 0; i < 80; i++) animals.arrive(player);
   survival = mode === "survival" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
@@ -727,7 +927,7 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["menu", "craft", "dead", "arcade", "blocks"];
+const SCREENS = ["menu", "craft", "dead", "arcade", "blocks", "cargo", "guide"];
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
 function show(screen) { for (const id of SCREENS) $(id).hidden = id !== screen; }
@@ -778,7 +978,12 @@ document.addEventListener("pointerlockchange", () => {
     if (survival && survival.time === 0) say("Hold left click on a tree to get wood, then press C to craft.");
   } else {
     if (nextScreen === "craft") drawCrafting();
-    if (nextScreen === "blocks") drawPicker();
+    if (nextScreen === "blocks") {
+      $("block-find").value = "";
+      drawPicker();
+    }
+    if (nextScreen === "cargo") drawCargo();
+    if (nextScreen === "guide") drawGuide();
     if (nextScreen === "arcade") startArcade($("game"));
     show(nextScreen);
     saveNow();
@@ -789,7 +994,11 @@ addEventListener("blur", () => { keys.clear(); held = null; });
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing) {
-    if (!e.repeat && (e.code === "KeyC" && !$("craft").hidden || e.code === "KeyB" && !$("blocks").hidden)) play();
+    const back = { KeyC: ["craft"], KeyB: ["blocks"], KeyI: ["blocks"], KeyT: ["cargo", "craft", "arcade"], KeyN: ["guide"] }[e.code];
+    if (!e.repeat && back?.some(id => !$(id).hidden) && !/INPUT|SELECT/.test(document.activeElement?.tagName)) {
+      e.preventDefault();
+      play();
+    }
     return;
   }
   if (["Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) e.preventDefault();
@@ -798,7 +1007,10 @@ addEventListener("keydown", e => {
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
   if (e.code === "KeyF") useVehicle();
-  if (e.code === "KeyB") leaveTo("blocks");
+  if (e.code === "KeyB" || e.code === "KeyI") leaveTo("blocks");
+  if (e.code === "KeyN") leaveTo("guide");
+  if (e.code === "KeyT") useThing();
+  if (e.code === "KeyV" && driving) inside = !inside;
   if (e.code === "KeyM") toggleMusic();
   if (survival) {
     if (e.code === "KeyC") {
@@ -861,12 +1073,13 @@ function playMusic() {
   const loud = !musicOn || document.hidden ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
   music.volume.gain.setTargetAtTime(loud, music.context.currentTime, 0.25);
   if (!musicOn) return;
-  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : survival?.night ? "night" : "day");
+  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) music?.volume.gain.setValueAtTime(0, music.context.currentTime); });
 
 // ---------- Main loop ----------
 const STEP = 1 / 120; // small fixed steps, so nobody falls through the floor
+let lastPlace = null; // the prehistoric land you were in
 let last = performance.now(), spare = 0, sinceSave = 0;
 function step() {
   if (driving) drive(STEP); else stepPlayer(STEP);
@@ -910,14 +1123,23 @@ renderer.setAnimationLoop(now => {
       save();
     }
   }
+  const place = world.landAt(player.pos[0], player.pos[2])?.name ?? null;
+  if (place !== lastPlace && playing) {
+    if (place) say(`You've entered: ${place}`);
+    lastPlace = place;
+  }
   buildWaiting(6);
   aim();
   playMusic();
   playMovie(now);
-  drawModels(drawSky());
+  const light = drawSky();
+  if (playing) animals.update(player, Math.min(dt, 0.05));
+  drawModels(light);
+  drawAnimals(light);
+  drawCockpit(light);
   drawHud();
   renderer.render(scene, camera);
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, get animals() { return animals; } };
