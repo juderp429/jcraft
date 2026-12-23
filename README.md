@@ -7,10 +7,11 @@ A small 3D block-building game that runs in the browser.
 | Control | Action |
 | --- | --- |
 | Mouse | Look around |
-| W A S D | Walk (hold Shift to run) |
+| W A D | Walk (hold Shift to run) |
+| X or ↓ | Walk backward |
 | Space | Jump, or swim up |
 | Left click | Break a block |
-| Right click | Place a block |
+| S | Place a block, or reverse a vehicle |
 | T | Use or open what you're pointing at, pet an animal, or open a vehicle's storage |
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |
@@ -33,6 +34,7 @@ Eight prehistoric lands lie around the outside of the map: a dinosaur jungle, fe
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
+In Survival, prehistoric animals can hurt you. Hunters such as the T. rex chase you on sight. The others attack if you hit them or stand too close.
 Theaters show six 3D movies: sit close to hear the soundtrack, and press T on the screen to change the movie.
 Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
 or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.

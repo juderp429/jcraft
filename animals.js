@@ -142,6 +142,11 @@ export const TYPE_COUNT = SPECIES.reduce((n, s) => n + s.types.length, 0);
 
 // Prehistoric creatures live only in their own lands.
 const ANCIENT = /^(Dinosaur|Prehistoric|Trilobite)/;
+// In Survival, hunters come after you when they see you. The others only fight if you hit them or crowd them.
+const HUNTERS = /^(Dinosaur: big hunters|Dinosaur: raptors|Prehistoric (flying reptile|sea reptile|fish|crawler|bug))$/;
+const HUNTING_TYPES = /^(Smilodon|Dire wolf|Cave lion|Cave bear|Andrewsarchus|Entelodont|Hyaenodon|Thylacoleo|Dimetrodon|Sarcosuchus|Deinosuchus|Postosuchus|Megalania|Gorgonops|Koolasuchus|Terror bird|Anomalocaris|Sea scorpion|Cameroceras)$/;
+const GENTLE_TYPES = /^(Leedsichthys|Titanichthys|Bothriolepis|Cephalaspis|Archelon)$/;
+const CROWD = 3; // how many can be after you at once
 const LAND_LIFE = {
   "Dinosaur Jungle": ["Dinosaur: long necks", "Dinosaur: duck-billed and bone-headed", "Dinosaur: big hunters", "Dinosaur: raptors"],
   "Red Badlands": ["Dinosaur: horned", "Dinosaur: big hunters", "Prehistoric reptile and amphibian"],
@@ -179,7 +184,10 @@ export class Animals {
   }
 
   // Brings in animals around the player, and lets go of the ones left far behind.
-  update(player, dt) {
+  // In Survival, fight has { spotted(animal), bite(animal, harm) } for when prehistoric ones attack.
+  update(player, dt, fight = null) {
+    this.player = player;
+    this.fight = fight;
     this.list = this.list.filter(a => Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) < FAR + 12);
     this.clock -= dt;
     if (this.clock <= 0) {
@@ -206,6 +214,7 @@ export class Animals {
       if (!a) continue;
       a.yaw = Math.atan2(x - px, z - pz); // facing the player
       a.happy = 2;
+      if (a.wild) a.rest = 5; // time to step back
       return a;
     }
     return false;
@@ -242,7 +251,11 @@ export class Animals {
 
   add(species, type, move, [x, y, z]) {
     const half = Math.min(0.9, Math.max(0.12, type.size * 0.4)), tall = Math.max(0.2, type.size * (type.traits.has("tallneck") ? 2.2 : 1.1));
-    const a = { species, type, move, half, tall, pos: [x, y + 0.01, z], vel: [0, 0, 0], yaw: Math.random() * 6, turn: 0, wait: 0, speed: 0, walked: Math.random() * 6, grounded: false, happy: 0, high: 3 + Math.random() * 7 };
+    const a = { species, type, move, half, tall, pos: [x, y + 0.01, z], vel: [0, 0, 0], yaw: Math.random() * 6, turn: 0, wait: 0, speed: 0, walked: Math.random() * 6, grounded: false, happy: 0, high: 3 + Math.random() * 7, flash: 0, lunge: 0 };
+    if (ANCIENT.test(species.name)) Object.assign(a, {
+      wild: true, hunts: HUNTERS.test(species.name) && !GENTLE_TYPES.test(type.name) || HUNTING_TYPES.test(type.name), land: !!this.world.landAt(x, z),
+      health: Math.round(6 + Math.min(4, type.size) * 9), mad: false, rest: 0, look: Math.random(), lost: 0, bite: 0,
+    }, { full: Math.round(6 + Math.min(4, type.size) * 9) });
     if (move === "swim") {
       const bed = this.bed(Math.floor(x), Math.floor(z)), room = WATER_TOP + 1 - bed - tall;
       if (room < 0.4) return null; // too shallow for this one
@@ -266,10 +279,71 @@ export class Animals {
       && (a.move === "float" || this.world.get(...cellOf([x + i, y + a.tall * 0.8, z + k])) === WATER));
   }
 
+  // ---------- Fighting, in Survival ----------
+  // How far the player is from this animal, and whether it can see them.
+  view(a) {
+    const { pos } = this.player, from = [a.pos[0], a.pos[1] + a.tall * 0.7, a.pos[2]], to = [pos[0] - from[0], pos[1] + 1.1 - from[1], pos[2] - from[2]], length = Math.hypot(...to) || 1;
+    return { flat: Math.hypot(to[0], to[2]), up: Math.abs(pos[1] + 0.9 - Math.max(a.pos[1], Math.min(a.pos[1] + a.tall, pos[1] + 0.9))), clear: () => !this.world.raycast(from, to.map(v => v / length), length, true) };
+  }
+  anger(a) {
+    if (a.mad) return;
+    a.mad = true;
+    a.lost = 0;
+    a.bite = 0.6;
+    a.happy = 0;
+    this.fight?.spotted(a);
+  }
+  calm(a, rest = 12) {
+    a.mad = false;
+    a.rest = rest;
+    a.wait = 0;
+  }
+  temper(a, dt) {
+    a.rest = Math.max(0, a.rest - dt);
+    if (!this.fight) return a.mad && this.calm(a, 0);
+    a.look -= dt;
+    if (a.look > 0) return;
+    a.look = 0.3;
+    const { flat, up, clear } = this.view(a), { pos } = this.player, fled = a.land && !this.world.landAt(pos[0], pos[2]);
+    if (a.mad) { // gives up when you leave its land, get far away, or stay out of sight
+      a.lost = clear() ? 0 : a.lost + 0.3;
+      if (fled || flat > 30 || a.lost > 6) this.calm(a);
+      return;
+    }
+    if (a.rest || fled || this.list.filter(o => o.mad).length >= CROWD) return;
+    const near = a.hunts ? 16 + a.type.size * 2 : a.half + 1.8;
+    if (flat < near && up < 9 && (a.hunts || Math.random() < 0.25) && clear()) this.anger(a);
+  }
+  chase(a, dt) {
+    const { pos } = this.player, dx = pos[0] - a.pos[0], dz = pos[2] - a.pos[2], reach = a.half + Math.min(1.8, 0.7 + a.type.size * 0.35);
+    const { flat, up, clear } = this.view(a), close = flat < reach;
+    if (flat > 0.1) a.yaw = Math.atan2(-dx, -dz);
+    a.turn = 0;
+    a.speed = close ? 0 : a.type.traits.has("slow") ? 2 : a.move === "fly" ? 4.4 : 3.9;
+    if (a.move === "swim") a.rise = Math.max(-2, Math.min(2, (pos[1] + 0.6 - a.pos[1] - a.tall / 2) * 1.5));
+    a.bite = Math.max(0, a.bite - dt);
+    if (!close || up > 1.2 || a.bite || !clear()) return;
+    a.bite = 1.5;
+    a.lunge = 0.3;
+    this.fight.bite(a, a.type.size < 0.7 ? 1 : a.type.size < 2 ? 2 : 3);
+  }
+  // The player hits one. Returns true if that beat it.
+  strike(a, damage) {
+    a.health -= damage;
+    a.flash = 0.2;
+    this.anger(a);
+    if (a.health > 0) return false;
+    this.list.splice(this.list.indexOf(a), 1);
+    return true;
+  }
+
   step(a, dt) {
     const { world } = this, { traits } = a.type;
     a.happy = Math.max(0, a.happy - dt);
+    a.flash = Math.max(0, a.flash - dt);
+    a.lunge = Math.max(0, a.lunge - dt);
     a.wait -= dt;
+    if (a.wild) this.temper(a, dt);
     if (a.wait <= 0) { // choose what to do next
       const resting = a.move === "walk" && Math.random() < 0.45;
       a.wait = 2 + Math.random() * 4;
@@ -278,7 +352,8 @@ export class Animals {
       a.speed = resting ? 0 : traits.has("slow") ? 0.3 : pace * Math.min(1.4, 0.7 + a.type.size * 0.4);
       a.rise = (Math.random() - 0.5) * 0.8;
     }
-    if (a.happy) a.speed = Math.min(a.speed, 0.2);
+    if (a.happy && !a.mad) a.speed = Math.min(a.speed, 0.2);
+    if (a.mad) this.chase(a, dt);
     a.yaw += a.turn * dt;
     const dx = -Math.sin(a.yaw) * a.speed, dz = -Math.cos(a.yaw) * a.speed;
     a.walked += (a.move === "fly" ? 9 : a.speed * 2.4 / Math.sqrt(a.type.size)) * dt;
@@ -294,8 +369,8 @@ export class Animals {
     }
     if (a.move === "fly") {
       const x = Math.floor(a.pos[0]), z = Math.floor(a.pos[2]);
-      const floor = world.inside(x, 0, z) ? world.surface(x, z) : WATER_TOP;
-      a.vel = [dx, Math.max(-2.5, Math.min(3, (Math.min(floor + a.high, H + 6) - a.pos[1]) * 1.2)) + Math.sin(a.walked * 0.4) * 0.3, dz];
+      const floor = world.inside(x, 0, z) ? world.surface(x, z) : WATER_TOP, height = a.mad ? this.player.pos[1] + 0.6 : Math.min(floor + a.high, H + 6);
+      a.vel = [dx, Math.max(a.mad ? -5 : -2.5, Math.min(3, (height - a.pos[1]) * 1.2)) + Math.sin(a.walked * 0.4) * 0.3, dz];
       moveAxis(world, a, 1, a.vel[1] * dt);
       const hitX = moveAxis(world, a, 0, dx * dt), hitZ = moveAxis(world, a, 2, dz * dt);
       if (hitX || hitZ) a.yaw += 3 * dt;

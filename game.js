@@ -238,10 +238,11 @@ const blockAt = up => world.get(Math.floor(player.pos[0]), Math.floor(player.pos
 const waterAt = up => blockAt(up) === WATER;
 const liquidAt = up => waterAt(up) || blockAt(up) === LAVA;
 const keys = new Set();
+const back = () => keys.has("KeyX") || keys.has("ArrowDown"); // S places blocks
 const running = () => keys.has("ShiftLeft") || keys.has("ShiftRight");
 function stepPlayer(dt) {
   const { vel } = player;
-  const forward = keys.has("KeyW") - keys.has("KeyS"), right = keys.has("KeyD") - keys.has("KeyA");
+  const forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
   const swimming = liquidAt(0.4);
   const speed = (running() ? RUN : WALK) * (swimming ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
@@ -310,7 +311,7 @@ function shield() {
 function drive(dt) {
   const v = driving, kind = KINDS[v.kind];
   const controls = {
-    go: keys.has("KeyW") - keys.has("KeyS"), steer: keys.has("KeyD") - keys.has("KeyA"),
+    go: keys.has("KeyW") - (keys.has("KeyS") || back()), steer: keys.has("KeyD") - keys.has("KeyA"),
     lift: keys.has("Space") - running(),
   };
   if (survival && kind.burn) { // vehicles run on coal in Survival
@@ -342,7 +343,7 @@ function drive(dt) {
 }
 
 // ---------- Breaking, placing and fighting ----------
-let target = null, foe = null, pet = null, person = null;
+let target = null, foe = null, pet = null, person = null, beast = null; // beast: a prehistoric animal close enough to hit
 const look = new THREE.Vector3();
 function aim() {
   camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
@@ -350,7 +351,7 @@ function aim() {
   camera.getWorldDirection(look);
   if (driving && inside) {
     camera.position.set(driving.pos[0], driving.showY + Math.max(1.1, driving.tall * 0.8), driving.pos[2]);
-    target = foe = pet = person = null;
+    target = foe = pet = person = beast = null;
     outline.visible = false;
     return;
   }
@@ -360,7 +361,7 @@ function aim() {
     let room = 0;
     while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
     camera.position.set(...from.map((v, i) => v + away[i] * room));
-    target = foe = pet = person = null;
+    target = foe = pet = person = beast = null;
     outline.visible = false;
     return;
   }
@@ -375,6 +376,7 @@ function aim() {
   if (person && world.raycast(eyes, dir, Math.max(0.1, person.distance - 0.4))) person = null;
   if (person && (!pet || person.distance < pet.distance)) pet = null; else person = null;
   if (pet || person) target = null;
+  beast = survival && pet?.animal.wild && pet.distance < 3.4 + pet.animal.half ? pet.animal : null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
@@ -446,6 +448,7 @@ function useThing() {
   if (person) return say(villagers.talk(person.person));
   if (pet) {
     const { species, type } = pet.animal;
+    if (pet.animal.mad) return say(`The ${type.name} is much too angry to pet!`);
     pet.animal.happy = 3;
     return say(`♥ You pet the ${type.name}. It ${PET_WORDS[species.plan] ?? "looks happy"}!`);
   }
@@ -470,7 +473,7 @@ function place() {
 // Creative breaking, and placing in both modes: once per click, then repeating while held.
 function act(button) {
   aim();
-  if (button === 2) place();
+  if (button === "place") place();
   else if (button === 0 && !survival && target && !BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
   aim();
 }
@@ -550,6 +553,7 @@ function drawHud() {
   if (near) prompt += " · T storage";
   if (person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
   if (!near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
+  if (!near && survival && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (driving) {
@@ -790,6 +794,8 @@ function drawAnimals(light) {
     model.position.set(...a.pos);
     if (a.happy > 0) model.position.y += Math.abs(Math.sin(a.happy * 7)) * 0.15;
     model.rotation.y = a.yaw;
+    if (a.lunge > 0) for (const [i, way] of [[0, -Math.sin(a.yaw)], [2, -Math.cos(a.yaw)]]) model.position.setComponent(i, a.pos[i] + way * Math.sin(a.lunge / 0.3 * Math.PI) * 0.5);
+    model.scale.setScalar(a.flash > 0 ? 1.12 : 1);
     const moving = a.speed > 0.1 || a.move !== "walk";
     moveLimbs(model, a.walked, moving, a.move === "fly", a.type.size);
   }
@@ -904,6 +910,15 @@ function drawCockpit(light) {
   tint(cockpit.model, Math.max(light, 0.45), false);
 }
 
+const fight = {
+  spotted(a) {
+    if (Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) > 26) return;
+    say(a.hunts ? `Watch out! The ${a.type.name} has seen you!` : `You made the ${a.type.name} angry!`);
+    if (musicOn && a.type.size > 0.6) music?.effect("roar");
+  },
+  bite(a, harm) { survival.bitten(a, harm); },
+};
+
 let boards = [];
 function hang(w, h, map, x, y, z, back) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
@@ -997,7 +1012,7 @@ function loadMode(next) {
   $("say").textContent = "";
   for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
   $("about").textContent = survival
-    ? "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks."
+    ? "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands."
     : "Build whatever you like, with unlimited blocks and no enemies.";
   $("play").textContent = "Play";
   drawHud();
@@ -1013,6 +1028,7 @@ function die(cause) {
   $("cause").textContent = `${cause} You made it to day ${survival.day}. You keep your tools and buildings, but you lost half of your materials.`;
   survival.revive();
   respawn();
+  for (const a of animals.list) if (a.wild) animals.calm(a, 20);
   leaveTo("dead");
 }
 
@@ -1092,11 +1108,16 @@ addEventListener("keydown", e => {
     }
     return;
   }
-  if (["Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) e.preventDefault();
+  if (["Space", "KeyW", "KeyA", "KeyS", "KeyD", "KeyX", "ArrowDown"].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
+  if (e.code === "KeyS" && !driving) {
+    held = "place";
+    heldFor = 0;
+    act(held);
+  }
   if (e.code === "KeyF") useVehicle();
   if (e.code === "KeyB" || e.code === "KeyI") leaveTo("blocks");
   if (e.code === "KeyN") leaveTo("guide");
@@ -1111,7 +1132,10 @@ addEventListener("keydown", e => {
     if (e.code === "KeyE") survival.eat();
   } else if (e.code === "KeyR") respawn();
 });
-addEventListener("keyup", e => keys.delete(e.code));
+addEventListener("keyup", e => {
+  keys.delete(e.code);
+  if (e.code === "KeyS" && held === "place") held = null;
+});
 document.addEventListener("mousemove", e => {
   if (!playing) return;
   // Browsers sometimes report one huge false jump while the mouse is captured.
@@ -1122,11 +1146,12 @@ document.addEventListener("mousemove", e => {
 document.addEventListener("mousedown", e => {
   if (!playing) return;
   e.preventDefault();
-  if (driving) return;
-  held = e.button;
+  if (driving || e.button !== 0) return; // only the left button does anything
+  held = 0;
   heldFor = 0;
   act(held);
   if (held === 0 && foe) survival.strike(foe.enemy);
+  else if (held === 0 && beast) survival.strikeBeast(animals, beast);
 });
 document.addEventListener("mouseup", e => {
   if (e.button !== held) return;
@@ -1204,6 +1229,9 @@ renderer.setAnimationLoop(now => {
       if (foe) {
         survival.mining = null;
         survival.strike(foe.enemy);
+      } else if (beast) {
+        survival.mining = null;
+        survival.strikeBeast(animals, beast);
       } else survival.mine(target, dt);
     } else if (held !== null && (heldFor += dt) >= REPEAT) {
       heldFor = 0;
@@ -1225,7 +1253,7 @@ renderer.setAnimationLoop(now => {
   playMusic();
   const light = drawSky();
   if (playing) {
-    animals.update(player, Math.min(dt, 0.05));
+    animals.update(player, Math.min(dt, 0.05), survival && fight);
     villagers.update(player, !!survival?.night, Math.min(dt, 0.05));
   }
   drawModels(light);
@@ -1237,4 +1265,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; } };

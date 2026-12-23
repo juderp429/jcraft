@@ -242,6 +242,20 @@ export class Survival {
     this.hit(enemy, SWORD_DAMAGE[this.tools.sword], this.player);
   }
 
+  // Fighting a prehistoric animal. Beating one gives you bones.
+  strikeBeast(animals, beast) {
+    if (this.hitClock > 0) return;
+    this.hitClock = 0.4;
+    if (!animals.strike(beast, SWORD_DAMAGE[this.tools.sword])) return;
+    const bones = 1 + Math.round(Math.min(4, beast.type.size));
+    this.give(BONE, bones);
+    this.hooks.say(`You beat the ${beast.type.name}! You got ${bones} bone${bones === 1 ? "" : "s"}.`);
+  }
+  bitten(beast, harm) {
+    if (this.health <= 0 || this.hooks.shield?.()) return;
+    this.damage(this.tools.armor ? harm / 2 : harm, `The ${beast.type.name} got you.`);
+  }
+
   // Also used by guardians and vehicles.
   hit(enemy, damage, from) {
     enemy.health -= damage;
@@ -373,7 +387,7 @@ export class Survival {
     const ray = [dx, dy + 1.1 - 1.4, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
     const eyes = [e.pos[0], e.pos[1] + 1.4, e.pos[2]];
     e.bite = Math.max(0, e.bite - dt);
-    if (length < 1.8 && !world.raycast(eyes, dir, length)) {
+    if (length < 1.8 && !world.raycast(eyes, dir, length, true)) {
       e.dig = null;
       e.stuck = 0;
       if (e.bite === 0 && !e.stunned) {

@@ -430,14 +430,15 @@ export class World {
   }
 
   // Step cell by cell along a ray to the first block. `normal` points out of the face that was hit.
-  raycast(origin, dir, reach) {
+  // `past` looks past things you can walk through, such as plants.
+  raycast(origin, dir, reach, past = false) {
     const cell = origin.map(Math.floor), step = dir.map(Math.sign);
     const delta = dir.map(d => (d ? Math.abs(1 / d) : Infinity));
     const next = dir.map((d, i) => (d > 0 ? (cell[i] + 1 - origin[i]) * delta[i] : d < 0 ? (origin[i] - cell[i]) * delta[i] : Infinity));
     const normal = [0, 0, 0];
     for (;;) {
       const block = this.get(...cell);
-      if (block && block !== WATER && block !== LAVA) return { cell, normal, block };
+      if (block && block !== WATER && block !== LAVA && !(past && BLOCKS[block].thin)) return { cell, normal, block };
       const a = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : (next[1] < next[2] ? 1 : 2);
       if (next[a] > reach) return null;
       cell[a] += step[a];
