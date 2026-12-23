@@ -3,7 +3,7 @@ import { H, World } from "./world.js";
 import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, RECIPES, TRADES, ITEMS, FULL, HITS } from "./survival.js";
-import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater, roomIn } from "./vehicles.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
@@ -225,6 +225,7 @@ function changeBlock([x, y, z], block) {
 const player = { pos: [0, 0, 0], vel: [0, 0, 0], half: 0.3, tall: 1.8, yaw: 0, pitch: 0, grounded: false };
 let mode, survival = null; // survival is null in Creative
 let vehicles = [], guards = [], driving = null, animals = null, villagers = null;
+let carrying = null, lifting = null; // the vehicle in your hands, and the one you could pick up
 let inside = false; // looking out from the driver's seat
 
 function respawn() {
@@ -270,15 +271,34 @@ let noFuel = 0;
 function nearbyVehicle() {
   let best = null, least = 2.7;
   for (const v of vehicles) {
-    if (v.gone) continue;
+    if (v.gone || v.carried) continue;
     const away = Math.hypot(v.pos[0] - player.pos[0], v.pos[1] - player.pos[1], v.pos[2] - player.pos[2]) - v.half; // distance from its side
     if (away < least) { least = away; best = v; }
   }
   return best;
 }
+function pickUpVehicle() {
+  carrying = lifting;
+  carrying.carried = true;
+  held = null;
+  if (survival) survival.mining = null;
+  say(`You picked up the ${KINDS[carrying.kind].name}. Press K to put it down.`);
+  save();
+}
+function dropVehicle() {
+  if (!putDown(world, carrying, player, vehicles)) {
+    say(`There's no room for the ${KINDS[carrying.kind].name} here.`);
+    return false;
+  }
+  carrying = null;
+  save();
+  return true;
+}
 function useVehicle() {
   if (!driving) {
-    driving = nearbyVehicle();
+    const inHands = carrying;
+    if (inHands && !dropVehicle()) return;
+    driving = inHands ?? nearbyVehicle();
     if (!driving) return;
     player.yaw = driving.yaw;
     player.pitch = -0.3;
@@ -351,7 +371,7 @@ function aim() {
   camera.getWorldDirection(look);
   if (driving && inside) {
     camera.position.set(driving.pos[0], driving.showY + Math.max(1.1, driving.tall * 0.8), driving.pos[2]);
-    target = foe = pet = person = beast = null;
+    target = foe = pet = person = beast = lifting = null;
     outline.visible = false;
     return;
   }
@@ -361,11 +381,12 @@ function aim() {
     let room = 0;
     while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
     camera.position.set(...from.map((v, i) => v + away[i] * room));
-    target = foe = pet = person = beast = null;
+    target = foe = pet = person = beast = lifting = null;
     outline.visible = false;
     return;
   }
   const eyes = camera.position.toArray(), dir = look.toArray();
+  lifting = carrying ? null : vehicleAt(world, vehicles, eyes, dir, 5);
   target = world.raycast(eyes, dir, REACH);
   foe = survival?.enemyAt(eyes, dir, 3.5) ?? null;
   if (foe && world.raycast(eyes, dir, foe.distance)) foe = null; // hidden behind a block
@@ -551,11 +572,13 @@ function drawHud() {
   const near = driving ? null : nearbyVehicle();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
   if (near) prompt += " · T storage";
-  if (person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
-  if (!near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
-  if (!near && survival && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
-  if (!near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
-  if (!near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
+  if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
+  if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · K put it down · F get in · T storage`;
+  if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
+  if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
+  if (!carrying && !lifting && !near && survival && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
+  if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
+  if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (driving) {
     const { air, dives, burn } = KINDS[driving.kind];
     prompt = `W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view · T storage`;
@@ -586,7 +609,7 @@ function drawHud() {
 let cargoOf = null; // the vehicle whose storage is open
 const nameOf = key => ITEMS[key] ?? BLOCKS[key]?.name.toLowerCase() ?? key;
 function openCargo() {
-  cargoOf = driving ?? nearbyVehicle();
+  cargoOf = driving ?? carrying ?? nearbyVehicle();
   if (cargoOf) leaveTo("cargo");
   else say("There's nothing to use here. Point at something like a bed, a phone or an animal, or stand next to a vehicle.");
 }
@@ -764,6 +787,16 @@ function drawModels(light) {
   for (const v of vehicles) {
     const model = make(v, () => vehicleModel(v.kind)), { prop, axis, wheel } = model.userData;
     model.position.y = v.showY;
+    model.scale.setScalar(1);
+    if (v.carried) { // a small one, held out in front
+      model.scale.setScalar(0.16 / Math.max(0.85, v.half));
+      model.position.copy(look).multiplyScalar(1.3).add(camera.position);
+      model.position.y -= 0.42;
+      model.position.x += Math.cos(player.yaw) * 0.75;
+      model.position.z -= Math.sin(player.yaw) * 0.75;
+      model.rotation.y = player.yaw + 0.6;
+      model.visible = true;
+    }
     if (prop) prop.rotation[axis] = v.spin;
     if (wheel) wheel.userData.rim.rotation.z = -v.steer * 1.5;
     model.visible &&= !v.gone && !(v === driving && inside);
@@ -1002,6 +1035,8 @@ function loadMode(next) {
   hangBoards();
   buildWaiting(300);
   vehicles = loadVehicles(world);
+  carrying = vehicles.find(v => v.carried) ?? null;
+  lifting = null;
   guards = makeGuards(world);
   animals = new Animals(world);
   villagers = new Villagers(world);
@@ -1113,6 +1148,11 @@ addEventListener("keydown", e => {
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
+  if (e.code === "KeyK") {
+    if (carrying) dropVehicle();
+    else if (lifting) pickUpVehicle();
+    else if (!driving) say("Look at a vehicle to pick it up.");
+  }
   if (e.code === "KeyS" && !driving) {
     held = "place";
     heldFor = 0;
@@ -1200,7 +1240,7 @@ let last = performance.now(), spare = 0, sinceSave = 0;
 function step() {
   if (driving) drive(STEP); else stepPlayer(STEP);
   const near = ({ pos }) => Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW;
-  for (const v of vehicles) if (v !== driving) {
+  for (const v of vehicles) if (v !== driving && !v.carried) {
     replaceVehicle(world, v, !!survival, STEP);
     if (!v.gone && near(v)) stepVehicle(world, v, null, STEP);
   }
@@ -1265,4 +1305,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; } };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; } };

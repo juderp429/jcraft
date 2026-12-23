@@ -43,6 +43,7 @@ export function loadVehicles(world) {
       if (KINDS[v?.kind] && v.pos?.length === 3 && [...v.pos, v.yaw, v.fuel].every(Number.isFinite)) {
         const vehicle = make(v.kind, v.pos, v.yaw, v.fuel, v.home?.pos?.length === 3 ? v.home : undefined, v.condition ?? STRONG, v.gone ?? 0);
         for (const [key, n] of Object.entries(v.cargo ?? {})) if (Number.isInteger(n) && n > 0) vehicle.cargo[key] = n;
+        vehicle.carried = !!v.carried;
         list.push(vehicle);
       }
     return list;
@@ -98,7 +99,7 @@ function openWater(world, x, z, room) {
   return best;
 }
 
-export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo }));
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried }));
 
 export function damageVehicle(v, amount) {
   v.condition = Math.max(0, v.condition - amount);
@@ -178,6 +179,44 @@ export function stepVehicle(world, v, controls, dt) {
   v.steer += (steer - v.steer) * (1 - Math.exp(-dt * 8)); // the steering wheel
   v.spin += dt * (controls ? 25 : 0);
   return turned;
+}
+
+// The vehicle being pointed at, or null.
+export function vehicleAt(world, list, origin, dir, reach) {
+  let best = null, least = reach;
+  for (const v of list) {
+    if (v.gone || v.carried) continue;
+    let near = 0, far = least;
+    for (let i = 0; i < 3; i++) {
+      const side = v.half + 0.3, a = (v.pos[i] - (i === 1 ? 0 : side) - origin[i]) / (dir[i] || 1e-9), b = (v.pos[i] + (i === 1 ? v.tall + 0.2 : side) - origin[i]) / (dir[i] || 1e-9);
+      near = Math.max(near, Math.min(a, b));
+      far = Math.min(far, Math.max(a, b));
+    }
+    if (near <= far && !world.raycast(origin, dir, near, true)) { best = v; least = near; }
+  }
+  return best;
+}
+
+// Puts a carried vehicle down in front of someone. Returns false if there's no room.
+export function putDown(world, v, person, list) {
+  const sin = Math.sin(person.yaw), cos = Math.cos(person.yaw), old = v.pos;
+  for (let far = v.half + 1.2; far < v.half + 5; far += 0.5) {
+    const x = person.pos[0] - sin * far, z = person.pos[2] - cos * far, cell = [Math.floor(x), 0, Math.floor(z)];
+    if (list.some(o => o !== v && !o.gone && !o.carried && Math.hypot(o.pos[0] - x, o.pos[2] - z) < o.half + v.half + 0.3 && Math.abs(o.pos[1] - person.pos[1]) < 4)) continue;
+    for (let y = Math.floor(person.pos[1] + 0.01) + 2, down = 0; down < 14; y--, down++) {
+      const below = world.get(cell[0], y - 1, cell[2]), floats = below === WATER && world.get(cell[0], y, cell[2]) !== WATER;
+      if (!floats && !world.solid(cell[0], y - 1, cell[2])) continue; // look for the ground, or the top of the sea
+      for (let up = 0; up < 3; up++) { // bigger ones may need to rest on a bump
+        v.pos = [x, y + up + (floats ? -0.2 : 0.01), z];
+        if (blocked(world, v)) continue;
+        Object.assign(v, { carried: false, yaw: person.yaw, showY: v.pos[1], speed: 0, vel: [0, 0, 0], grounded: false, steer: 0 });
+        return true;
+      }
+      break;
+    }
+  }
+  v.pos = old;
+  return false;
 }
 
 // A free spot beside the vehicle to step out onto, or null.
