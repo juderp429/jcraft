@@ -208,6 +208,18 @@ const PLANS = {
   },
 
   fish(has, main, second) {
+    if (has("dome")) { // the barreleye: a clear dome for a forehead, with green eyes inside that look straight up
+      const glass = 0xcfeef8, eye = 0x4cf06a, L = has("long") ? 0.5 : 0.36, body = [-0.11, 0.1, -0.12, 0.11, 0.4, L, main], front = -0.44, top = 0.5;
+      return {
+        boxes: [body, ...mark(body, has, second), [-0.11, 0.1, front, 0.11, 0.24, -0.12, main], [-0.07, 0.12, front - 0.09, 0.07, 0.2, front, main], [-0.05, 0.14, front - 0.1, 0.05, 0.16, front - 0.085, DARK],
+          ...both(0.05, 0.19, front - 0.05, 0.072, 0.215, front - 0.02, DARK), // these look like eyes, but they're its nose
+          ...both(0.02, 0.24, -0.33, 0.085, 0.4, -0.22, eye), ...both(0.03, 0.4, -0.32, 0.075, 0.415, -0.23, 0x123018),
+          ...both(0.1, 0.24, front, 0.12, top, front + 0.02, glass), ...both(0.1, 0.24, -0.14, 0.12, top, -0.12, glass), ...both(0.1, top - 0.02, front, 0.12, top, -0.12, glass),
+          [-0.12, top - 0.02, front, 0.12, top, front + 0.02, glass], [-0.12, top - 0.02, -0.14, 0.12, top, -0.12, glass],
+          [-0.015, 0.4, 0.02, 0.015, 0.52, L, second], [-0.015, 0, 0.1, 0.015, 0.1, L - 0.05, second], ...both(0.11, 0.17, -0.1, 0.3, 0.2, 0.12, second), [-0.07, 0.17, L, 0.07, 0.34, L + 0.14, main]],
+        limbs: [{ at: [0, 0.25, L + 0.12], axis: "y", way: 1, boxes: [[-0.018, 0, 0, 0.018, 0.2, 0.16, second], [-0.018, -0.18, 0, 0.018, 0.02, 0.16, second]] }],
+      };
+    }
     const whale = has("whale"), eel = has("eel"), up = has("upright"), hw = eel ? 0.06 : has("wide") ? 0.2 : has("shark") || whale ? 0.15 : has("round") ? 0.17 : 0.09, h = eel ? 0.14 : has("shark") ? 0.27 : whale ? 0.32 : 0.3;
     const L = eel ? 0.6 : has("round") ? 0.2 : 0.33, fin = has("tips") ? second : main, boxes = [], y = 0.12;
     if (up) { // seahorses

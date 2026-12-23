@@ -32,13 +32,33 @@ export function dispose(model) {
   model.traverse(part => { if (part.isMesh) { part.geometry.dispose(); part.material.dispose(); } });
 }
 
-export function enemyModel() {
-  const skin = 0x7d6b96, dark = 0x4a3d5e, hang = { hang: true }, glow = { glow: true };
-  const legs = [-0.13, 0.13].map(x => box(0.2, 0.7, 0.22, dark, x, 0.7, 0, hang));
-  const arms = [-0.34, 0.34].map(x => box(0.16, 0.65, 0.18, skin, x, 1.2, 0, hang));
-  return group([...legs, ...arms, box(0.5, 0.55, 0.28, dark, 0, 0.97, 0), box(0.46, 0.44, 0.44, skin, 0, 1.46, 0),
-    ...[-0.11, 0.11].map(x => box(0.1, 0.07, 0.02, 0xffd23e, x, 1.5, -0.23, glow))], { legs, arms });
-}
+// The two kinds of enemy.
+const ENEMIES = [
+  // Sparkfang: a punk lizard, crackling with electricity
+  () => {
+    const skin = 0x4c3f8f, belly = 0x38c6b4, dark = 0x2a2350, spark = 0xffe23a, spike = 0xd8dce4, hang = { hang: true }, glow = { glow: true };
+    const legs = [-0.14, 0.14].map(x => { const leg = box(0.2, 0.66, 0.22, skin, x, 0.68, 0, hang); leg.add(box(0.24, 0.12, 0.34, dark, 0, -0.62, -0.06)); return leg; });
+    const arms = [-0.35, 0.35].map(x => { const arm = box(0.15, 0.62, 0.17, skin, x, 1.2, 0, hang); arm.add(box(0.2, 0.09, 0.22, dark, 0, -0.44, 0), box(0.21, 0.05, 0.05, spike, 0, -0.44, -0.12), ...[-0.05, 0.05].map(c => box(0.05, 0.14, 0.05, spark, c, -0.68, 0, glow))); return arm; });
+    const bolt = [[0, 1.86, -0.16, 0.2, 0.2], [0, 2, -0.06, 0.34, 0.2], [0, 1.94, 0.12, 0.3, 0.2], [0, 2.08, 0.2, 0.26, 0.16], [0, 1.82, 0.28, 0.34, 0.16], [0, 1.58, 0.32, 0.3, 0.14]].map(([x, y, z, h, d]) => box(0.1, h, d, spark, x, y, z, glow));
+    return group([...legs, ...arms, box(0.48, 0.56, 0.3, skin, 0, 0.95, 0), box(0.3, 0.44, 0.02, belly, 0, 0.92, -0.16), ...[0.8, 0.94, 1.08].map(y => box(0.22, 0.04, 0.02, spark, 0, y, -0.175, glow)),
+      box(0.52, 0.1, 0.36, dark, 0, 1.23, 0), ...[-0.18, 0, 0.18].map(x => box(0.06, 0.06, 0.1, spike, x, 1.23, -0.22)),
+      box(0.44, 0.4, 0.42, skin, 0, 1.5, 0), box(0.34, 0.16, 0.2, skin, 0, 1.4, -0.3), box(0.3, 0.03, 0.02, dark, 0, 1.38, -0.405), ...[-0.1, 0.1].map(x => box(0.04, 0.07, 0.02, 0xffffff, x, 1.35, -0.41)),
+      ...[-0.13, 0.13].flatMap(x => [box(0.13, 0.08, 0.02, 0xff4fa0, x, 1.56, -0.215, glow), box(0.15, 0.04, 0.04, dark, x, 1.62, -0.21)]), ...[-0.23, 0.23].map(x => box(0.02, 0.12, 0.12, belly, x, 1.45, -0.05, glow)), ...bolt,
+      box(0.18, 0.18, 0.4, skin, 0, 0.72, 0.32), box(0.13, 0.13, 0.34, dark, 0, 0.66, 0.66), box(0.09, 0.2, 0.18, spark, 0, 0.72, 0.88, glow)], { legs, arms });
+  },
+  // Flame Knight: a haunted suit of armour with a burning head and swords
+  () => {
+    const plate = 0x2c2f3d, trim = 0xb23a4e, gold = 0xd8a848, fire = 0x34d8ff, hot = 0xd6fbff, ember = 0x7a5cff, hang = { hang: true }, glow = { glow: true };
+    const legs = [-0.15, 0.15].map(x => { const leg = box(0.2, 0.72, 0.24, plate, x, 0.72, 0, hang); leg.add(box(0.23, 0.12, 0.26, gold, 0, -0.32, -0.01), box(0.23, 0.14, 0.34, trim, 0, -0.66, -0.04)); return leg; });
+    const arms = [-0.4, 0.4].map(x => { const arm = box(0.16, 0.6, 0.18, plate, x, 1.22, 0, hang);
+      arm.add(box(0.3, 0.2, 0.34, trim, 0, 0, 0), box(0.32, 0.05, 0.36, gold, 0, -0.1, 0), box(0.06, 0.06, 0.34, gold, 0, -0.62, 0), box(0.09, 0.95, 0.12, fire, 0, -1.1, 0, glow), box(0.05, 0.85, 0.06, hot, 0, -1.08, -0.05, glow), box(0.08, 0.2, 0.08, ember, 0, -1.62, 0.02, glow)); return arm; });
+    const flames = [[0, 1.92, 0, 0.36, 0.3, fire], [-0.08, 2.14, 0.04, 0.2, 0.3, ember], [0.1, 2.08, 0.1, 0.16, 0.32, fire], [0, 2.32, 0.1, 0.12, 0.24, hot], [0, 1.86, 0.24, 0.2, 0.3, ember]].map(([x, y, z, w, h, c]) => box(w, h, w, c, x, y, z, glow));
+    return group([...legs, ...arms, box(0.54, 0.5, 0.32, plate, 0, 1, 0), box(0.4, 0.3, 0.04, trim, 0, 1.08, -0.17), box(0.12, 0.12, 0.03, fire, 0, 1.1, -0.2, glow), box(0.56, 0.08, 0.34, gold, 0, 0.78, 0), ...[-0.16, 0, 0.16].map(x => box(0.14, 0.22, 0.03, trim, x, 0.66, -0.16)),
+      box(0.42, 0.42, 0.42, plate, 0, 1.52, 0), box(0.44, 0.06, 0.44, gold, 0, 1.7, 0), box(0.34, 0.07, 0.02, fire, 0, 1.55, -0.215, glow), ...[-0.08, 0, 0.08].map(x => box(0.03, 0.14, 0.02, gold, x, 1.4, -0.215)), ...flames,
+      box(0.42, 0.7, 0.04, trim, 0, 0.92, 0.2)], { legs, arms });
+  },
+];
+export const enemyModel = (kind = 0) => ENEMIES[kind]();
 
 // Someone from town. `looks` says what they wear, and userData.hand is where the thing they're holding goes.
 export function villagerModel({ shirt, trousers, skin, hair, long, hat }) {

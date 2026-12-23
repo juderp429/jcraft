@@ -53,7 +53,7 @@ class Stage {
     return model;
   }
   hero(x, z, yaw, pace = 0, arms) { return this.walker(person(), x, 0, z, yaw, pace, arms); }
-  enemy(x, z, yaw, pace = 9) { return this.walker(enemyModel(), x, 0, z, yaw, pace, 1.4); }
+  enemy(x, z, yaw, pace = 9) { return this.walker(enemyModel((this.foes = (this.foes ?? 0) + 1) % 2), x, 0, z, yaw, pace, 1.4); }
   guard(x, z, yaw, pace = 5, arms) { return this.walker(guardModel(), x, 0, z, yaw, pace, arms); }
   car(kind, x, z, yaw, y = 0) { return this.prop(vehicleModel(kind), x, y, z, yaw); }
   // Rows of scenery behind the action, along x.

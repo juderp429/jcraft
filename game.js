@@ -811,7 +811,7 @@ function drawModels(light) {
     legs[1].rotation.x = -amount;
   };
   for (const e of enemies) {
-    const model = make(e, enemyModel), { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
+    const model = make(e, () => enemyModel(e.kind)), { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
     walk(model.userData, Math.sin(e.walked) * 0.6);
     arms[0].rotation.x = 1.3 + hit;
     arms[1].rotation.x = 1.3 - hit;

@@ -341,7 +341,7 @@ export class Survival {
       if (x < 1 || z < 1 || x >= this.world.w - 1 || z >= this.world.d - 1) continue;
       if (this.world.get(x, this.world.surface(x, z) - 1, z) === WATER && tries < 40) continue; // prefer dry land
       this.enemies.push({
-        pos: [x + 0.5, this.world.surface(x, z) + 0.01, z + 0.5], vel: [0, 0, 0],
+        kind: this.spawned % 2, pos: [x + 0.5, this.world.surface(x, z) + 0.01, z + 0.5], vel: [0, 0, 0],
         half: 0.3, tall: 1.7, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
         health: 10 + 3 * (level - 1), speed: Math.min(3 + 0.2 * level, 4.4),
         bite: 0.5, stuck: 0, best: Infinity, dig: null,
