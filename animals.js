@@ -197,7 +197,7 @@ export class Animals {
       this.clock = 0.4;
       for (let tries = 0; tries < 6 && this.list.length < MOST; tries++) this.arrive(player);
     }
-    for (const a of this.list) this.step(a, dt);
+    for (const a of this.list) if (a.stunned > 0) a.stunned -= dt; else this.step(a, dt);
   }
 
   // Brings one of these to the player. Returns false if there's nowhere for it, such as a fish on dry land.
@@ -221,6 +221,15 @@ export class Animals {
       return a;
     }
     return false;
+  }
+
+  // An egg hatches at a place. Returns null if this animal can't live there.
+  hatch(species, type, [x, y, z]) {
+    const homes = species.homes, move = homes.includes("a") && !type.traits.has("nofly") ? "fly" : /[gbsdt]/.test(homes) ? "walk" : homes.includes("w") ? "swim" : "float";
+    if (this.list.length >= MOST * 2) this.list.shift();
+    const wet = this.world.get(Math.floor(x), WATER_TOP, Math.floor(z)) === WATER, a = (move !== "walk" && move !== "fly") === wet || move === "fly" ? this.add(species, type, move, [x, y, z]) : /w/.test(homes) && wet ? this.add(species, type, "swim", [x, y, z]) : null;
+    if (a) a.happy = 1.5;
+    return a;
   }
 
   // The animal the player is pointing at, or null.

@@ -2,7 +2,7 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 62;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 69;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -101,6 +101,16 @@ export function drawSheet() {
   fill(59, () => (rand() < 0.12 ? [92, 60, 54] : [58, 56, 62]), 18); // volcanic rock
   fill(60, () => (rand() < 0.2 ? [66, 74, 40] : [86, 68, 48]), 18); // mud
   fill(61, (x, y) => ((x + y * 2) % 13 === 0 ? [186, 176, 150] : [232, 224, 200]), 10); // bone
+  const rim = (x, y) => x === 0 || y === 0 || x === 15 || y === 15;
+  fill(62, (x, y) => (y < 2 || y > 13 ? [150, 34, 30] : y > 5 && y < 11 ? ([[3, 4, 5, 7, 10, 12, 13], [4, 7, 8, 10, 13], [4, 7, 9, 10, 13], [4, 7, 10, 13], [4, 7, 10, 13]][y - 6]?.includes(x) ? [30, 30, 34] : [244, 240, 230]) : x % 4 === 3 ? [170, 40, 34] : [214, 58, 46]), 8); // TNT
+  fill(63, (x, y) => (Math.hypot(x - 7.5, y - 7.5) < 2 ? [40, 38, 36] : x % 4 === 3 || y % 4 === 3 ? [150, 34, 30] : [214, 58, 46]), 8);
+  fill(64, (x, y) => (rim(x, y) ? [120, 10, 8] : (x + y) % 5 === 0 ? [255, 110, 90] : [214, 24, 18]), 18); // redstone block
+  const metal = on => (x, y) => (rim(x, y) ? [92, 52, 34] : x > 5 && x < 10 || y > 5 && y < 10 ? (on ? [255, 70, 50] : [84, 26, 22]) : [196, 120, 78]);
+  fill(65, metal(false), 10); // copper conductor, off and on
+  fill(66, metal(true), 10);
+  const bulb = on => (x, y) => (rim(x, y) || x === 7 || x === 8 || y === 7 || y === 8 ? [92, 70, 48] : on ? [255, 224, 140] : [120, 76, 50]);
+  fill(67, bulb(false), 10); // redstone lamp, off and on
+  fill(68, bulb(true), 10);
   return canvas;
 }
 
