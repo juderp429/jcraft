@@ -29,7 +29,7 @@ export const KINDS = {
   bomber: { name: "bomber plane", speed: 19, power: 8, turn: 1.1, half: 0.95, tall: 2, seat: 0.5, back: 13, burn: 20, air: true, wings: true, armor: 2, gun: { fires: "bigbomb", wait: 0.6, up: -0.7, ahead: 0, drops: true } },
   gunship: { name: "attack helicopter", speed: 16, power: 10, turn: 1.8, half: 0.95, tall: 2.4, seat: 0.5, back: 11, burn: 20, air: true, hover: true, armor: 2, gun: { fires: "rocket", wait: 0.35, up: 0.8, ahead: 2.4 } },
   battleship: { name: "battleship", speed: 9, power: 3, turn: 0.8, half: 2, tall: 4, seat: 2.4, back: 18, burn: 30, sea: true, armor: 6, gun: { fires: "shell", wait: 0.8, up: 2.1, ahead: 6.8 } },
-  robot: { name: "battle robot", speed: 7, power: 12, turn: 2.6, half: 0.9, tall: 3.4, seat: 1.8, back: 9, burn: 30, armor: 4, gun: { fires: "plasma", wait: 0.25, up: 2.2, ahead: 1.8 } },
+  robot: { name: "battle robot", speed: 16, power: 20, turn: 2.8, half: 0.9, tall: 3.4, seat: 1.8, back: 9, burn: 30, armor: 4, gun: { fires: "plasma", wait: 0.25, up: 2.2, ahead: 1.8 } },
   catapult: { name: "catapult", speed: 5, power: 4, turn: 1.8, half: 0.9, tall: 1.9, seat: 0.4, back: 8, gun: { fires: "boulder", wait: 1.4, up: 2.2, ahead: 0.4 } },
   submarine: { name: "submarine", speed: 9, power: 5, turn: 1.5, half: 0.95, tall: 1.7, seat: 0, back: 9, burn: 40, sea: true, dives: true },
 };
