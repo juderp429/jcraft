@@ -119,6 +119,8 @@ export function shapeImage(sheet, shape) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = TILE;
   const ctx = canvas.getContext("2d");
+  // Very flat things, like blankets, are seen from above.
+  if (shape.every(b => b[4] < 1.6)) shape = shape.map(([x0, , z0, x1, y1, z1, tile, color]) => [x0, 16 - z1, -y1, x1, 16 - z0, 0, tile, color]);
   const top = Math.max(16, ...shape.map(b => b[4]));
   for (const [x0, y0, , x1, y1, , tile, color] of [...shape].sort((a, b) => b[2] - a[2])) if (color !== undefined) {
     const k = 16 / top;

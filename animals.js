@@ -94,7 +94,7 @@ Salamander|flop|gb|0.22|longtail|Fire salamander 1a1a1e f8d020 spots;Tiger salam
 Axolotl|flop|w|0.35|longtail|Pink axolotl f6b4c0 e86a8a tips;Wild axolotl 5a5844 3a3a2c spots;Golden axolotl f8d880 f0a8a0 tips;Black axolotl 26262c 4a3a50 tips
 Spider|crab|gd|0.22|spider|Mexican red-knee tarantula 2a2020 e8682a tips;Goliath birdeater 5a3a28 7a5238 huge;Black widow 121214 d82020 belly;Brown recluse a8784c 7a5030;Jumping spider 4a4a50 40c8a0 tips;Peacock spider 2888e0 f05028 stripes small;Garden orb-weaver f0d030 1c1c1e stripes;Wolf spider 7a6a5a 3a3028 stripes;Huntsman spider a08a6c 6a583e wide;Crab spider f8f0a0 f0a0b8;Daddy longlegs b09a78 8a7450 small;Cobalt blue tarantula 2848d8 1a2a78 tips;Trapdoor spider 3a2a20 5a4030
 Scorpion|crab|d|0.26|sting|Emperor scorpion 1c1e24 2e323c huge;Desert hairy scorpion d8b060 a87c34;Deathstalker f0d070 b8903c;Bark scorpion c89a5c 8a6434 small
-Butterfly|bug|ag|0.2||Monarch butterfly f08020 1a1614;Blue morpho 2888f0 16182a;Tiger swallowtail f8e040 1c1c20;Cabbage white fafaf0 3a3a3a;Painted lady e08848 4a3020;Peacock butterfly b83424 3858c0;Red admiral 2a1c18 f04820;Glasswing d8ecf0 8a4a28;Zebra longwing 1a1a1c f8f0a0;Common blue 6a8af0 f0f4fc;Orange tip fafaf4 f89020;Buckeye 9a6a40 f0a040;Queen Alexandra's birdwing 38b078 1c2420 huge;Brimstone e8f060 b8c840
+Butterfly|bug|ag|0.55|butterfly|Monarch butterfly f08020 1a1614;Blue morpho 2888f0 16182a;Tiger swallowtail f8e040 1c1c20;Cabbage white fafaf0 3a3a3a;Painted lady e08848 4a3020;Peacock butterfly b83424 3858c0;Red admiral 2a1c18 f04820;Glasswing d8ecf0 8a4a28;Zebra longwing 1a1a1c f8f0a0;Common blue 6a8af0 f0f4fc;Orange tip fafaf4 f89020;Buckeye 9a6a40 f0a040;Queen Alexandra's birdwing 38b078 1c2420 huge;Brimstone e8f060 b8c840;Pink rose swallowtail f078a8 3a1a28;Emerald swallowtail 18a878 101c18;Ulysses butterfly 18a0f8 101018;Purple emperor 6a38c0 f4f0ff;Clouded yellow f8b820 3a2a10;Holly blue a8c8f8 5070c0;Scarlet Mormon 1c1a20 e02838;Malachite 88d860 2a2018;Paper kite f8f8f4 24242a;Cherry blossom butterfly fac8dc e8609a;Sunset butterfly f86038 f8d030;Cloudless sulphur f8f080 e8b030
 Moth|bug|ag|0.2||Luna moth b0f0b0 e8c8d8;Atlas moth b8582c f0d0a0 huge;Death's-head hawkmoth 4a3a28 e8b030;Rosy maple moth f8a0c0 f8f070;Emperor moth a89080 3a2a30;Silk moth f8f4e8 d8c8a8;Cecropia moth 7a4a3c f0e0d0;Gypsy moth d8d0c0 7a6a58
 Bee|bug|ag|0.13|bee|Honeybee e8a428 3a2a18 stripes;Bumblebee f8d020 1a1a1c stripes wide;Carpenter bee 1c1c22 f0c838;Orchid bee 20b888 2060c0;Leafcutter bee 5a4a3a d8c090 stripes;Mason bee 2a4a7a c88a48;Yellowjacket f8d818 101010 stripes;Paper wasp a84a20 f0c030 stripes;Hornet 6a3018 f0b030 stripes;Giant hornet f09018 3a2010 stripes huge
 Fly|bug|ag|0.1|bee|House fly 3a3c42 8a2018;Hoverfly f0c030 2a2018 stripes;Fruit fly c89a50 d83020 small;Mosquito 6a625a c03028 small;Horse fly 5a5a4c 30b070;Crane fly a88a68 5a4a38;Firefly 3a2e24 e8f860
@@ -141,7 +141,7 @@ export const SPECIES = LIST.trim().split("\n").map(line => {
 });
 export const TYPE_COUNT = SPECIES.reduce((n, s) => n + s.types.length, 0);
 
-const BARRELEYE = SPECIES.find(s => s.name === "Barreleye");
+const BARRELEYE = SPECIES.find(s => s.name === "Barreleye"), BUTTERFLY = SPECIES.find(s => s.name === "Butterfly");
 
 // Prehistoric creatures live only in their own lands.
 const ANCIENT = /^(Dinosaur|Prehistoric|Trilobite)/;
@@ -161,6 +161,7 @@ const LAND_LIFE = {
   "Flying Reptile Cliffs": ["Prehistoric flying reptile", "Prehistoric bird", "Prehistoric flying reptile"],
 };
 
+const FLUTTER = 9; // butterflies near you in grassy places, as well as the other animals
 const NEAR = 24, FAR = 62, MOST = 30; // how close and far animals appear, and how many at once
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 const cellOf = pos => pos.map(Math.floor);
@@ -195,7 +196,9 @@ export class Animals {
     this.clock -= dt;
     if (this.clock <= 0) {
       this.clock = 0.4;
-      for (let tries = 0; tries < 6 && this.list.length < MOST; tries++) this.arrive(player);
+      const flutter = this.list.reduce((n, a) => n + (a.species === BUTTERFLY), 0);
+      for (let tries = 0; tries < 6 && this.list.length - flutter < MOST; tries++) this.arrive(player);
+      if (flutter < FLUTTER) this.flutter(player);
     }
     for (const a of this.list) if (a.stunned > 0) a.stunned -= dt; else this.step(a, dt);
   }
@@ -262,9 +265,21 @@ export class Animals {
     for (let i = 0; i < group && this.list.length < MOST; i++) this.add(species, type, move, [x + 0.5 + i * 1.3, spot.y, z + 0.5 + (i % 2)]);
   }
 
+  // A few butterflies, close enough to see. They like grass, and flowers most of all.
+  flutter(player) {
+    for (let tries = 0; tries < 12; tries++) {
+      const angle = Math.random() * Math.PI * 2, far = 9 + Math.random() * 22, x = Math.floor(player.pos[0] + Math.cos(angle) * far), z = Math.floor(player.pos[2] + Math.sin(angle) * far);
+      if (x < 3 || z < 3 || x >= this.world.w - 3 || z >= this.world.d - 3 || this.world.landAt(x, z)) continue;
+      const spot = homeAt(this.world, x, z);
+      if (spot?.home !== "g" || tries < 8 && !BLOCKS[this.world.get(x, spot.y, z)]?.plant) continue;
+      for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) this.add(BUTTERFLY, pickOne(BUTTERFLY.types), "fly", [x + 0.5 + i * 0.8, spot.y, z + 0.5 + (i % 2) * 0.8]);
+      return;
+    }
+  }
+
   add(species, type, move, [x, y, z]) {
     const half = Math.min(0.9, Math.max(0.12, type.size * 0.4)), tall = Math.max(0.2, type.size * (type.traits.has("tallneck") ? 2.2 : 1.1));
-    const a = { species, type, move, half, tall, pos: [x, y + 0.01, z], vel: [0, 0, 0], yaw: Math.random() * 6, turn: 0, wait: 0, speed: 0, walked: Math.random() * 6, grounded: false, happy: 0, high: 3 + Math.random() * 7, flash: 0, lunge: 0 };
+    const a = { species, type, move, half, tall, pos: [x, y + 0.01, z], vel: [0, 0, 0], yaw: Math.random() * 6, turn: 0, wait: 0, speed: 0, walked: Math.random() * 6, grounded: false, happy: 0, high: species === BUTTERFLY ? 0.8 + Math.random() * 1.8 : 3 + Math.random() * 7, flash: 0, lunge: 0 };
     if (ANCIENT.test(species.name)) Object.assign(a, {
       wild: true, hunts: HUNTERS.test(species.name) && !GENTLE_TYPES.test(type.name) || HUNTING_TYPES.test(type.name), land: !!this.world.landAt(x, z),
       health: Math.round(6 + Math.min(4, type.size) * 9), mad: false, rest: 0, look: Math.random(), lost: 0, bite: 0,
@@ -363,6 +378,11 @@ export class Animals {
       a.turn = (Math.random() - 0.5) * 1.2;
       const pace = { walk: 1.3, fly: 4.2, swim: a.species.plan === "starfish" || a.species.plan === "urchin" ? 0.05 : 1.9, float: 0.7 }[a.move] * (0.7 + Math.random() * 0.6);
       a.speed = resting ? 0 : traits.has("slow") ? 0.3 : pace * Math.min(1.4, 0.7 + a.type.size * 0.4);
+      if (a.species === BUTTERFLY) { // they wander about slowly, turning a lot
+        a.speed = 0.5 + Math.random() * 1.1;
+        a.turn *= 3;
+        a.wait *= 0.5;
+      }
       a.rise = (Math.random() - 0.5) * 0.8;
     }
     if (a.happy && !a.mad) a.speed = Math.min(a.speed, 0.2);

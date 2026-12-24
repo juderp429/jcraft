@@ -9,7 +9,7 @@ A small 3D block-building game that runs in the browser.
 | Mouse | Look around |
 | W A D | Walk (hold Shift to run) |
 | X or ↓ | Walk backward |
-| Space | Jump, or swim up |
+| Space | Jump, or swim up. In Creative, press twice to fly: Space goes up and Shift goes down |
 | Left click | Break a block |
 | S | Place a block or a vehicle, or reverse a vehicle |
 | K | Pick up the vehicle you're looking at and keep it in your inventory |
@@ -85,7 +85,7 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `weapons.js`: the list of weapons, and how shots fly and explode
 - `effects.js`: draws sparks, smoke and shots
 - `redstone.js`: how redstone power travels
-- `gadgets.js`: redstone things, figurines, kitchen things and candy
+- `gadgets.js`: redstone things, figurines, kitchen and bedroom things, and candy
 - `furniture.js`: shapes of beds, fridges, phones and so on
 - `music.js`: the soundtrack, made up as you play
 - `fun.js`: instruments and the arcade game

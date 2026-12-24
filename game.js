@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { H, REGION, World } from "./world.js";
-import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, TRAMPOLINE, DISHWASHER, COFFEE } from "./blocks.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra } from "./blocks.js";
 import { dustShape, HEROES } from "./gadgets.js";
 import { Redstone, joins } from "./redstone.js";
 import { WEAPONS, Battle } from "./weapons.js";
@@ -320,17 +320,32 @@ const liquidAt = up => waterAt(up) || blockAt(up) === LAVA;
 const keys = new Set();
 const back = () => keys.has("KeyX") || keys.has("ArrowDown"); // S places blocks
 const running = () => keys.has("ShiftLeft") || keys.has("ShiftRight");
+// Flying, in Creative: Space twice starts and stops it.
+const FLY = 11, FLY_TOP = 70;
+let flying = false, lastSpace = -Infinity;
+function tapSpace(now) { // now: when the key was pressed, which is right even if the game is running slowly
+  const twice = now - lastSpace < 400;
+  lastSpace = twice ? -Infinity : now;
+  if (!twice || survival || driving) return;
+  flying = !flying;
+  if (flying) player.vel[1] = 0;
+  say(flying ? "You're flying! Space goes up, Shift goes down. Press Space twice to stop." : "You stopped flying.");
+}
 function stepPlayer(dt) {
   const { vel } = player;
   const forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
   const swimming = liquidAt(0.4);
   pep = Math.max(0, pep - dt);
-  const speed = (running() ? RUN : WALK) * (pep ? 1.6 : 1) * (swimming ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
+  const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const ease = 1 - Math.exp(-dt * (player.grounded ? 14 : 5));
   vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
   vel[2] += ((-right * sin - forward * cos) * speed - vel[2]) * ease;
-  if (swimming) {
+  if (flying) {
+    const lift = keys.has("Space") - running();
+    vel[1] += (lift * 9 - vel[1]) * (1 - Math.exp(-dt * 10));
+    if (player.pos[1] > FLY_TOP) vel[1] = Math.min(vel[1], 0);
+  } else if (swimming) {
     const up = keys.has("Space");
     if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
     else vel[1] += ((up ? 4.5 : -1.8) - vel[1]) * (1 - Math.exp(-dt * 6));
@@ -341,7 +356,8 @@ function stepPlayer(dt) {
   player.grounded = false;
   const down = -vel[1];
   moveAxis(world, player, 1, vel[1] * dt);
-  if (player.grounded && down > 4 && [-1, 1].some(a => [-1, 1].some(b => world.get(Math.floor(player.pos[0] + a * 0.28), Math.floor(player.pos[1] - 0.1), Math.floor(player.pos[2] + b * 0.28)) === TRAMPOLINE))) {
+  if (flying && player.grounded && running()) flying = false; // landed
+  if (!flying && player.grounded && down > 4 && [-1, 1].some(a => [-1, 1].some(b => world.get(Math.floor(player.pos[0] + a * 0.28), Math.floor(player.pos[1] - 0.1), Math.floor(player.pos[2] + b * 0.28)) === TRAMPOLINE))) {
     vel[1] = Math.min(24, Math.max(keys.has("Space") ? down * 1.12 + 2 : down * 0.8, 6)); // boing!
     player.grounded = false;
     sound("boing", player.pos);
@@ -407,6 +423,7 @@ function useVehicle() {
     if (inHands && !dropVehicle()) return;
     driving = inHands ?? nearbyVehicle();
     if (!driving) return;
+    flying = false;
     player.yaw = driving.yaw;
     player.pitch = -0.3;
     held = null;
@@ -519,6 +536,10 @@ Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CO
 const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square", [PIANO]: "triangle", [GUITAR]: "sawtooth" };
 Object.assign(USES, { [LEVER]: "flip the lever", [LEVER_ON]: "flip the lever", [BUTTON]: "press the button", [TNT]: "light it. Then run", [DISHWASHER]: "wash the dishes", [COFFEE]: "make a coffee", [MICROWAVE]: "heat something up" });
 HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
+const CRIB = extra("Crib"), MUSIC_BOX = extra("Music box"), ALARM = extra("Alarm clock"), HORSE = extra("Rocking horse"), WARDROBE = extra("Wardrobe"), BEDROOM_FROM = extra("Blue bed");
+Object.assign(USES, { [CRIB]: "rock the crib", [MUSIC_BOX]: "play a lullaby", [ALARM]: "see the time", [HORSE]: "ride", [WARDROBE]: "look inside" });
+for (const b of BEDS) USES[b] = "sleep";
+for (const [b, thing] of BLOCKS.entries()) if (/pillow$/i.test(thing?.name)) USES[b] = "fluff it up";
 let rocking = 0; // seconds left on a rocking chair
 let spinning = 0; // seconds left on a spinning chair
 const CREATIVE_NOTES = {
@@ -528,6 +549,8 @@ const CREATIVE_NOTES = {
 };
 function use(block) {
   held = null;
+  if (BEDS.includes(block)) block = BED;
+  if (block === ALARM) block = CLOCK;
   if (block === SCREEN) {
     theater.start(theater.movie + 1);
     return say(`Now showing: ${theater.name}`);
@@ -571,6 +594,24 @@ function use(block) {
   if (block === SPIN_CHAIR) {
     spinning = 2.5;
     return say("Wheee!");
+  }
+  if (block === HORSE) {
+    rocking = Math.PI * 2;
+    return say("Giddy up! Clip clop, clip clop...");
+  }
+  if (block === CRIB) {
+    sound("lullaby", player.pos);
+    return say("Hush, little one... Rock-a-bye, sleep tight.");
+  }
+  if (block === MUSIC_BOX) {
+    sound("lullaby", player.pos);
+    return say("♪ Twinkle, twinkle, little star... ♪");
+  }
+  if (block === WARDROBE) return say(["Shirts, socks and a very fancy hat.", "Boo! Oh, it's only a coat.", "No secret land in here. Just jumpers.", "So that's where the other sock went!"][Math.floor(Math.random() * 4)]);
+  if (USES[block] === "fluff it up") {
+    sound("whoosh", player.pos);
+    effects.puff(target.cell.map((c, i) => c + (i === 1 ? 0.4 : 0.5)), 0xffffff, 14, 1.5, 0.07, 1.2);
+    return say("Poof! Feathers everywhere. It's extra fluffy now.");
   }
   if (block === ROCKING_CHAIR) {
     rocking = Math.PI * 2; // four gentle rocks
@@ -854,7 +895,7 @@ function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
   const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
   const rides = Object.keys(RIDES).filter(owned);
-  const lists = { vehicles: rides, all: [...rides, ...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), plants: wild, eggs: [...EGGS.keys()],
+  const lists = { vehicles: rides, all: [...rides, ...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM), plants: wild, eggs: [...EGGS.keys()],
     furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
   let blocks = lists[kind].filter(b => thing(b).name.toLowerCase().includes(find));
   if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
@@ -1407,6 +1448,7 @@ function loadMode(next) {
   unhang();
   vehicles = loadVehicles(world);
   covered.clear();
+  flying = false;
   lifting = null;
   guards = [];
   redstone = new Redstone(world, redstoneHooks);
@@ -1548,6 +1590,7 @@ addEventListener("keydown", e => {
     heldFor = 0;
     act(held);
   }
+  if (e.code === "Space") tapSpace(e.timeStamp);
   if (e.code === "KeyF") useVehicle();
   if (e.code === "KeyB" || e.code === "KeyI") leaveTo("blocks");
   if (e.code === "KeyN") leaveTo("guide");
@@ -1718,4 +1761,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get flying() { return flying; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };

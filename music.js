@@ -91,6 +91,8 @@ export class Music {
     const at = this.context.currentTime + 0.02;
     if (kind === "roar") { this.slide("sawtooth", 190, 48, at, 1.3, 0.5, 900); this.slide("square", 130, 40, at, 1.5, 0.25, 600); this.rumble(at, 1.3, 0.5, 900); }
     if (kind === "boom") { this.kick(at); this.slide("sine", 90, 28, at, 0.9, 0.9, 400); this.rumble(at, 1.1, 0.8, 350); }
+    // "Twinkle, Twinkle, Little Star", like a music box
+    if (kind === "lullaby") [0, 0, 7, 7, 9, 9, 7, null, 5, 5, 4, 4, 2, 2, 0].forEach((n, i) => { if (n !== null) { const f = 1046.5 * 2 ** (n / 12); this.slide("sine", f, f, at + i * 0.42, 0.7, 0.22, 6000); this.slide("sine", f * 3, f * 3, at + i * 0.42, 0.25, 0.05, 9000); } });
     if (kind === "twang") this.slide("triangle", 420, 150, at, 0.18, 0.4, 2500);
     if (kind === "whoosh") this.rumble(at, 0.18, 0.18, 2600);
     if (kind === "bang") { this.rumble(at, 0.35, 0.9, 1800); this.slide("sine", 160, 40, at, 0.25, 0.6, 700); }

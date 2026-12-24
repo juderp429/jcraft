@@ -60,6 +60,8 @@ export const [DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, BUTTON_ON, PLATE, PLATE_ON
   GATE, GATE_OPEN, BELL, BELL_ON, LAUNCHER, LAUNCHER_ON, BLINKER, BLINKER_ON, TNT, RED_BLOCK, TARGET, MINE] = CIRCUITS.map((_, i) => BONE + 1 + i);
 export const HEROES_FROM = MINE + 1;
 export const [TRAMPOLINE, SPOON, FORK, DISHWASHER, COFFEE, ISLAND] = EXTRAS.map((_, i) => HEROES_FROM + HEROES.length + i);
+export const extra = name => TRAMPOLINE + EXTRAS.findIndex(b => b.name === name);
+export const BEDS = [...BLOCKS.keys()].filter(b => BLOCKS[b]?.bed); // the first kind of bed, BED, is in furniture.js
 export const EGG = PLANTS_FROM + PLANTS.findIndex(p => p.name === "Dinosaur egg");
 
 // Furniture comes next, in the order of the list in furniture.js.

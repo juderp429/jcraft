@@ -321,6 +321,15 @@ const PLANS = {
   bug(has, main, second) { // flying insects
     const small = has("bee"), long = has("long"), limbs = [], y = 0.3, L = long ? 0.5 : small ? 0.22 : 0.28, hw = small ? 0.14 : 0.05, body = [-hw, y, -L, hw, y + hw * 1.8, L, small || long ? main : DARK];
     const boxes = [body, ...mark(body, t => (small || long) && has(t), second), [-hw * 0.8, y + 0.01, -L - 0.12, hw * 0.8, y + hw * 1.6, -L, small || long ? second : DARK], ...both(hw * 0.3, y + hw * 1.5, -L - 0.26, hw * 0.3 + 0.015, y + hw * 1.5 + 0.1, -L - 0.08, DARK)];
+    if (has("butterfly")) { // big rounded wings with dark edges and bright spots
+      for (const side of [1, -1]) {
+        const out = (a, b, z0, z1, c, k = 0) => [side > 0 ? a : -b, -0.008 - k, z0, side > 0 ? b : -a, 0.008 + k, z1, c];
+        limbs.push({ at: [side * 0.04, y + 0.08, 0], axis: "wing", way: side, boxes: [
+          out(0, 0.2, -0.24, 0.02, main), out(0.2, 0.42, -0.36, 0.02, main), out(0.42, 0.5, -0.38, -0.08, second), out(0.24, 0.44, -0.42, -0.36, second), out(0.3, 0.38, -0.26, -0.17, second, 0.003), out(0.44, 0.48, -0.3, -0.25, 0xfafafa, 0.003),
+          out(0, 0.16, 0.02, 0.26, main), out(0.16, 0.34, 0.02, 0.32, main), out(0.34, 0.4, 0.06, 0.28, second), out(0.14, 0.32, 0.32, 0.38, second), out(0.18, 0.24, 0.38, 0.48, second), out(0.19, 0.28, 0.15, 0.24, second, 0.003)] });
+      }
+      return { boxes, limbs };
+    }
     for (const side of [1, -1]) {
       const out = (a, b, z0, z1, c, k = 0) => [side > 0 ? a : -b, -0.01 - k, z0, side > 0 ? b : -a, 0.01 + k, z1, c], glass = 0xdcecf4;
       limbs.push({ at: [side * hw * 0.8, y + hw * 1.6, 0], axis: "wing", way: side, boxes: small ? [out(0, 0.34, -0.12, 0.06, glass)] : long ? [out(0, 0.55, -0.26, -0.12, glass), out(0, 0.5, -0.06, 0.08, glass)]
