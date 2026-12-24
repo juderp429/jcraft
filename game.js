@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { H, REGION, WATER_TOP, World } from "./world.js";
-import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, BLACK_ROCK, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra, MORE, SPACE_FROM, DOOR_TOP, INSTRUMENTS_FROM, THINGS_FROM, HELIPAD } from "./blocks.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, CHEST, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, BLACK_ROCK, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra, MORE, SPACE_FROM, DOOR_TOP, INSTRUMENTS_FROM, THINGS_FROM, HELIPAD } from "./blocks.js";
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { PAD_AREA } from "./things.js";
 import { INSTRUMENTS, OLD_PIANO, OLD_GUITAR, titleOf } from "./instruments.js";
@@ -708,7 +708,7 @@ function aim() {
 }
 
 // Things you can use with T
-const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [BED]: "sleep", [OVEN]: "craft", [PHONE]: "call", [SPIN_CHAIR]: "spin", [CLOCK]: "see the time",
+const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [CHEST]: "open the chest", [BED]: "sleep", [OVEN]: "craft", [PHONE]: "call", [SPIN_CHAIR]: "spin", [CLOCK]: "see the time",
   [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
 BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
 const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
@@ -732,7 +732,7 @@ for (const [b, thing] of BLOCKS.entries()) if (/pillow$/i.test(thing?.name)) USE
 let rocking = 0; // seconds left on a rocking chair
 let spinning = 0; // seconds left on a spinning chair
 const CREATIVE_NOTES = {
-  [COUNTER]: "Everything is free in Creative. Stores trade in Survival.", [FIRST_AID]: "You can't get hurt in Creative. This heals you in Survival.",
+  [COUNTER]: "Everything is free in Creative. Stores trade in Survival.", [CHEST]: "In Survival, chests are full of coal, iron and other finds.", [FIRST_AID]: "You can't get hurt in Creative. This heals you in Survival.",
   [BED]: "There's no night in Creative. In Survival, sleeping skips to the morning.", [OVEN]: "You already have every block in Creative. This opens crafting in Survival.",
   [PHONE]: "Hello? All quiet in Creative!", [CLOCK]: "It's always midday in Creative.",
 };
@@ -826,6 +826,11 @@ function use(block) {
   if (!survival) return say(CREATIVE_NOTES[block]);
   if (block === CLOCK) return say(`It's ${survival.night ? "night" : "day"} ${survival.day}, with ${clockText(survival.secondsLeft)} until ${survival.night ? "morning" : "dark"}.`);
   if (block === FIRST_AID) return survival.firstAid();
+  if (block === CHEST) {
+    survival.openChest();
+    sound("tada", player.pos);
+    return edit(target.cell, 0);
+  }
   if (block === BED) return survival.sleep();
   if (block === PHONE) {
     const nights = survival.nextRaid - survival.day;

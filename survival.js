@@ -46,7 +46,7 @@ const RULES = {
   3: { mine: 2.4, pick: 1, enemy: 3 },
   5: { mine: 1.2, enemy: 2 }, 6: { mine: 0.25, enemy: 0.3 }, 7: { mine: 1, enemy: 2 },
   8: { mine: 2.4, pick: 1, enemy: 6 },
-  [COAL_ORE]: { mine: 2.8, pick: 1, enemy: 3, gives: ["coal", 1] },
+  [COAL_ORE]: { mine: 2.8, pick: 1, enemy: 3, gives: ["coal", 3] },
   [IRON_ORE]: { mine: 3.6, pick: 2, enemy: 3, gives: ["iron", 1] },
   [BUSH]: { mine: 0.3, enemy: 0.3, gives: ["berries", 3] },
   [SNOW]: { mine: 0.5, enemy: 0.8 }, [GLASS]: { mine: 0.4, enemy: 0.6 }, [LAMP]: { mine: 0.4, enemy: 1 },
@@ -69,7 +69,7 @@ RULES[GATE].enemy = 5;
 MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2 : 0.5), pick: b.pick, enemy: b.group === "Doors" ? 3 : 1.2, gives: [SPACE_FROM + i + (b.gem === 1 ? 1 : 0) - (b.off ?? 0), 1] }; });
 STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
 const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // how many you get from ones that were there from the start
-const PILES = { every: 80, near: 9, far: 55, apart: 11, stone: 12, planks: 9 }; // piles of stone and planks on the ground: how often, where, and how many
+const PILES = { every: 80, near: 9, far: 55, apart: 11, stone: 12, planks: 9, coal: 9 }; // piles of stone, planks and coal ore on the ground: how often, where, and how many
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
@@ -100,7 +100,7 @@ const SNACKS = [...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FR
 const gem = name => SPACE_FROM + MORE.findIndex(b => b.name === name);
 export const TRADES = [
   { name: "3 berries", use: "Food", cost: { coal: 1 }, gives: ["berries", 3] },
-  { name: "2 coal", use: "For crafting and fuel", cost: { 3: 8 }, gives: ["coal", 2] },
+  { name: "4 coal", use: "For crafting and fuel", cost: { 3: 8 }, gives: ["coal", 4] },
   { name: "1 iron", use: "For the best gear", cost: { coal: 6 }, gives: ["iron", 1] },
   { name: "4 iron", use: "Swap a big load of wood", cost: { 5: 30 }, gives: ["iron", 4] },
   { name: "8 bricks", use: "Slowest for enemies to break", cost: { iron: 1 }, gives: [8, 8] },
@@ -234,7 +234,7 @@ export class Survival {
 
   openChest() {
     const roll = n => 1 + Math.floor(Math.random() * n);
-    const finds = [["iron", roll(3)], ["coal", roll(3)], ["berries", 1 + roll(3)], [7, 5 + roll(6)], [3, 5 + roll(6)]];
+    const finds = [["iron", roll(3)], ["coal", 3 + roll(4)], ["berries", 1 + roll(3)], [7, 5 + roll(6)], [3, 5 + roll(6)]];
     for (const [item, n] of finds) this.give(item, n);
     const snack = SNACKS[roll(SNACKS.length) - 1];
     this.give(snack.block, 1);
@@ -436,11 +436,11 @@ export class Survival {
     }
   }
 
-  // Leaves piles of stone and planks on open ground near you, every day and whenever you've gone somewhere new.
+  // Leaves piles of stone, planks and coal ore on open ground near you, every day and whenever you've gone somewhere new.
   scatter() {
     const { world, player, hooks } = this, [px, , pz] = player.pos, open = [GRASS, SAND, SNOW, RED_ROCK, BLACK_ROCK];
     this.searched = [this.day, Math.round(px), Math.round(pz)];
-    for (const [block, many] of [[3, PILES.stone], [7, PILES.planks]]) for (let made = 0, tries = 0; made < many && tries < 400; tries++) {
+    for (const [block, many] of [[3, PILES.stone], [7, PILES.planks], [COAL_ORE, PILES.coal]]) for (let made = 0, tries = 0; made < many && tries < 400; tries++) {
       const angle = Math.random() * Math.PI * 2, far = PILES.near + Math.random() * (PILES.far - PILES.near);
       const x = Math.floor(px + Math.cos(angle) * far), z = Math.floor(pz + Math.sin(angle) * far);
       if (!world.loaded(x, z) || this.piles.some(p => Math.hypot(p[0] - x, p[1] - z) < PILES.apart)) continue;

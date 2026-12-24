@@ -79,7 +79,7 @@ There is also a rocket turret, a rocket launch pad and a helipad.
 
 - **Creative**: unlimited blocks and no enemies.
 - **Survival**: gather materials, craft with C and eat berries with E. Enemies attack every 5th night, a few more each time.
-  Piles of stone and planks lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone.
+  Piles of stone, planks and coal ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and coal ore gives 3 coal. Press T to open a chest.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
 - **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
 

@@ -7,37 +7,37 @@ import { blocked, moveAxis } from "./physics.js";
 // half and tall are the size used for bumping into things. burn: seconds of driving per piece of coal in Survival.
 // air: can fly. hover: flies without needing speed. sea: floats. dives: can go under water, and keeps you dry.
 export const KINDS = {
-  car: { name: "car", speed: 14, power: 9, turn: 2.2, half: 0.85, tall: 1.4, seat: 0.3, back: 6.5, burn: 20 },
-  bus: { name: "bus", speed: 10, power: 5, turn: 1.5, half: 0.95, tall: 2.6, seat: 0.7, back: 9.5, burn: 25 },
-  truck: { name: "truck", speed: 11, power: 6, turn: 1.6, half: 0.95, tall: 2.3, seat: 0.7, back: 9, burn: 20 },
-  plane: { name: "plane", speed: 22, power: 8, turn: 1.3, half: 0.9, tall: 1.6, seat: 0.4, back: 10, burn: 10, air: true, wings: true },
-  helicopter: { name: "helicopter", speed: 14, power: 9, turn: 1.8, half: 0.9, tall: 2.2, seat: 0.4, back: 9, burn: 10, air: true, hover: true },
+  car: { name: "car", speed: 14, power: 9, turn: 2.2, half: 0.85, tall: 1.4, seat: 0.3, back: 6.5, burn: 40 },
+  bus: { name: "bus", speed: 10, power: 5, turn: 1.5, half: 0.95, tall: 2.6, seat: 0.7, back: 9.5, burn: 50 },
+  truck: { name: "truck", speed: 11, power: 6, turn: 1.6, half: 0.95, tall: 2.3, seat: 0.7, back: 9, burn: 40 },
+  plane: { name: "plane", speed: 22, power: 8, turn: 1.3, half: 0.9, tall: 1.6, seat: 0.4, back: 10, burn: 20, air: true, wings: true },
+  helicopter: { name: "helicopter", speed: 14, power: 9, turn: 1.8, half: 0.9, tall: 2.2, seat: 0.4, back: 9, burn: 20, air: true, hover: true },
   boat: { name: "boat", speed: 11, power: 6, turn: 1.7, half: 0.9, tall: 1, seat: 0.1, back: 7, sea: true }, // rowed, so it needs no coal
-  racecar: { name: "race car", speed: 23, power: 15, turn: 2.4, half: 0.85, tall: 1.1, seat: 0.1, back: 6.5, burn: 12 },
-  motorbike: { name: "motorbike", speed: 17, power: 13, turn: 2.8, half: 0.4, tall: 1.4, seat: 0.4, back: 5, burn: 30 },
-  police: { name: "police car", speed: 17, power: 11, turn: 2.3, half: 0.85, tall: 1.5, seat: 0.3, back: 6.5, burn: 20 },
-  firetruck: { name: "fire truck", speed: 13, power: 7, turn: 1.6, half: 0.95, tall: 2.4, seat: 0.7, back: 9.5, burn: 20 },
-  ambulance: { name: "ambulance", speed: 14, power: 8, turn: 1.8, half: 0.95, tall: 2.3, seat: 0.6, back: 8, burn: 20 },
-  balloon: { name: "hot-air balloon", speed: 5, power: 3, turn: 1, half: 0.8, tall: 1.1, seat: 0.1, back: 14, burn: 20, air: true, hover: true },
-  cruise: { name: "cruise ship", speed: 9, power: 3, turn: 0.7, half: 2.4, tall: 4.5, seat: 3, back: 19, burn: 15, sea: true },
+  racecar: { name: "race car", speed: 23, power: 15, turn: 2.4, half: 0.85, tall: 1.1, seat: 0.1, back: 6.5, burn: 24 },
+  motorbike: { name: "motorbike", speed: 17, power: 13, turn: 2.8, half: 0.4, tall: 1.4, seat: 0.4, back: 5, burn: 60 },
+  police: { name: "police car", speed: 17, power: 11, turn: 2.3, half: 0.85, tall: 1.5, seat: 0.3, back: 6.5, burn: 40 },
+  firetruck: { name: "fire truck", speed: 13, power: 7, turn: 1.6, half: 0.95, tall: 2.4, seat: 0.7, back: 9.5, burn: 40 },
+  ambulance: { name: "ambulance", speed: 14, power: 8, turn: 1.8, half: 0.95, tall: 2.3, seat: 0.6, back: 8, burn: 40 },
+  balloon: { name: "hot-air balloon", speed: 5, power: 3, turn: 1, half: 0.8, tall: 1.1, seat: 0.1, back: 14, burn: 40, air: true, hover: true },
+  cruise: { name: "cruise ship", speed: 9, power: 3, turn: 0.7, half: 2.4, tall: 4.5, seat: 3, back: 19, burn: 30, sea: true },
   // War machines. gun: what it fires (see SHOTS in weapons.js), seconds between shots, and how high and far forward the gun is.
   // armor: how many times stronger it is than a car.
-  tank: { name: "tank", speed: 8, power: 6, turn: 1.6, half: 0.95, tall: 1.9, seat: 0.3, back: 9, burn: 15, armor: 5, gun: { fires: "shell", wait: 1.2, up: 1.4, ahead: 2.9 } },
-  buggy: { name: "war buggy", speed: 17, power: 11, turn: 2.3, half: 0.85, tall: 1.7, seat: 0.3, back: 7, burn: 20, armor: 2, gun: { fires: "bullet", wait: 0.1, up: 1.8, ahead: 1.2 } },
-  rockettruck: { name: "rocket truck", speed: 11, power: 6, turn: 1.6, half: 0.95, tall: 2.4, seat: 0.7, back: 10, burn: 18, armor: 2, gun: { fires: "missile", wait: 0.5, up: 2.3, ahead: 1.6 } },
-  jet: { name: "fighter jet", speed: 30, power: 12, turn: 1.5, half: 0.95, tall: 1.8, seat: 0.4, back: 11, burn: 8, air: true, wings: true, armor: 1.5, gun: { fires: "missile", wait: 0.45, up: 0.8, ahead: 3.6 } },
-  bomber: { name: "bomber plane", speed: 19, power: 8, turn: 1.1, half: 0.95, tall: 2, seat: 0.5, back: 13, burn: 10, air: true, wings: true, armor: 2, gun: { fires: "bigbomb", wait: 0.6, up: -0.7, ahead: 0, drops: true } },
-  gunship: { name: "attack helicopter", speed: 16, power: 10, turn: 1.8, half: 0.95, tall: 2.4, seat: 0.5, back: 11, burn: 10, air: true, hover: true, armor: 2, gun: { fires: "rocket", wait: 0.35, up: 0.8, ahead: 2.4 } },
-  battleship: { name: "battleship", speed: 9, power: 3, turn: 0.8, half: 2, tall: 4, seat: 2.4, back: 18, burn: 15, sea: true, armor: 6, gun: { fires: "shell", wait: 0.8, up: 2.1, ahead: 6.8 } },
-  robot: { name: "battle robot", speed: 7, power: 12, turn: 2.6, half: 0.9, tall: 3.4, seat: 1.8, back: 9, burn: 15, armor: 4, gun: { fires: "plasma", wait: 0.25, up: 2.2, ahead: 1.8 } },
+  tank: { name: "tank", speed: 8, power: 6, turn: 1.6, half: 0.95, tall: 1.9, seat: 0.3, back: 9, burn: 30, armor: 5, gun: { fires: "shell", wait: 1.2, up: 1.4, ahead: 2.9 } },
+  buggy: { name: "war buggy", speed: 17, power: 11, turn: 2.3, half: 0.85, tall: 1.7, seat: 0.3, back: 7, burn: 40, armor: 2, gun: { fires: "bullet", wait: 0.1, up: 1.8, ahead: 1.2 } },
+  rockettruck: { name: "rocket truck", speed: 11, power: 6, turn: 1.6, half: 0.95, tall: 2.4, seat: 0.7, back: 10, burn: 36, armor: 2, gun: { fires: "missile", wait: 0.5, up: 2.3, ahead: 1.6 } },
+  jet: { name: "fighter jet", speed: 30, power: 12, turn: 1.5, half: 0.95, tall: 1.8, seat: 0.4, back: 11, burn: 16, air: true, wings: true, armor: 1.5, gun: { fires: "missile", wait: 0.45, up: 0.8, ahead: 3.6 } },
+  bomber: { name: "bomber plane", speed: 19, power: 8, turn: 1.1, half: 0.95, tall: 2, seat: 0.5, back: 13, burn: 20, air: true, wings: true, armor: 2, gun: { fires: "bigbomb", wait: 0.6, up: -0.7, ahead: 0, drops: true } },
+  gunship: { name: "attack helicopter", speed: 16, power: 10, turn: 1.8, half: 0.95, tall: 2.4, seat: 0.5, back: 11, burn: 20, air: true, hover: true, armor: 2, gun: { fires: "rocket", wait: 0.35, up: 0.8, ahead: 2.4 } },
+  battleship: { name: "battleship", speed: 9, power: 3, turn: 0.8, half: 2, tall: 4, seat: 2.4, back: 18, burn: 30, sea: true, armor: 6, gun: { fires: "shell", wait: 0.8, up: 2.1, ahead: 6.8 } },
+  robot: { name: "battle robot", speed: 7, power: 12, turn: 2.6, half: 0.9, tall: 3.4, seat: 1.8, back: 9, burn: 30, armor: 4, gun: { fires: "plasma", wait: 0.25, up: 2.2, ahead: 1.8 } },
   catapult: { name: "catapult", speed: 5, power: 4, turn: 1.8, half: 0.9, tall: 1.9, seat: 0.4, back: 8, gun: { fires: "boulder", wait: 1.4, up: 2.2, ahead: 0.4 } },
-  submarine: { name: "submarine", speed: 9, power: 5, turn: 1.5, half: 0.95, tall: 1.7, seat: 0, back: 9, burn: 20, sea: true, dives: true },
+  submarine: { name: "submarine", speed: 9, power: 5, turn: 1.5, half: 0.95, tall: 1.7, seat: 0, back: 9, burn: 40, sea: true, dives: true },
 };
 // How many things fit in the storage of each kind.
 const ROOM = { car: 100, bus: 300, truck: 600, plane: 150, helicopter: 100, boat: 60, racecar: 30, motorbike: 20, police: 100, firetruck: 300, ambulance: 200, balloon: 40, submarine: 200, cruise: 2000, tank: 80, buggy: 60, rockettruck: 200, jet: 30, bomber: 200, gunship: 100, battleship: 1500, robot: 60, catapult: 60 };
 export const roomIn = v => ROOM[v.kind] - Object.values(v.cargo).reduce((a, b) => a + b, 0);
 
-const TAKEOFF = 10, CEILING = 70, START_FUEL = 45;
+const TAKEOFF = 10, CEILING = 70, START_FUEL = 90;
 export const STRONG = 100;    // condition of a vehicle in perfect shape
 const REPLACE_TIME = 20;      // seconds until a wrecked vehicle is back at its parking spot
 const ABANDON_TIME = 60;      // the same, for one left behind with no fuel
