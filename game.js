@@ -1336,7 +1336,7 @@ function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
   const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
   const rides = Object.keys(RIDES).filter(owned);
-  const lists = { vehicles: rides, buckets: Object.keys(BUCKETS), all: [...rides, ...PLACEABLE, ...Object.keys(BUCKETS), ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE || BLOCKS[b].space), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM && b < SPACE_FROM || BLOCKS[b].bed), plants: wild, eggs: [...EGGS.keys()],
+  const lists = { vehicles: rides, buckets: Object.keys(BUCKETS), all: [...rides, ...PLACEABLE, ...Object.keys(BUCKETS), ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE || BLOCKS[b].space), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM && b < SPACE_FROM || BLOCKS[b].bed), plants: wild, food: PLACEABLE.filter(b => BLOCKS[b].food), eggs: [...EGGS.keys()],
     furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE && b < SPACE_FROM || BLOCKS[b].group === "Furniture"), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
   const named = b => `${thing(b).name} ${thing(b).kind ?? ""}`.toLowerCase().includes(find);
   let blocks = (lists[kind] ?? PLACEABLE.filter(b => BLOCKS[b].group === kind)).filter(named);

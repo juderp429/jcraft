@@ -5,7 +5,8 @@ import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 import { WEAPON_RECIPES, WEAPONS, SHOTS } from "./weapons.js";
 import { PLANTS } from "./plants.js";
-import { BLOCKS, PLANTS_FROM, BUSH, GRASS, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
+import { FOODS } from "./foods.js";
+import { BLOCKS, PLANTS_FROM, FOODS_FROM, BUSH, GRASS, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
@@ -70,7 +71,7 @@ RULES[GATE].enemy = 5;
 MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2 : 0.5), pick: b.pick, enemy: b.group === "Doors" ? 3 : 1.2, gives: [SPACE_FROM + i + (b.gem === 1 ? 1 : 0) - (b.off ?? 0), 1] }; });
 STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
 const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // how many you get from ones that were there from the start
-const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 10, bushes: 7 }; // piles of stone, planks and ore, vegetable patches and berry bushes on the ground: how often, where, and how many
+const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 10, bushes: 7, snacks: 22, most: 100 }; // piles of stone, planks and ore, vegetable patches, berry bushes and food on the ground: how often, where, and how many
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
@@ -98,7 +99,7 @@ export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Furni
 
 // What stores and malls trade.
 const GARDEN = PLANTS.map(({ name, food, meal }, i) => ({ name, food, meal, block: PLANTS_FROM + i })).filter(s => s.food); // fruit and vegetables
-const SNACKS = [...GARDEN, ...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })), ...EXTRAS.map(({ name, food }, i) => ({ name, food, block: TRAMPOLINE + i })), ...MORE.map(({ name, food }, i) => ({ name, food, block: SPACE_FROM + i }))].filter(s => s.food);
+const SNACKS = [...GARDEN, ...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })), ...EXTRAS.map(({ name, food }, i) => ({ name, food, block: TRAMPOLINE + i })), ...MORE.map(({ name, food, meal }, i) => ({ name, food, meal, block: SPACE_FROM + i }))].filter(s => s.food);
 const gem = name => SPACE_FROM + MORE.findIndex(b => b.name === name);
 export const TRADES = [
   { name: "6 berries", use: "Food", cost: { coal: 1 }, gives: ["berries", 6] },
@@ -228,9 +229,10 @@ export class Survival {
       const [item, n] = rule.gives ?? [target.block, 1], placed = !!target.edit || this.world.edits.has(this.world.index(...target.cell));
       this.give(item, placed ? n : NATURAL[target.block] ?? n);
     }
-    if (target.block === 6 && Math.random() < 0.08) {
-      this.give("berries", 1);
-      this.hooks.say("You found a berry in the leaves.");
+    if (target.block === 6 && !target.edit && Math.random() < 0.12) { // not the leaves in a vehicle
+      const fruit = FOODS.filter(f => f.tree), pick = fruit[Math.floor(Math.random() * fruit.length)];
+      this.give(FOODS_FROM + FOODS.indexOf(pick), 1);
+      this.hooks.say(`Something fell out of the leaves: ${pick.name.toLowerCase()}. Yum!`);
     }
     (target.edit ?? this.hooks.changeBlock)(target.cell, 0);
     this.hooks.got?.(target.block);
@@ -446,14 +448,23 @@ export class Survival {
     this.searched = [this.day, Math.round(px), Math.round(pz)];
     // Forget the piles that were taken, so new ones can appear there.
     this.piles = this.piles.filter(([x, z]) => !world.loaded(x, z) || [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => world.edits.has(world.index(x + a, world.surface(x + a, z + b) - 1, z + b))));
-    for (const [block, many] of [[3, PILES.stone], [7, PILES.planks], [COAL_ORE, PILES.coal], [IRON_ORE, PILES.iron], [BUSH, PILES.bushes], ["garden", PILES.garden]]) for (let made = 0, tries = 0; made < many && tries < 400; tries++) {
+    // Fewer when there are lots here already, so they never fill the place up.
+    const share = Math.max(0, 1 - this.piles.filter(p => Math.hypot(p[0] - px, p[1] - pz) < PILES.far).length / PILES.most);
+    for (const [block, many] of [[3, PILES.stone], [7, PILES.planks], [COAL_ORE, PILES.coal], [IRON_ORE, PILES.iron], [BUSH, PILES.bushes], ["garden", PILES.garden], ["snack", PILES.snacks]]) for (let made = 0, tries = 0; made < Math.round(many * share) && tries < 400; tries++) {
       const angle = Math.random() * Math.PI * 2, far = PILES.near + Math.random() * (PILES.far - PILES.near);
       const x = Math.floor(px + Math.cos(angle) * far), z = Math.floor(pz + Math.sin(angle) * far);
-      if (!world.loaded(x, z) || this.piles.some(p => Math.hypot(p[0] - x, p[1] - z) < PILES.apart)) continue;
-      const cells = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => [x + a, world.surface(x + a, z + b), z + b]), y = cells[0][1];
+      if (!world.loaded(x, z) || this.piles.some(p => Math.hypot(p[0] - x, p[1] - z) < (block === "snack" ? 4 : PILES.apart))) continue;
+      const cells = (block === "snack" ? [[0, 0]] : [[0, 0], [1, 0], [0, 1], [1, 1]]).map(([a, b]) => [x + a, world.surface(x + a, z + b), z + b]), y = cells[0][1];
       // Only on flat, natural ground, never on something that was built.
       if (!cells.every(([a, h, b]) => h === y && world.loaded(a, b) && open.includes(world.get(a, h - 1, b)) && !world.edits.has(world.index(a, h - 1, b)))) continue;
       if ([...cells, [x, y + 1, z]].some(cell => hooks.occupied?.(cell))) continue; // a car or an animal is there
+      if (block === "snack") { // one thing to eat, and coconuts are mostly on beaches
+        const kinds = world.get(x, y - 1, z) === SAND && Math.random() < 0.6 ? FOODS.filter(f => f.sand) : FOODS;
+        hooks.changeBlock(cells[0], FOODS_FROM + FOODS.indexOf(kinds[Math.floor(Math.random() * kinds.length)]), true);
+        this.piles.push([x, z]);
+        made++;
+        continue;
+      }
       const grows = block === "garden" ? GARDEN[Math.floor(Math.random() * GARDEN.length)].block : block;
       for (const cell of cells.slice(0, 3 + Math.floor(Math.random() * 2))) hooks.changeBlock(cell, grows, true);
       if (block !== "garden" && block !== BUSH) hooks.changeBlock([x, y + 1, z], block, true);
