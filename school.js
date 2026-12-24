@@ -8,7 +8,7 @@ const LIST = [];
 const add = (name, use, cost, shape, more = {}) => LIST.push({ name, use, cost, shape, thin: true, group: "School", ...more });
 
 // ---------- Pencils and other things to write with ----------
-const pencil = (color, end = PINK, y = 0, z = 8) => [at(4, y, z - 1, 12.4, y + 2, z + 1, color), at(4, y + 0.7, z - 1.1, 12.4, y + 1.3, z + 1.1, color), at(2.8, y, z - 1, 4, y + 2, z + 1, STEEL), at(1.4, y + 0.1, z - 0.9, 2.8, y + 1.9, z + 0.9, end), at(12.4, y + 0.3, z - 0.7, 13.8, y + 1.7, z + 0.7, 0xf0d0a0), at(13.8, y + 0.6, z - 0.4, 15, y + 1.4, z + 0.4, end === PINK ? BLACK : color)];
+const pencil = (color, end = PINK, y = 0, z = 8) => [at(4, y, z - 1, 12.4, y + 2, z + 1, color), at(4, y + 0.7, z - 1.1, 12.4, y + 1.3, z + 1.1, color), at(2.8, y, z - 1, 4, y + 2, z + 1, STEEL), at(1.4, y + 0.1, z - 0.9, 2.8, y + 1.9, z + 0.9, end), at(12.4, y + 0.3, z - 0.7, 13.8, y + 1.7, z + 0.7, 0xf0d0a0), at(13.8, y + 0.6, z - 0.4, 15, y + 1.4, z + 0.4, color === YELLOW ? BLACK : color)];
 const DRAW = { says: ["Scribble, scribble... You drew a cat!", "You drew a dinosaur riding a bus.", "You wrote your name in very fancy letters.", "Scritch, scratch... It's a map to a secret lava lake!", "You drew a self-portrait. The ears are a bit big.", "Oops! Good thing pencils have erasers."] };
 const LEAVES = 6, PLANKS = 7;
 add("Pencil", "Press T to draw", { [PLANKS]: 1, coal: 1 }, pencil(YELLOW), { ...DRAW, makes: 4 });
