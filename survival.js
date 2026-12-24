@@ -62,6 +62,7 @@ export const RECIPES = [
   { name: "Wooden sword", use: "Hits twice as hard as your hands", cost: { 7: 4 }, tool: ["sword", 1] },
   { name: "Stone sword", use: "Hits three times as hard", cost: { 7: 2, 3: 6 }, tool: ["sword", 2] },
   { name: "Iron sword", use: "Hits five times as hard", cost: { 7: 2, iron: 4, coal: 2 }, tool: ["sword", 3] },
+  { name: "Bucket", use: "Scoops up water or lava", cost: { iron: 3 }, gives: ["bucket", 1], hold: "bucket" },
   { name: "Iron armor", use: "Halves damage from enemies", cost: { iron: 8, coal: 3 }, tool: ["armor", 1] },
   ...WEAPON_RECIPES.map(r => ({ ...r, cost: redstone(r.cost), group: "Weapons" })),
   ...[...CIRCUITS, ...HEROES, ...EXTRAS].map(({ name, use, cost, makes = 1 }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: cost && redstone(cost), gives: [DUST + i, makes],
@@ -194,7 +195,7 @@ export class Survival {
       this.give("berries", 1);
       this.hooks.say("You found a berry in the leaves.");
     }
-    this.hooks.changeBlock(target.cell, 0);
+    (target.edit ?? this.hooks.changeBlock)(target.cell, 0);
     this.hooks.got?.(target.block);
   }
 

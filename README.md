@@ -20,7 +20,8 @@ A small 3D block-building game that runs in the browser.
 | E | Eat berries (Survival) |
 | B or I | Inventory: blocks, furniture and plants |
 | N | Animal guide: see every type and bring one to you |
-| F | Get in or out of a vehicle |
+| F | Drive a vehicle, or get out |
+| G | Walk around inside a vehicle, and add things to it |
 | V | Look from inside or outside a vehicle |
 | M | Music on or off |
 | Esc | Pause |
@@ -77,6 +78,7 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `mapmaker.js`: makes new land in the background
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
+- `cabin.js`: the rooms inside vehicles
 - `animals.js`: the list of animals, where they live and how they move
 - `creatures.js`: 3D shapes of the animals
 - `plants.js`: the list of plants and their shapes

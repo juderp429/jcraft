@@ -1,7 +1,7 @@
 // Everything you can drive, fly or sail: where they're parked and how they move.
 
 import { WATER_TOP } from "./world.js";
-import { WATER, LAVA, GRASS, DIRT, SAND, SNOW } from "./blocks.js";
+import { BLOCKS, WATER, LAVA, GRASS, DIRT, SAND, SNOW } from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 
 // half and tall are the size used for bumping into things. burn: seconds of driving per piece of coal in Survival.
@@ -55,6 +55,8 @@ export function loadVehicles(world) {
         const vehicle = make(v.kind, v.pos, v.yaw, v.fuel, v.home?.pos?.length === 3 ? v.home : undefined, v.condition ?? STRONG, v.gone ?? 0);
         for (const [key, n] of Object.entries(v.cargo ?? {})) if (Number.isInteger(n) && n > 0) vehicle.cargo[key] = n;
         vehicle.carried = !!v.carried;
+        const changes = Object.entries(v.cabin ?? {}).filter(([n, b]) => Number.isInteger(Number(n)) && (b === 0 || BLOCKS[b]));
+        if (changes.length) vehicle.cabin = Object.fromEntries(changes);
         list.push(vehicle);
       }
   }
@@ -147,7 +149,7 @@ function openWater(world, x, z, room, { x0, z0 }, wide, others = []) {
   return best;
 }
 
-export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried }));
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin }));
 
 export function damageVehicle(v, amount) {
   v.condition = Math.max(0, v.condition - amount / (KINDS[v.kind].armor ?? 1));

@@ -1,9 +1,10 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { H, REGION, World } from "./world.js";
-import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra } from "./blocks.js";
-import { dustShape, HEROES } from "./gadgets.js";
+import { H, REGION, WATER_TOP, World } from "./world.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, BLACK_ROCK, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra } from "./blocks.js";
+import { dustShape, HEROES, BUCKETS } from "./gadgets.js";
 import { Redstone, joins } from "./redstone.js";
 import { WEAPONS, Battle } from "./weapons.js";
+import { Cabin, hasCabin } from "./cabin.js";
 import { Effects, modelOf } from "./effects.js";
 import * as ids from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
@@ -69,6 +70,11 @@ const outline = new THREE.LineSegments(
 );
 outline.visible = false;
 scene.add(outline);
+
+// The inside of a vehicle is drawn over the outside, which shows through its windows.
+const cabinScene = new THREE.Scene(), cabinCamera = new THREE.PerspectiveCamera(75, 1, 0.05, 60);
+cabinScene.fog = scene.fog;
+cabinCamera.rotation.order = "YXZ";
 
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadMode, below
@@ -284,12 +290,138 @@ function swapBlock([x, y, z], block) {
 function blowUp(cells) {
   for (const cell of cells) changeBlock(cell, 0);
 }
-function changeBlock([x, y, z], block) {
-  world.set(x, y, z, block);
+function changeBlock([x, y, z], block, dry = false) { // dry: water next to it doesn't flow in
+  world.set(x, y, z, block, dry);
   redstone.touch([x, y, z]);
   // Neighbouring columns share faces and corner shadows at their borders.
   for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) redraw(Math.floor((x + dx) / CHUNK), Math.floor((z + dz) / CHUNK));
   save();
+}
+
+// ---------- Inside vehicles ----------
+let cabin = null, cabinMeshes = []; // the room you're walking around in
+const riding = () => driving ?? cabin?.v ?? null; // the vehicle you're in, driving or not
+function drawCabin() {
+  for (const mesh of cabinMeshes) {
+    cabinScene.remove(mesh);
+    mesh.geometry.dispose();
+  }
+  cabinMeshes = [];
+  if (!cabin) return;
+  const outside = world;
+  world = cabin; // the same drawing code works for both
+  try {
+    for (let cz = 0; cz * CHUNK < cabin.size[1] + 2; cz++) buildGeometry(0, cz).forEach((geometry, i) => {
+      const mesh = new THREE.Mesh(geometry, MATERIALS[i]);
+      mesh.visible = geometry.index.count > 0;
+      cabinMeshes.push(mesh);
+    });
+  } finally { world = outside; }
+  cabinScene.add(...cabinMeshes);
+}
+function enterCabin(v) {
+  if (!hasCabin(v.kind)) return say(`The ${KINDS[v.kind].name} is too small to walk around in. Press F to drive it, or T for its storage.`);
+  if (v === driving && KINDS[v.kind].air && !v.grounded && !inWater(world, v, 0)) return say("Land before you leave the controls.");
+  const fromSeat = v === driving;
+  driving = null;
+  v.speed = 0;
+  flying = false;
+  held = null;
+  if (survival) survival.mining = null;
+  cabin = new Cabin(v);
+  player.yaw = fromSeat ? Math.PI : 0;
+  player.pitch = -0.1;
+  if (fromSeat) {
+    const [x, y, z] = cabin.seat;
+    if (!cabin.solid(x, y, z + 1) && !cabin.solid(x, y + 1, z + 1)) cabin.body.pos = [x + 0.5, y + 0.01, z + 1.5];
+  }
+  cabinScene.add(outline);
+  drawCabin();
+  say(`You're inside the ${KINDS[v.kind].name}. Press S to add things, and G to get out.`);
+}
+function closeCabin() {
+  if (!cabin) return;
+  cabin = null;
+  drawCabin();
+  scene.add(outline);
+}
+function leaveCabin() {
+  const { v } = cabin, spot = wayOut(world, v, player);
+  if (KINDS[v.kind].air && !v.grounded && !inWater(world, v, 0)) return say("Wait until it has landed.");
+  if (!spot) return say("There's no room to get out here.");
+  closeCabin();
+  player.pos = spot;
+  player.vel = [0, 0, 0];
+  player.yaw += v.yaw;
+  held = null;
+}
+function driveFromCabin() {
+  const { v } = cabin;
+  closeCabin();
+  driving = v;
+  player.yaw = v.yaw;
+  player.pitch = -0.3;
+  held = null;
+}
+function stepCabin(dt) {
+  const { body, v } = cabin, forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
+  const speed = (running() ? RUN : WALK) * 0.8 / (Math.hypot(forward, right) || 1), sin = Math.sin(player.yaw), cos = Math.cos(player.yaw), ease = 1 - Math.exp(-dt * 14);
+  body.vel[0] += ((right * cos - forward * sin) * speed - body.vel[0]) * ease;
+  body.vel[2] += ((-right * sin - forward * cos) * speed - body.vel[2]) * ease;
+  if (keys.has("Space") && body.grounded) body.vel[1] = JUMP;
+  body.vel[1] = Math.max(body.vel[1] - GRAVITY * dt, -MAX_FALL);
+  body.grounded = false;
+  for (const axis of [1, 0, 2]) moveAxis(cabin, body, axis, body.vel[axis] * dt);
+  player.pos = [v.pos[0], v.pos[1] + KINDS[v.kind].seat, v.pos[2]]; // where you are in the big world
+  player.vel = [0, 0, 0];
+  if (v.condition <= 0) wreck();
+}
+// Changes a block wherever you are: in a vehicle, or in the world.
+function edit(cell, block) {
+  if (!cabin) return changeBlock(cell, block);
+  if (!cabin.set(cell, block)) return;
+  drawCabin();
+  save();
+}
+function placeInside(block) {
+  if (BUCKETS[block]) return say("That would make a terrible mess in here!");
+  if (RIDES[block] || EGGS.has(block)) return say("That won't fit in here.");
+  if (block >= DUST && block < HEROES_FROM && block !== TARGET) return say("Redstone and TNT only work outside.");
+  if (!target) return;
+  const cell = target.cell.map((c, i) => c + target.normal[i]), { pos: [x, y, z], half, tall } = cabin.body;
+  if (!cabin.can(cell) || cabin.get(...cell)) return;
+  if (!BLOCKS[block].thin && cell[0] < x + half && cell[0] + 1 > x - half && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half) return;
+  if (survival) {
+    if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
+    survival.items[block]--;
+  }
+  edit(cell, block);
+}
+function aimInside() {
+  const { body, v, size } = cabin, small = v.half * 2 / (size[0] + 2), sin = Math.sin(v.yaw), cos = Math.cos(v.yaw);
+  cabinCamera.position.set(body.pos[0], body.pos[1] + EYE - 0.02, body.pos[2]);
+  cabinCamera.rotation.set(player.pitch, player.yaw, 0);
+  cabinCamera.aspect = camera.aspect;
+  cabinCamera.updateProjectionMatrix();
+  // The same spot in the real vehicle, which is smaller
+  const x = (body.pos[0] - 1 - size[0] / 2) * small, z = (body.pos[2] - 1 - size[1] / 2) * small;
+  camera.position.set(v.pos[0] + x * cos + z * sin, v.showY + 0.5 + (body.pos[1] + EYE) * small, v.pos[2] - x * sin + z * cos);
+  camera.rotation.set(player.pitch, player.yaw + v.yaw, 0);
+  camera.getWorldDirection(look);
+  foe = pet = person = beast = lifting = null;
+  target = cabin.raycast(cabinCamera.position.toArray(), cabinCamera.getWorldDirection(new THREE.Vector3()).toArray(), REACH);
+  if (target) target.edit = edit;
+  outline.visible = !!target && (cabin.can(target.cell) || cabin.isSeat(target.cell) || cabin.isDoor(target.cell));
+  if (target) outline.position.set(...target.cell.map(c => c + 0.5));
+}
+function renderCabin(light) {
+  const colors = MATERIALS.map(m => m.color.clone());
+  for (const m of MATERIALS) m.color.setScalar(Math.max(light, 0.85)); // the lights are on
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(cabinScene, cabinCamera);
+  renderer.autoClear = true;
+  MATERIALS.forEach((m, i) => m.color.copy(colors[i]));
 }
 
 // ---------- Player ----------
@@ -303,11 +435,12 @@ let lifting = null; // the vehicle you could pick up
 // Vehicles you've picked up are in your inventory. On the bar they're "ride:car" and so on.
 const RIDES = Object.fromEntries(Object.entries(KINDS).map(([kind, { name }]) => [`ride:${kind}`, { kind, name: name[0].toUpperCase() + name.slice(1) }]));
 const ridesOf = key => vehicles.filter(v => v.carried && v.kind === RIDES[key].kind);
-const inHand = () => (!driving && RIDES[bar[selected]] && ridesOf(bar[selected])[0]) || null; // the vehicle in the selected slot
+const inHand = () => (!riding() && RIDES[bar[selected]] && ridesOf(bar[selected])[0]) || null; // the vehicle in the selected slot
 let inside = false; // looking out from the driver's seat
 
 function respawn() {
   driving = null;
+  closeCabin();
   const x = world.w / 2, z = world.d / 2;
   world.need(x, z);
   player.pos = [x + 0.5, world.surface(x, z) + 0.01, z + 0.5];
@@ -326,7 +459,7 @@ let flying = false, lastSpace = -Infinity;
 function tapSpace(now) { // now: when the key was pressed, which is right even if the game is running slowly
   const twice = now - lastSpace < 400;
   lastSpace = twice ? -Infinity : now;
-  if (!twice || survival || driving) return;
+  if (!twice || survival || riding()) return;
   flying = !flying;
   if (flying) player.vel[1] = 0;
   say(flying ? "You're flying! Space goes up, Shift goes down. Press Space twice to stop." : "You stopped flying.");
@@ -418,6 +551,7 @@ function dropVehicle() {
   return true;
 }
 function useVehicle() {
+  if (cabin) return driveFromCabin();
   if (!driving) {
     const inHands = inHand();
     if (inHands && !dropVehicle()) return;
@@ -440,7 +574,8 @@ function useVehicle() {
   driving = null;
 }
 function wreck() {
-  const v = driving;
+  const v = riding();
+  closeCabin();
   say(`The ${KINDS[v.kind].name} broke down! A new one will be waiting where you found it.`);
   player.pos = wayOut(world, v, player) ?? [...v.pos];
   player.vel = [0, 0, 0];
@@ -448,8 +583,8 @@ function wreck() {
   driving = null;
 }
 function shield() {
-  if (!driving) return false;
-  damageVehicle(driving, 6);
+  if (!riding()) return false;
+  damageVehicle(riding(), 6);
   return true;
 }
 function drive(dt) {
@@ -490,6 +625,7 @@ function drive(dt) {
 let target = null, foe = null, pet = null, person = null, beast = null; // beast: a prehistoric animal close enough to hit
 const look = new THREE.Vector3();
 function aim() {
+  if (cabin) return aimInside();
   camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.getWorldDirection(look);
@@ -555,7 +691,7 @@ function use(block) {
     theater.start(theater.movie + 1);
     return say(`Now showing: ${theater.name}`);
   }
-  if (redstone.press(target.cell)) {
+  if (!cabin && redstone.press(target.cell)) {
     sound("click", player.pos);
     return save();
   }
@@ -586,7 +722,7 @@ function use(block) {
   const { name, food } = BLOCKS[block];
   if (food) {
     if (survival && survival.food > FULL - 1) return say("You're full.");
-    changeBlock(target.cell, 0);
+    edit(target.cell, 0);
     if (survival) survival.snack({ name, food });
     else say(`Crunch! You ate: ${name}.`);
     return;
@@ -610,7 +746,7 @@ function use(block) {
   if (block === WARDROBE) return say(["Shirts, socks and a very fancy hat.", "Boo! Oh, it's only a coat.", "No secret land in here. Just jumpers.", "So that's where the other sock went!"][Math.floor(Math.random() * 4)]);
   if (USES[block] === "fluff it up") {
     sound("whoosh", player.pos);
-    effects.puff(target.cell.map((c, i) => c + (i === 1 ? 0.4 : 0.5)), 0xffffff, 14, 1.5, 0.07, 1.2);
+    if (!cabin) effects.puff(target.cell.map((c, i) => c + (i === 1 ? 0.4 : 0.5)), 0xffffff, 14, 1.5, 0.07, 1.2);
     return say("Poof! Feathers everywhere. It's extra fluffy now.");
   }
   if (block === ROCKING_CHAIR) {
@@ -626,7 +762,7 @@ function use(block) {
       if (!survival.count(LEAVES)) return say("You need some leaves to plant.");
       survival.items[LEAVES]--;
     }
-    return changeBlock(target.cell, NEXT_PLANT[block]);
+    return edit(target.cell, NEXT_PLANT[block]);
   }
   if (!survival) return say(CREATIVE_NOTES[block]);
   if (block === CLOCK) return say(`It's ${survival.night ? "night" : "day"} ${survival.day}, with ${clockText(survival.secondsLeft)} until ${survival.night ? "morning" : "dark"}.`);
@@ -644,6 +780,8 @@ const PET_WORDS = { quad: "loves it", bird: "ruffles its feathers", fish: "swims
 // The T key: pet the animal, or use the thing, that you're pointing at. Otherwise open the nearest vehicle's storage.
 function useThing() {
   if (driving) return openCargo();
+  if (cabin && target && cabin.isSeat(target.cell)) return driveFromCabin();
+  if (cabin && target && cabin.isDoor(target.cell)) return leaveCabin();
   if (person) return say(villagers.talk(person.person));
   if (pet) {
     const { species, type } = pet.animal;
@@ -658,6 +796,8 @@ function useThing() {
 function place() {
   const block = bar[selected];
   if (WEAPONS[block]) return say(`Left click to use the ${WEAPONS[block].name.toLowerCase()}. S places blocks.`);
+  if (cabin) return placeInside(block);
+  if (BUCKETS[block]) return useBucket(block);
   if (RIDES[block]) return inHand() ? void dropVehicle() : say(`You have no ${KINDS[RIDES[block].kind].name}. Look at one and press K to pick it up.`);
   if (!target) return EGGS.has(block) ? say("Point at the ground to put the egg down.") : undefined;
   const cell = target.cell.map((c, i) => c + target.normal[i]);
@@ -677,7 +817,7 @@ function place() {
 let reload = 0, swing = 0; // seconds until the next hit or shot, and how far through a swing your arm is
 // The weapon in your hand, or null.
 function weaponInHand() {
-  const weapon = driving ? null : WEAPONS[bar[selected]];
+  const weapon = riding() ? null : WEAPONS[bar[selected]];
   return weapon && (!survival || survival.count(bar[selected])) ? weapon : null;
 }
 function sound(kind, pos) {
@@ -755,15 +895,15 @@ const battleHooks = {
   foes: () => [...army.enemies, ...animals.list.filter(a => a.wild)],
   home: () => [player.pos[0], player.pos[1] + 1.1, player.pos[2]],
   vehicles: () => vehicles.filter(v => !v.gone && !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW),
-  wreck: (v, damage) => damageVehicle(v, v === driving ? damage * 0.3 : damage),
+  wreck: (v, damage) => damageVehicle(v, v === riding() ? damage * 0.3 : damage),
   near(pos, fade) {
-    const near = driving ? 0 : fade(player);
+    const near = riding() ? 0 : fade(player);
     if (!near) return;
     for (const i of [0, 1, 2]) player.vel[i] += (player.pos[i] + (i === 1 ? 1.2 : 0) - pos[i]) * near * 5;
     survival?.damage(Math.ceil(5 * near) * (survival.tools.armor ? 0.5 : 1), "You were too close to an explosion.");
   },
   pull(pos) { // the grappling hook takes you to the wall it hit
-    if (driving) return;
+    if (riding()) return;
     for (const i of [0, 1, 2]) player.vel[i] = (pos[i] - player.pos[i]) * (i === 1 ? 1.4 : 2.2) + (i === 1 ? 7 : 0);
   },
 };
@@ -789,7 +929,8 @@ const feet = () => everybody().map(b => [[Math.floor(b.pos[0]), Math.floor(b.pos
 
 let handModel = null; // { key, model }: the weapon you see in front of you
 function drawHand(light, dt) {
-  const key = weaponInHand() ? bar[selected] : null;
+  const bucket = !riding() && BUCKETS[bar[selected]] && (!survival || survival.count(bar[selected]));
+  const key = weaponInHand() || bucket ? bar[selected] : null;
   if (handModel && handModel.key !== key) {
     scene.remove(handModel.pivot);
     dispose(handModel.pivot);
@@ -797,7 +938,7 @@ function drawHand(light, dt) {
   }
   swing = Math.max(0, swing - dt * 4.5);
   if (!key) return;
-  const w = WEAPONS[key];
+  const w = WEAPONS[key] ?? BUCKETS[key];
   if (!handModel) {
     const pivot = new THREE.Group(), model = modelOf(w.parts);
     pivot.add(model);
@@ -816,7 +957,11 @@ function drawHand(light, dt) {
   const { pivot, model } = handModel, arc = Math.sin(swing * Math.PI);
   pivot.position.copy(camera.position);
   pivot.quaternion.copy(camera.quaternion);
-  if (w.gun) {
+  if (BUCKETS[key]) {
+    model.scale.setScalar(0.8);
+    model.position.set(0.4, -0.52, -0.75);
+    model.rotation.set(0.15, 0.3, 0);
+  } else if (w.gun) {
     model.scale.setScalar(0.75);
     model.position.set(0.32, -0.3, -0.55 + arc * 0.08);
     model.rotation.set(-Math.PI / 2 + arc * 0.12, 0, 0);
@@ -830,6 +975,64 @@ function drawHand(light, dt) {
     model.rotation.set(-0.35 - arc * 1.25, 0, 0.18 + arc * 0.5);
   }
   tint(pivot, Math.max(light, 0.5), false);
+}
+
+// ---------- Buckets ----------
+// The nearest water or lava you're pointing at, or null.
+function liquidAhead() {
+  const eyes = camera.position.toArray(), dir = look.toArray();
+  for (let far = 0; far < REACH; far += 0.08) {
+    const cell = eyes.map((e, i) => Math.floor(e + dir[i] * far)), block = world.get(...cell);
+    if (block === WATER || block === LAVA) return { cell, block };
+    if (block && !BLOCKS[block].thin) return null;
+  }
+  return null;
+}
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
+function swapBucket(from, to) { // a full one becomes an empty one, or the other way round
+  if (!survival) return;
+  survival.items[from]--;
+  survival.give(to, 1);
+  if (survival.count(from) || bar.includes(to)) return say(`${BUCKETS[to].name}: press B to find it.`);
+  setSlot(selected, to);
+  select(selected);
+  saveBar();
+}
+function useBucket(key) {
+  held = null; // one splash for each press
+  const { pours, name } = BUCKETS[key];
+  if (survival && !survival.count(key)) return say(`You have no ${name.toLowerCase()}. ${pours ? "Fill an empty one with S." : "Press C to make one from iron."}`);
+  if (!pours) {
+    const found = liquidAhead();
+    if (!found) return say("Point at some water or lava to scoop it up.");
+    // Takes the whole pillar when it's one that was poured. The sea fills up again.
+    let [x, y, z] = found.cell;
+    while (world.get(x, y + 1, z) === found.block) y++;
+    for (; y > 0 && world.get(x, y, z) === found.block && (y > WATER_TOP || y === found.cell[1]); y--) {
+      world.put(x, y, z, 0);
+      const sea = found.block === WATER && y <= WATER_TOP;
+      changeBlock([x, y, z], sea ? WATER : 0, true);
+    }
+    sound("splash", player.pos);
+    if (!survival) say(found.block === WATER ? "Splash! You scooped up some water." : "Careful, that's hot! You scooped up some lava.");
+    return swapBucket(key, found.block === WATER ? "waterbucket" : "lavabucket");
+  }
+  if (!target) return say("Point at a block to pour it out.");
+  const [x, top, z] = target.cell.map((c, i) => c + target.normal[i]), empty = y => world.inside(x, y, z) && (world.get(x, y, z) === 0 || !!BLOCKS[world.get(x, y, z)]?.plant);
+  if (!empty(top)) return;
+  let hissed = false;
+  for (let y = top; y > 0 && empty(y); y--) { // it falls to the ground
+    // Where water and lava meet, they turn into rock.
+    const meets = SIDES.some(([a, b, c]) => world.get(x + a, y + b, z + c) === (pours === WATER ? LAVA : WATER));
+    hissed ||= meets;
+    changeBlock([x, y, z], meets ? BLACK_ROCK : pours);
+  }
+  sound(hissed || pours === LAVA ? "fire" : "splash", player.pos);
+  if (hissed) {
+    effects.puff([x + 0.5, top + 0.5, z + 0.5], 0xd8dce0, 24, 2, 0.2, 1.4);
+    say("Tssss! Water and lava turned into volcanic rock.");
+  }
+  swapBucket(key, "bucket");
 }
 
 // ---------- Spawn eggs ----------
@@ -850,7 +1053,7 @@ function hatch({ species, type, enemy }, cell) {
 function act(button) {
   aim();
   if (button === "place") place();
-  else if (button === 0 && !survival && !weaponInHand() && target && !BLOCKS[target.block].unbreakable) changeBlock(target.cell, 0);
+  else if (button === 0 && !survival && !weaponInHand() && target && !BLOCKS[target.block].unbreakable) edit(target.cell, 0);
   aim();
 }
 
@@ -858,11 +1061,11 @@ function act(button) {
 const SLOTS = 10;
 const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => (i < 15 || b >= FRIDGE) && !BLOCKS[b]?.hidden);
 const ICONS = Object.fromEntries(PLACEABLE.map(b => [b, BLOCKS[b].shape ? shapeImage(sheet, BLOCKS[b].shape) : tileImage(sheet, BLOCKS[b].tiles[1])]));
-for (const [key, w] of Object.entries(WEAPONS)) ICONS[key] = partsImage(w.parts, w.gun);
+for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e][enemy] })) };
 const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
-const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key];
+const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
 const icon = key => (ICONS[key] ??= EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
 const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
 const covered = new Map(); // slot -> what was there before a vehicle
@@ -872,7 +1075,7 @@ function saveBar() {
 let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block, weapon, egg or vehicle in each slot
 try {
   const saved = JSON.parse(localStorage.getItem("jcraft-bar"));
-  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b) || RIDES[b])) bar = saved;
+  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b) || RIDES[b] || BUCKETS[b])) bar = saved;
 } catch { /* use the default */ }
 const counts = [];
 for (let i = 0; i < SLOTS; i++) {
@@ -895,7 +1098,7 @@ function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
   const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
   const rides = Object.keys(RIDES).filter(owned);
-  const lists = { vehicles: rides, all: [...rides, ...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM), plants: wild, eggs: [...EGGS.keys()],
+  const lists = { vehicles: rides, buckets: Object.keys(BUCKETS), all: [...rides, ...PLACEABLE, ...Object.keys(BUCKETS), ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM), plants: wild, eggs: [...EGGS.keys()],
     furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
   let blocks = lists[kind].filter(b => thing(b).name.toLowerCase().includes(find));
   if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
@@ -927,7 +1130,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : RIDES[bar[selected]] ? " · S to put down" : "");
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
 }
 select(0);
 
@@ -942,9 +1145,9 @@ function say(text) {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function drawHud() {
-  const near = driving ? null : nearbyVehicle(), carrying = inHand();
+  const near = riding() ? null : nearbyVehicle(), carrying = inHand();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
-  if (near) prompt += " · T storage";
+  if (near) prompt += `${hasCabin(near.kind) ? " · G go inside" : ""} · T storage`;
   if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
   if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
@@ -953,9 +1156,15 @@ function drawHud() {
   if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
+  if (cabin) {
+    prompt = `Inside the ${KINDS[cabin.v.kind].name} · S add things · F drive · G get out · T storage`;
+    if (target && cabin.isDoor(target.cell)) prompt = "Press T to get out";
+    else if (target && cabin.isSeat(target.cell)) prompt = "Press T to drive";
+    else if (target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
+  }
   if (driving) {
     const { air, dives, burn, gun, wings } = KINDS[driving.kind];
-    prompt = `${gun ? "Left click fire · " : ""}W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view · T storage`;
+    prompt = `${gun ? "Left click fire · " : ""}W/S drive · A/D turn${air || dives ? " · Space up · Shift down" : ""} · F get out · V ${inside ? "outside" : "inside"} view${hasCabin(driving.kind) ? " · G walk inside" : ""} · T storage`;
     if (wings && driving.grounded) prompt = "Hold W to speed up, then Space to take off · A/D turn · F get out · V view · T storage";
     prompt += ` · Condition ${Math.ceil(driving.condition / STRONG * 100)}%`;
     if (survival && burn) prompt += ` · Fuel ${Math.ceil(driving.fuel + survival.count("coal") * burn)} s`;
@@ -983,7 +1192,7 @@ function drawHud() {
 let cargoOf = null; // the vehicle whose storage is open
 const nameOf = key => ITEMS[key] ?? thing(key)?.name.toLowerCase() ?? key;
 function openCargo() {
-  cargoOf = driving ?? inHand() ?? nearbyVehicle();
+  cargoOf = riding() ?? inHand() ?? nearbyVehicle();
   if (cargoOf) leaveTo("cargo");
   else say("There's nothing to use here. Point at something like a bed, a phone or an animal, or stand next to a vehicle.");
 }
@@ -1129,9 +1338,10 @@ function drawCrafting() {
     button.setAttribute("aria-label", `${button.textContent}: ${recipe.name}`);
     button.addEventListener("click", () => {
       survival.craft(recipe);
-      if (recipe.weapon && !bar.includes(recipe.weapon)) { // put it in an empty slot, ready to use
+      const made = recipe.weapon ?? recipe.hold;
+      if (made && !bar.includes(made)) { // put it in an empty slot, ready to use
         const empty = bar.findIndex(b => !owned(b));
-        setSlot(empty < 0 ? selected : empty, recipe.weapon);
+        setSlot(empty < 0 ? selected : empty, made);
         saveBar();
         select(selected);
       }
@@ -1206,7 +1416,7 @@ function drawModels(light) {
     if (wheel) wheel.userData.rim.rotation.z = -v.steer * 1.5;
     if (turret && v === driving) turret.rotation.y = player.yaw - v.yaw;
     if (legs) walk({ legs }, Math.sin(v.walked ?? 0) * Math.min(0.6, Math.abs(v.speed) * 0.2));
-    model.visible &&= !v.gone && !(v === driving && inside);
+    model.visible &&= !v.gone && !(v === driving && inside) && v !== cabin?.v;
     if (model.visible) tint(model, Math.max(light, 0.45), v.flash > 0);
   }
 }
@@ -1449,6 +1659,8 @@ function loadMode(next) {
   vehicles = loadVehicles(world);
   covered.clear();
   flying = false;
+  driving = null;
+  closeCabin();
   lifting = null;
   guards = [];
   redstone = new Redstone(world, redstoneHooks);
@@ -1580,7 +1792,14 @@ addEventListener("keydown", e => {
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
-  if (e.code === "KeyK") {
+  if (e.code === "KeyG") {
+    const v = driving ?? nearbyVehicle();
+    if (cabin) leaveCabin();
+    else if (inHand()) say("Put it down first, with S. Then press G to go inside.");
+    else if (v) enterCabin(v);
+    else say("Stand next to a vehicle and press G to go inside.");
+  }
+  if (e.code === "KeyK" && !cabin) {
     if (lifting) pickUpVehicle();
     else if (inHand()) dropVehicle();
     else if (!driving) say(vehicles.some(v => v.carried) ? "Look at a vehicle to pick it up. The ones you have are in your inventory (B)." : "Look at a vehicle to pick it up.");
@@ -1624,7 +1843,7 @@ document.addEventListener("mousedown", e => {
   heldFor = 0;
   if (driving) return attack();
   act(held);
-  if (WEAPONS[bar[selected]]) return attack();
+  if (WEAPONS[bar[selected]] && !cabin) return attack();
   if (held === 0 && foe) army.strike(foe.enemy);
   else if (held === 0 && beast) survival.strikeBeast(animals, beast);
 });
@@ -1673,14 +1892,14 @@ const STEP = 1 / 120; // small fixed steps, so nobody falls through the floor
 let lastPlace = null; // the prehistoric land you were in
 let last = performance.now(), spare = 0, sinceSave = 0;
 function step() {
-  if (driving) drive(STEP); else stepPlayer(STEP);
+  if (driving) drive(STEP); else if (cabin) stepCabin(STEP); else stepPlayer(STEP);
   const near = ({ pos }) => Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW;
   for (const v of vehicles) if (v !== driving && !v.carried) {
     replaceVehicle(world, v, !!survival, STEP);
     if (!v.gone && near(v) && world.loaded(v.pos[0], v.pos[2])) stepVehicle(world, v, null, STEP);
   }
   for (const g of guards) if (near(g)) stepGuard(world, g, army, STEP);
-  army.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
+  army.update(STEP, running(), waterAt(EYE) && !(riding() && KINDS[riding().kind].dives), blockAt(0.1) === LAVA);
 }
 bar.forEach((block, i) => setSlot(i, block));
 let remembered = null;
@@ -1709,7 +1928,7 @@ renderer.setAnimationLoop(now => {
     reload = Math.max(0, reload - dt);
     redstone.step(dt, feet);
     battle.step(Math.min(dt, 0.05));
-    if (held === 0 && playing && (driving || WEAPONS[bar[selected]])) {
+    if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();
       if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET) survival.mine(target, dt);
       else if (survival) survival.mining = null;
@@ -1720,7 +1939,7 @@ renderer.setAnimationLoop(now => {
       } else if (beast) {
         survival.mining = null;
         survival.strikeBeast(animals, beast);
-      } else survival.mine(target, dt);
+      } else survival.mine(cabin && target && !cabin.can(target.cell) ? null : target, dt);
     } else if (held !== null && (heldFor += dt) >= REPEAT) {
       heldFor = 0;
       act(held);
@@ -1758,7 +1977,8 @@ renderer.setAnimationLoop(now => {
   effects.draw(battle.shots, playing ? dt : 0);
   drawHud();
   renderer.render(scene, camera);
+  if (cabin) renderCabin(light);
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get flying() { return flying; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get cabin() { return cabin; }, get flying() { return flying; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };

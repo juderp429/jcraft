@@ -632,9 +632,9 @@ export class World {
     const r = y >= 0 && y < H && this.region(x, z);
     if (r) r.cells[x - r.x0 + REGION * (z - r.z0 + REGION * y)] = block;
   }
-  set(x, y, z, block) {
+  set(x, y, z, block, dry = false) {
     // Water flows into a gap that opens right next to it.
-    if (block === 0 && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => this.get(x + a, y + b, z + c) === WATER)) block = WATER;
+    if (!dry && block === 0 && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => this.get(x + a, y + b, z + c) === WATER)) block = WATER;
     this.put(x, y, z, block);
     this.edits.set(this.index(x, y, z), block);
   }

@@ -98,6 +98,15 @@ export const HEROES = [
 ];
 
 const candy = (name, food, shape) => ({ name, food, thin: true, use: "Candy", shape });
+// Buckets aren't blocks: you hold them. parts: [width, height, depth, colour, x, y, z], in blocks, like the weapons.
+const pail = inside => [[0.3, 0.05, 0.3, 0x8a9096, 0, 0.02, 0], [0.34, 0.26, 0.04, 0xb8bec6, 0, 0.17, 0.15], [0.34, 0.26, 0.04, 0xc8ccd2, 0, 0.17, -0.15], [0.04, 0.26, 0.3, 0xb0b6be, 0.15, 0.17, 0], [0.04, 0.26, 0.3, 0xb0b6be, -0.15, 0.17, 0],
+  [0.03, 0.2, 0.03, 0x6a7076, 0.16, 0.38, 0], [0.03, 0.2, 0.03, 0x6a7076, -0.16, 0.38, 0], [0.35, 0.03, 0.03, 0x6a7076, 0, 0.48, 0], ...(inside ? [[0.27, 0.03, 0.27, inside, 0, 0.27, 0], [0.24, 0.05, 0.05, inside, 0, 0.32, -0.15]] : [])];
+export const BUCKETS = {
+  bucket: { name: "Empty bucket", parts: pail(null) },
+  waterbucket: { name: "Water bucket", parts: pail(0x3a80e8), pours: 13 }, // the block numbers of water and lava
+  lavabucket: { name: "Lava bucket", parts: pail(0xff7a20), pours: 20 },
+};
+
 const WHITE = 0xf8f6f0, SOFT = 0xf0c0d4;
 // A bed in any colour. The pillow is at the back.
 const bed = (frame, cover, fold, more = []) => [at(0, 0, 0, 16, 4, 16, frame), at(0.4, 4, 0.4, 15.6, 8, 15.6, WHITE), at(0, 4.5, 0, 16, 9, 10, cover), at(0, 4.6, 10, 16, 9.3, 12, fold), at(2, 8, 12, 14, 10.4, 15.4, WHITE), at(0, 4, 15.2, 16, 13, 16, frame), ...more];
