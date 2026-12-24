@@ -9,9 +9,10 @@ import { INSTRUMENTS } from "./instruments.js";
 import { THINGS } from "./things.js";
 import { GEMS, MINERALS } from "./gems.js";
 import { FOODS } from "./foods.js";
+import { SCHOOL } from "./school.js";
 
 // The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
-export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS];
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [
@@ -73,7 +74,8 @@ export const extra = name => TRAMPOLINE + EXTRAS.findIndex(b => b.name === name)
 export const SPACE_FROM = TRAMPOLINE + EXTRAS.length; // where the lists in MORE begin
 export const DOOR_TOP = SPACE_FROM + SPACE.length, INSTRUMENTS_FROM = DOOR_TOP + DOORS.length, THINGS_FROM = INSTRUMENTS_FROM + INSTRUMENTS.length, GEMS_FROM = THINGS_FROM + THINGS.length;
 export const HELIPAD = THINGS_FROM + THINGS.findIndex(b => b.pad && !b.hidden);
-export const FOODS_FROM = GEMS_FROM + GEMS.length;
+export const FOODS_FROM = GEMS_FROM + GEMS.length, SCHOOL_FROM = FOODS_FROM + FOODS.length;
+export const schoolThing = name => SCHOOL_FROM + SCHOOL.findIndex(b => b.name === name);
 // The ores in the rock: [block, how common, how high up]
 export const ORES = MINERALS.map(([, , , common, top], i) => [GEMS_FROM + i * 3, common, top]).filter(([, common]) => common);
 export const BEDS = [...BLOCKS.keys()].filter(b => BLOCKS[b]?.bed); // the first kind of bed, BED, is in furniture.js

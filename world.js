@@ -69,6 +69,7 @@ class Region {
     this.anchors = [];
     this.lakes = [];
     this.secrets = [];
+    this.schools = []; // see planSchool in settlements.js
     if (gen > 1) this.plan();
   }
   build() {
@@ -504,6 +505,10 @@ function hideGems(cells, seed) {
   }
 }
 
+const moveSchool = ({ x, z, cells, turned, boards, signs, ...s }, dx, dz) => ({ ...s, x: x + dx, z: z + dz,
+  cells: cells.map(([a, y, b, block]) => [a + dx, y, b + dz, block]), turned: turned.map(([a, y, b, way]) => [a + dx, y, b + dz, way]),
+  boards: boards.map(([a, y, b]) => [a + dx, y, b + dz]), signs: signs.map(o => ({ ...o, x: o.x + dx, z: o.z + dz })) });
+
 // Makes the region in column i, row j of the map. Everything it returns uses the whole map's coordinates, except the
 // arrays with one entry per cell or column. This is also called in the background, by mapmaker.js.
 export function makeRegion({ core, seed, i, j }) {
@@ -529,6 +534,7 @@ export function makeRegion({ core, seed, i, j }) {
     region.screens = old.screens.map(move);
     region.lakes = old.lakes.map(l => ({ ...move(l), mouth: [l.mouth[0] + rim, l.mouth[1], l.mouth[2] + rim] }));
     region.secrets = old.secrets.map(s => ({ path: s.path.map(([x, y, z]) => [x + rim, y, z + rim]) }));
+    region.schools = old.schools.map(s => moveSchool(s, rim, rim));
     plans.clear(); // it's big, and quick to plan again
   }
   hideGems(region.cells, region.seed + 5000);
@@ -537,11 +543,12 @@ export function makeRegion({ core, seed, i, j }) {
     i, j, x0, z0, cells: region.cells, zone: region.zone,
     settlements: region.settlements.map(({ cellars, ...s }) => place(s)), signs: region.signs.map(place), screens: region.screens.map(place),
     anchors: region.anchors.map(place), lakes: region.lakes.map(l => ({ ...place(l), mouth: at(l.mouth) })), secrets: region.secrets.map(s => ({ path: s.path.map(at) })),
+    schools: (region.schools ?? []).map(s => moveSchool(s, x0, z0)),
   };
 }
 
 const SOON = 150, NOW = 24, GONE = 420; // how close to a region it gets made in the background, is needed at once, and is let go
-const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets"];
+const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets", "schools"];
 
 export class World {
   constructor(mode) {
@@ -571,6 +578,8 @@ export class World {
     }
     this.turned = new Map(Array.isArray(save?.turned) ? save.turned.filter(t => Number.isInteger(t?.[0]) && [0, 1, 2, 3].includes(t[1])) : []); // cell index -> which way the furniture there faces
     this.words = new Map(Array.isArray(save?.words) ? save.words.filter(w => Number.isInteger(w?.[0]) && typeof w[1] === "string") : []); // cell index -> what's written on the sign there
+    // Where the player had built before there were schools, in squares of 4 by 4: see putSchool.
+    this.built = new Set(Array.isArray(save?.built) ? save.built : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
     this.regions = new Map(); // number -> region, only the ones near the player
     this.asked = new Set();   // being made in the background
     this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
@@ -599,11 +608,26 @@ export class World {
     this.asked.delete(key);
     if (this.regions.has(key)) return;
     this.regions.set(key, region);
+    region.schools = region.schools.filter(s => this.putSchool(region, s));
     for (const [n, block] of this.edits) {
       const x = n % this.w - region.x0, z = Math.floor(n / this.w) % this.d - region.z0;
       if (x >= 0 && z >= 0 && x < REGION && z < REGION) region.cells[x + REGION * (z + REGION * Math.floor(n / this.w / this.d))] = block;
     }
     this.changed(region, false);
+  }
+  // Schools came later than the other buildings, so one is left out if the player had already built something there.
+  putSchool(region, { x, y, z, wide, deep, cells, turned, signs }) {
+    for (let a = x >> 2; a <= x + wide - 1 >> 2; a++) for (let b = z >> 2; b <= z + deep - 1 >> 2; b++) if (this.built.has(a + b * this.w)) return false;
+    const inside = o => o.x >= x && o.x < x + wide && o.z >= z - 1 && o.z < z + deep;
+    const passage = new Set(region.secrets.flatMap(s => s.path.slice(0, 3).map(([a, , b]) => `${a},${b}`))); // keep the way down free
+    for (const [a, up, b, block] of cells) {
+      const hidden = up <= y + 2 && passage.has(`${a},${b}`);
+      if (!hidden || up > y) region.cells[a - region.x0 + REGION * (b - region.z0 + REGION * up)] = hidden ? 0 : block;
+    }
+    for (const [a, up, b, way] of turned) if (!this.edits.has(this.index(a, up, b))) this.turned.set(this.index(a, up, b), way);
+    region.signs = [...region.signs.filter(o => !inside(o)), ...signs]; // it may have taken a shop's place
+    region.screens = region.screens.filter(o => !inside(o));
+    return true;
   }
   changed(region, gone) {
     this.last = null;
@@ -706,7 +730,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], turned: [...this.turned] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], built: [...this.built], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

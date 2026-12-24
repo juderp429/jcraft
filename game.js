@@ -271,6 +271,7 @@ function meetRegions() {
     villagers.arrive(settlements);
     redstone.wake(region, REGION);
     hangBoards(region);
+    if (region.schools.length) findSigns();
     const key = i + j * (world.w / REGION);
     if (world.parked.has(key)) continue; // its vehicles are out already
     world.parked.add(key);
@@ -923,6 +924,7 @@ const signText = (cell, block) => { const n = (cabin ?? world).index(...cell); r
 function findSigns() {
   signs.clear();
   for (const [n, block] of world.edits) if (BLOCKS[block]?.sign) signs.add(n);
+  for (const { boards } of world.schools) for (const cell of boards) signs.add(world.index(...cell));
   wordsDirty = true;
 }
 function wordsPicture(text, ink, wide) { // as large as will fit, on up to four lines
@@ -967,10 +969,11 @@ function drawWords() {
     if (!sign) { signs.delete(n); continue; }
     const text = signText([x, y, z], block).trim();
     if (!text) continue;
-    const way = turnAt(place, x, y, z), box = TURNS[way][2]([sign.x, sign.y, sign.z - 0.1, sign.x + sign.w, sign.y + sign.h, sign.z - 0.1, 0]);
+    const way = turnAt(place, x, y, z), { flat } = sign; // flat: on paper that lies down
+    const box = TURNS[way][2](flat ? [sign.x, sign.y, sign.z, sign.x + sign.w, sign.y, sign.z + sign.h, 0] : [sign.x, sign.y, sign.z - 0.1, sign.x + sign.w, sign.y + sign.h, sign.z - 0.1, 0]);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sign.w / 16, sign.h / 16), new THREE.MeshBasicMaterial({ map: wordsPicture(text, sign.ink, sign.w / sign.h), transparent: true }));
     mesh.position.set(x + (box[0] + box[3]) / 32, y + (box[1] + box[4]) / 32, z + (box[2] + box[5]) / 32);
-    mesh.rotation.y = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][way];
+    mesh.rotation.set(flat ? -Math.PI / 2 : 0, [Math.PI, 0, -Math.PI / 2, Math.PI / 2][way], 0, "YXZ");
     (cabin ? cabinScene : scene).add(mesh);
     wordMeshes.push(mesh);
   }

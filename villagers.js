@@ -1,7 +1,7 @@
 // The people who live in the cities and villages. Each one picks something to do, walks there, does it for a while,
 // then picks something else. Many of them have a pet that follows them around.
 
-import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
+import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
 import { SPECIES } from "./animals.js";
 import { H } from "./world.js";
 
@@ -19,6 +19,9 @@ const AT_BLOCK = {
   [FRIDGE]: { name: "snack", doing: "looking for a snack", often: 1.5, pose: "reach", lines: ["Who finished the cheese puffs?"] },
   [BOOKSHELF]: { name: "read", doing: "reading", often: 2.5, seats: [CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR], pose: "read", with: "book", lines: ["It's a mystery. I think the penguin did it.", "Just one more chapter."] },
   [COMPUTER]: { name: "work", doing: "working at the computer", often: 2, seats: [SPIN_CHAIR, CHAIR], pose: "type", lines: ["I'm making a game about people who make games.", "Have you tried turning it off and on again?"] },
+  [schoolThing("School desk")]: { name: "study", doing: "doing schoolwork", often: 5, seats: [schoolThing("School chair")], pose: "type", lines: ["Seven times eight is... don't tell me!", "I'm writing a story about a hamster astronaut.", "Can I borrow your pencil?", "Is it recess yet?"] },
+  ...Object.fromEntries(["Classroom board", "Math board", "Spelling board"].map(name => [schoolThing(name), { name: "teach", doing: "teaching", often: 4, pose: "point", lines: ["Today's lesson: how to fold a paper airplane!", "Good morning, class! Who did their homework?", "Raise your hand if you know the answer."] }])),
+  [schoolThing("Bookshelf cart")]: { name: "library", doing: "picking a book", often: 2, pose: "read", with: "book", lines: ["Shh! This is the library."] },
   [ARCADE]: { name: "arcade", doing: "playing an arcade game", often: 3, pose: "type", lines: ["Nearly beat my best score!", "Your turn next, I promise."] },
   [CONSOLE]: { name: "console", doing: "playing a video game", often: 3, pose: "type", lines: ["Can't talk, boss fight!"] },
   [COUNTER]: { name: "shop", doing: "shopping", often: 2, pose: "reach", with: "bag", lines: ["Do you know if they have popcorn?", "I only came in for one thing. I have eleven."] },
@@ -66,7 +69,7 @@ const SEA_HAIR = [0xe0452a, 0x2fb8a8, 0x9a5ae0, 0xf070a8, 0x2a1a12, 0xf0d060, 0x
 
 const SPEED = 1.7, NEARBY = 58, STEPS = 5000; // STEPS: how many places to look at when working out a way
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKING_CHAIR]: -0.14 }; // where someone's feet would be
+const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKING_CHAIR]: -0.14, [schoolThing("School chair")]: -0.08 }; // where someone's feet would be
 
 export class Villagers {
   constructor(world) {

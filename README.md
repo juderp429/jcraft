@@ -30,6 +30,8 @@ A small 3D block-building game that runs in the browser.
 
 The map is 8,000 blocks wide, with the border 4,000 blocks from where you start. New land is made as you travel.
 It is built from areas 320 blocks wide. Each has a grassland, snow, desert and underwater city, and four villages between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
+Every city has a school, with classrooms, a lunch room and a library. There are pencils, paper you can write on (press T), desks, lockers and other school things.
+
 There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press T to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,

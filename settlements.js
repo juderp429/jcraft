@@ -1,10 +1,10 @@
 // Plans and builds the cities and villages.
 
-import { hash } from "./world.js";
+import { hash, WATER_TOP } from "./world.js";
 import { GRASS, SAND, WOOD, PLANKS, BRICK, STONE, DIRT, BUSH, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE,
   FRIDGE, OVEN, SINK, LANTERN, CHANDELIER, DRAWERS, BED, PHONE, TABLE, CHAIR, SOFA, TV, COMPUTER, BOOKSHELF, TOILET, PLANT,
   SPIN_CHAIR, TEDDY, TOY_CAR, BALL, TOY_BLOCKS, FLOWER, CACTUS, COOKING_POT, CLAY_POT, FLOOR_LAMP, RADIO, BATHTUB, CLOCK, WASHER, MICROWAVE, BIN,
-  SALTINES, PUFFS, NACHOS, RIDGED, CORN, POTATO, PRETZELS, POPCORN, COOKIES, ROCKING_CHAIR, SHOWER, CONSOLE } from "./blocks.js";
+  SALTINES, PUFFS, NACHOS, RIDGED, CORN, POTATO, PRETZELS, POPCORN, COOKIES, ROCKING_CHAIR, SHOWER, CONSOLE, BLOCKS, schoolThing } from "./blocks.js";
 
 const PITCH = 13, LOTS = 4;            // a city is 4x4 lots, each 10 wide with a 3 wide road beside it
 const CITY_HALF = (PITCH * LOTS + 3) >> 1, VILLAGE_HALF = 17;
@@ -71,6 +71,108 @@ function buildCity(world, { x, z, level, biome, cellars }, rand) {
       if (!sea) cellars.push([lx + 3, lz + 5]);
     }
   }
+  if (world.gen >= 3) planSchool(world, { x0, z0, level, sea, roof: biome === "snow" ? SNOW : CONCRETE }, tallest, special);
+}
+
+// ---------- Schools ----------
+// Each city has a school, on two ordinary lots and the road between them. It was added later than the rest, so it is kept
+// apart from the land in world.schools: World puts it in, but not where the player has already built something.
+function planSchool(world, { x0, z0, level, sea, roof }, tallest, special) {
+  let best = null;
+  for (const i of [0, 2]) for (let j = 0; j < LOTS; j++) { // the middle road is where vehicles park
+    const lots = [i, i + 1], isTower = lots.some(a => (a === 1 || a === 2) && (j === 1 || j === 2) && (a - 1) * 2 + j - 1 === tallest);
+    const kinds = lots.map(a => special.get(`${a},${j}`)).filter(Boolean);
+    if (isTower || kinds.includes("mall")) continue;
+    const cost = kinds.length * 10 + kinds.filter(k => k === "hospital").length * 5 + hash(x0 + i, z0 + j, world.seed + 61);
+    if (!best || cost < best.cost) best = { i, j, cost };
+  }
+  if (!best) return;
+  const x = x0 + best.i * PITCH + 4, z = z0 + best.j * PITCH + 4, cells = new Map(), school = { x, y: level, z, wide: 21, deep: 8, cells, turned: [], boards: [], signs: [] };
+  buildSchool({ signs: school.signs, put: (a, y, b, block, way) => {
+    cells.set([a, y, b].join(), [a, y, b, block]);
+    if (way) school.turned.push([a, y, b, way]);
+    if (BLOCKS[block]?.sign) school.boards.push([a, y, b]);
+  } }, x, level, z, { sea, roof });
+  school.cells = [...cells.values()];
+  world.schools.push(school);
+}
+
+function buildSchool(world, x, y, z, { sea, roof }) {
+  const wall = BRICK, item = schoolThing, put = (a, up, b, block, way) => world.put(x + a, y + up, z + b, typeof block === "string" ? item(block) : block, way);
+  for (let up = 9; up < 24; up++) for (let a = 0; a < 21; a++) for (let b = 0; b < 8; b++) put(a, up, b, sea && y + up <= WATER_TOP ? WATER : 0); // whatever stood here
+  fill(world, x, y, z, x + 20, y + 8, z + 7, wall);
+  for (const f of [0, 4]) {
+    fill(world, x + 1, y + f, z + 1, x + 19, y + f, z + 6, f ? PLANKS : CONCRETE);
+    fill(world, x + 1, y + f + 1, z + 1, x + 19, y + f + 3, z + 6, 0);
+    for (const a of [2, 3, 5, 6, 8, 9, 12, 14, 15, 17, 18]) fill(world, x + a, y + f + 2, z, x + a, y + f + 3, z, GLASS);
+    for (const a of [0, 20]) fill(world, x + a, y + f + 2, z + 3, x + a, y + f + 3, z + 4, GLASS);
+    for (const a of [7, 13]) { // walls between the rooms, with doorways
+      fill(world, x + a, y + f + 1, z + 1, x + a, y + f + 3, z + 6, CONCRETE);
+      fill(world, x + a, y + f + 1, z + 2, x + a, y + f + 2, z + 2, 0);
+    }
+    for (const a of [3, 10, 17]) put(a, f + 4, 3, LAMP);
+  }
+  fill(world, x, y + 8, z, x + 20, y + 8, z + 7, roof);
+  for (const a of [3, 10, 17]) put(a, 8, 3, LAMP);
+  for (const a of [10, 11]) for (const up of [1, 2]) put(a, up, 0, 0); // front doors
+  put(10, 3, 0, LAMP);
+  put(11, 3, 0, LAMP);
+  world.signs.push({ x: x + 10.5, y: y + 4.5, z, text: "SCHOOL", color: "#b5651d" });
+  // The hall: stairs, lockers and a bell
+  for (let i = 0; i < 3; i++) {
+    put(8 + i, 4, 6, 0);
+    fill(world, x + 8 + i, y + 1, z + 6, x + 8 + i, y + 1 + i, z + 6, PLANKS);
+  }
+  for (const b of [4, 5, 6]) put(12, 1, b, "Locker");
+  put(12, 2, 1, "School bell");
+  put(8, 1, 1, "Giant pencil");
+  put(12, 1, 1, BIN);
+  for (const b of [4, 5]) put(12, 5, b, "Locker");
+  put(8, 5, 1, "School desk");
+  put(8, 6, 1, "Trophy");
+  put(12, 6, 1, "Gold star chart");
+  // Two classrooms, one above the other
+  for (const [f, board] of [[0, "Math board"], [4, "Spelling board"]]) {
+    put(3, f + 2, 6, board);
+    put(1, f + 1, 6, "School desk");
+    put(1, f + 2, 6, f ? "Teacher's apple" : "World globe");
+    put(5, f + 2, 6, f ? "Alphabet poster" : "Map of the world");
+    for (const [n, a] of [1, 3, 5].entries()) {
+      put(a, f + 1, 4, "School desk");
+      put(a, f + 2, 4, [["Pencil", "Lined paper", "Notebook"], ["Crayons", "Paper", "Red pencil"]][f / 4][n]);
+      put(a, f + 1, 3, "School chair", 1);
+    }
+    put(1, f + 1, 1, "Bookshelf cart");
+    put(3, f + 1, 1, "School desk");
+    put(3, f + 2, 1, f ? "Paper airplane" : "Stack of paper");
+    put(5, f + 1, 1, "School desk");
+    put(5, f + 2, 1, f ? "Pencil cup" : "Pencil sharpener");
+  }
+  // The lunch room
+  for (const [a, block, top] of [[14, FRIDGE], [15, "School desk", "Lunch box"], [16, OVEN, COOKING_POT], [17, "School desk", PRETZELS], [18, "School desk", COOKIES], [19, SINK]]) {
+    put(a, 1, 6, block);
+    if (top) put(a, 2, 6, top);
+  }
+  for (const a of [15, 18]) {
+    put(a, 1, 3, TABLE);
+    put(a, 2, 3, a === 15 ? "Lunch box" : POPCORN);
+    put(a - 1, 1, 3, "School chair", 3);
+    put(a + 1, 1, 3, "School chair", 2);
+  }
+  put(19, 1, 1, CHEST);
+  // The library, with science at the back
+  for (const a of [14, 15, 16]) put(a, 5, 6, BOOKSHELF);
+  for (const a of [14, 15, 16]) put(a, 6, 6, BOOKSHELF);
+  put(18, 5, 6, "School desk");
+  put(18, 6, 6, "Microscope");
+  put(19, 5, 6, "School desk");
+  put(19, 6, 6, "Abacus");
+  put(15, 5, 4, "School chair", 1);
+  put(19, 5, 3, TABLE);
+  put(19, 6, 3, COMPUTER);
+  put(18, 5, 3, SPIN_CHAIR);
+  put(16, 5, 1, "Bookshelf cart");
+  put(18, 5, 1, PLANT);
 }
 
 function buildPark(world, x, y, z, biome) {
