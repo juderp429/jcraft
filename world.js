@@ -4,7 +4,7 @@
 // The map is a grid of square regions. A Region works in its own coordinates, from 0 to REGION, and is made when
 // somebody comes near it. World joins the regions together and remembers what the player changed.
 
-import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG } from "./blocks.js";
+import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG, ORES } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
 
 export const H = 48;        // world height in blocks; width and depth are world.w and world.d
@@ -479,6 +479,18 @@ function borderland(core, seed, x, z) {
   return { h: Math.max(2, h), biome };
 }
 
+// Turns some of the rock deep down into gems and metals, in small clumps.
+const COMMON = ORES.reduce((sum, [, common]) => sum + common, 0);
+function hideGems(cells, seed) {
+  for (let y = 1; y <= 13; y++) for (let z = 0; z < REGION; z++) for (let x = 0; x < REGION; x++) {
+    const n = x + REGION * (z + REGION * y);
+    if (cells[n] !== STONE || hash(x >> 1, z >> 1, seed + (y >> 1)) > 0.07 || hash(x, z, seed + 50 + y) > 0.7) continue;
+    let pick = hash(x >> 1, z >> 1, seed + 100 + (y >> 1)) * COMMON;
+    const [ore, , top] = ORES.find(([, common]) => (pick -= common) < 0) ?? ORES[0];
+    if (y <= top) cells[n] = ore;
+  }
+}
+
 // Makes the region in column i, row j of the map. Everything it returns uses the whole map's coordinates, except the
 // arrays with one entry per cell or column. This is also called in the background, by mapmaker.js.
 export function makeRegion({ core, seed, i, j }) {
@@ -506,6 +518,7 @@ export function makeRegion({ core, seed, i, j }) {
     region.secrets = old.secrets.map(s => ({ path: s.path.map(([x, y, z]) => [x + rim, y, z + rim]) }));
     plans.clear(); // it's big, and quick to plan again
   }
+  hideGems(region.cells, region.seed + 5000);
   const place = ({ x, z, ...rest }) => ({ ...rest, x: x + x0, z: z + z0 }), at = ([x, y, z]) => [x + x0, y, z + z0];
   return {
     i, j, x0, z0, cells: region.cells, zone: region.zone,
@@ -543,6 +556,8 @@ export class World {
       const i = size ? this.index(n % size + shift, Math.floor(n / size / size), Math.floor(n / size) % size + shift) : n;
       if (i < this.w * this.d * H) this.edits.set(i, block);
     }
+    this.turned = new Map(Array.isArray(save?.turned) ? save.turned.filter(t => Number.isInteger(t?.[0]) && [0, 1, 2, 3].includes(t[1])) : []); // cell index -> which way the furniture there faces
+    this.words = new Map(Array.isArray(save?.words) ? save.words.filter(w => Number.isInteger(w?.[0]) && typeof w[1] === "string") : []); // cell index -> what's written on the sign there
     this.regions = new Map(); // number -> region, only the ones near the player
     this.asked = new Set();   // being made in the background
     this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
@@ -636,6 +651,8 @@ export class World {
     // Water flows into a gap that opens right next to it.
     if (!dry && block === 0 && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => this.get(x + a, y + b, z + c) === WATER)) block = WATER;
     this.put(x, y, z, block);
+    if (block === 0 || block === WATER) this.turned.delete(this.index(x, y, z));
+    if (!BLOCKS[block]?.sign) this.words.delete(this.index(x, y, z));
     this.edits.set(this.index(x, y, z), block);
   }
   // Lowest standing height at a column that is above every block in it.
@@ -676,7 +693,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

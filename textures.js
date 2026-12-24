@@ -2,7 +2,9 @@
 // Each tile's edge colours are repeated on its left and right, so that rounding on the
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 69;
+import { MINERALS, GEM_TILES } from "./gems.js";
+
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 69 + MINERALS.length * 2;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -111,17 +113,25 @@ export function drawSheet() {
   const bulb = on => (x, y) => (rim(x, y) || x === 7 || x === 8 || y === 7 || y === 8 ? [92, 70, 48] : on ? [255, 224, 140] : [120, 76, 50]);
   fill(67, bulb(false), 10); // redstone lamp, off and on
   fill(68, bulb(true), 10);
+  MINERALS.forEach(([, color, light, , , , metal], i) => {
+    const [a, b] = [color, light].map(c => [c >> 16, (c >> 8) & 255, c & 255]), dark = a.map(v => v * 0.72);
+    const spots = [[4, 4], [11, 3], [7, 9], [13, 11], [3, 13]];
+    fill(GEM_TILES + i * 2, (x, y) => { const [d, near] = spots.map(([p, q]) => [Math.abs(x - p) + Math.abs(y - q), x - p + y - q]).sort((m, n) => m[0] - n[0])[0]; return d < 3 ? (near < 0 ? b : a) : stone; }, 12);
+    fill(GEM_TILES + i * 2 + 1, metal ? (x, y) => (rim(x, y) ? dark : x === 1 || y === 1 ? b : y % 5 === 0 ? dark : a) : (x, y) => (rim(x, y) ? dark : x + y < 11 ? b : x + y > 19 ? dark : (x - y + 16) % 6 === 0 ? b : a), 10);
+  });
   return canvas;
 }
 
 // A front view of a shaped block, for the hotbar.
 export function shapeImage(sheet, shape) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = TILE;
+  canvas.width = canvas.height = TILE * 3;
   const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(3, 3);
   // Very flat things, like blankets, are seen from above.
   if (shape.every(b => b[4] < 1.6)) shape = shape.map(([x0, , z0, x1, y1, z1, tile, color]) => [x0, 16 - z1, -y1, x1, 16 - z0, 0, tile, color]);
-  const top = Math.max(16, ...shape.map(b => b[4]));
+  const top = Math.max(16, ...shape.map(b => b[4]), ...shape.map(b => Math.max(b[3] - 8, 8 - b[0]) * 2));
   for (const [x0, y0, , x1, y1, , tile, color] of [...shape].sort((a, b) => b[2] - a[2])) if (color !== undefined) {
     const k = 16 / top;
     ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;

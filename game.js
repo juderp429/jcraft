@@ -1,6 +1,9 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { H, REGION, WATER_TOP, World } from "./world.js";
-import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, BLACK_ROCK, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra } from "./blocks.js";
+import { BLOCKS, LEAVES, WATER, LAVA, SNOW, GLASS, LAMP, CONCRETE, ROAD, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE, FRIDGE, OVEN, DRAWERS, BED, PHONE, SPIN_CHAIR, POT, PLANT, FLOWER, CACTUS, CLOCK, HEADPHONES, EARBUDS, PIANO, GUITAR, RADIO, ROCKING_CHAIR, CONSOLE, MICROWAVE, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, RED_LAMP_ON, GATE, TNT, TARGET, HEROES_FROM, BLACK_ROCK, TRAMPOLINE, DISHWASHER, COFFEE, BEDS, extra, MORE, SPACE_FROM, DOOR_TOP, INSTRUMENTS_FROM, THINGS_FROM, HELIPAD } from "./blocks.js";
+import { STUFFED, STUFFED_FROM } from "./stuffed.js";
+import { PAD_AREA } from "./things.js";
+import { INSTRUMENTS, OLD_PIANO, OLD_GUITAR, titleOf } from "./instruments.js";
 import { dustShape, HEROES, BUCKETS } from "./gadgets.js";
 import { Redstone, joins } from "./redstone.js";
 import { WEAPONS, Battle } from "./weapons.js";
@@ -13,11 +16,11 @@ import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceV
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
-import { getAudio, tunePlaying, playTune, startArcade, stopArcade } from "./fun.js";
+import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcade } from "./fun.js";
 import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
-import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, heldModel } from "./models.js";
+import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, merModel, diverModel, heldModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage, partsImage, eggImage } from "./textures.js";
 
 const $ = id => document.getElementById(id);
@@ -78,7 +81,7 @@ cabinCamera.rotation.order = "YXZ";
 
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadMode, below
-const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.shape && !b.clear ? 1 : 0));
+const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.stuffed && !b.shape && !b.clear ? 1 : 0));
 const LAMP_TILE = 17, GLOWING = [LAMP, LAVA, SCREEN, RED_LAMP_ON];
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
@@ -92,12 +95,23 @@ const TURNS = [
   [1, 0, ([a, b, c, d, e, f, t]) => [c, b, 16 - d, f, e, 16 - a, t]],
   [-1, 0, ([a, b, c, d, e, f, t]) => [16 - f, b, a, 16 - c, e, d, t]],
 ];
+// Which of the TURNS a block has: its back goes to a wall. In the open, it faces whoever put it there.
+function turnAt(place, x, y, z) {
+  const way = TURNS.findIndex(([a, b]) => OPAQUE[place.get(x + a, y, z + b)]);
+  return way >= 0 ? way : (place.turned ?? place.v?.turned)?.get(place.index(x, y, z)) ?? 0;
+}
+function faceMe(place, cell, block) {
+  if (!BLOCKS[block].shape || BLOCKS[block].still) return;
+  const dots = TURNS.map(([a, b]) => -Math.sin(player.yaw) * a - Math.cos(player.yaw) * b), way = dots.indexOf(Math.max(...dots));
+  (place.turned ?? (place.v.turned ??= new Map())).set(place.index(...cell), way);
+}
 const WHITE_DYE = new THREE.Color(1, 1, 1), dyes = {}; // plants are dyed
 function addShape(layers, shape, x, y, z) {
   const at = [x, y, z], block = world.get(x, y, z);
-  let [, , turn] = TURNS.find(([a, b]) => OPAQUE[world.get(x + a, y, z + b)]) ?? TURNS[0];
-  if (block === GATE || block === GATE + 1) { // a gate fills the gap between two walls
-    const wall = (a, b) => { const next = world.get(x + a, y, z + b); return OPAQUE[next] || next === GATE || next === GATE + 1; };
+  let [, , turn] = TURNS[turnAt(world, x, y, z)];
+  if (BLOCKS[block].still) [, , turn] = TURNS[0];
+  if (block === GATE || block === GATE + 1 || BLOCKS[block].door) { // gates and doors fill the gap between two walls
+    const wall = (a, b) => { const next = world.get(x + a, y, z + b); return OPAQUE[next] || next === GATE || next === GATE + 1 || BLOCKS[next]?.door || next === GLASS; };
     [, , turn] = !wall(1, 0) && !wall(-1, 0) && (wall(0, 1) || wall(0, -1)) ? TURNS[2] : TURNS[0];
   }
   if (block === DUST || block === DUST_ON) { // dust reaches out to what's around it
@@ -290,8 +304,20 @@ function swapBlock([x, y, z], block) {
 function blowUp(cells) {
   for (const cell of cells) changeBlock(cell, 0);
 }
+// Some things take up more than one block. Gives the other parts, which go when this one goes.
+function otherParts(place, [x, y, z], old, block) {
+  const was = BLOCKS[old], now = BLOCKS[block], list = [];
+  if (was?.door && !now?.door) list.push([[x, y + 1, z], b => BLOCKS[b]?.doorTop]);
+  if (was?.doorTop && !now?.doorTop) list.push([[x, y - 1, z], b => BLOCKS[b]?.door]);
+  if (was?.pad && !now?.pad) PAD_AREA.forEach(([i, j], n) => list.push([[x + i - was.pad[0], y, z + j - was.pad[1]], b => b === HELIPAD - 12 + n]));
+  return list.filter(([cell, fits]) => fits(place.get(...cell))).map(([cell]) => cell);
+}
 function changeBlock([x, y, z], block, dry = false) { // dry: water next to it doesn't flow in
+  const old = world.get(x, y, z);
   world.set(x, y, z, block, dry);
+  for (const cell of otherParts(world, [x, y, z], old, block)) changeBlock(cell, 0);
+  if (BLOCKS[block]?.sign) signs.add(world.index(x, y, z));
+  wordsDirty = true;
   redstone.touch([x, y, z]);
   // Neighbouring columns share faces and corner shadows at their borders.
   for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) redraw(Math.floor((x + dx) / CHUNK), Math.floor((z + dz) / CHUNK));
@@ -379,7 +405,10 @@ function stepCabin(dt) {
 // Changes a block wherever you are: in a vehicle, or in the world.
 function edit(cell, block) {
   if (!cabin) return changeBlock(cell, block);
+  const old = cabin.get(...cell);
   if (!cabin.set(cell, block)) return;
+  for (const part of otherParts(cabin, cell, old, block)) edit(part, 0);
+  wordsDirty = true;
   drawCabin();
   save();
 }
@@ -387,15 +416,26 @@ function placeInside(block) {
   if (BUCKETS[block]) return say("That would make a terrible mess in here!");
   if (RIDES[block] || EGGS.has(block)) return say("That won't fit in here.");
   if (block >= DUST && block < HEROES_FROM && block !== TARGET) return say("Redstone and TNT only work outside.");
+  if (BLOCKS[block].pad) return say("A helipad won't fit in here.");
   if (!target) return;
   const cell = target.cell.map((c, i) => c + target.normal[i]), { pos: [x, y, z], half, tall } = cabin.body;
   if (!cabin.can(cell) || cabin.get(...cell)) return;
+  const above = [cell[0], cell[1] + 1, cell[2]];
+  if (BLOCKS[block].door && (!cabin.can(above) || cabin.get(...above))) return say("A door needs two empty blocks, one on top of the other.");
   if (!BLOCKS[block].thin && cell[0] < x + half && cell[0] + 1 > x - half && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half) return;
   if (survival) {
     if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
     survival.items[block]--;
   }
+  faceMe(cabin, cell, block);
   edit(cell, block);
+  if (BLOCKS[block].door) edit(above, DOOR_TOP);
+}
+// Pointing at the top of a door is the same as pointing at the door.
+function wholeDoor(place) {
+  if (!BLOCKS[target?.block]?.doorTop) return;
+  const cell = [target.cell[0], target.cell[1] - 1, target.cell[2]], block = place.get(...cell);
+  if (BLOCKS[block]?.door) Object.assign(target, { cell, block });
 }
 function aimInside() {
   const { body, v, size } = cabin, small = v.half * 2 / (size[0] + 2), sin = Math.sin(v.yaw), cos = Math.cos(v.yaw);
@@ -411,6 +451,7 @@ function aimInside() {
   foe = pet = person = beast = lifting = null;
   target = cabin.raycast(cabinCamera.position.toArray(), cabinCamera.getWorldDirection(new THREE.Vector3()).toArray(), REACH);
   if (target) target.edit = edit;
+  wholeDoor(cabin);
   outline.visible = !!target && (cabin.can(target.cell) || cabin.isSeat(target.cell) || cabin.isDoor(target.cell));
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
@@ -658,6 +699,7 @@ function aim() {
   if (person && world.raycast(eyes, dir, Math.max(0.1, person.distance - 0.4))) person = null;
   if (person && (!pet || person.distance < pet.distance)) pet = null; else person = null;
   if (pet || person) target = null;
+  wholeDoor(world);
   beast = (survival || armed) && pet?.animal.wild && pet.distance < Math.max(3.4, armed?.reach ?? 0) + pet.animal.half ? pet.animal : null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
@@ -668,8 +710,17 @@ const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [BED]: 
   [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
 BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
 const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
-Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play a tune", [GUITAR]: "play a tune" });
-const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square", [PIANO]: "triangle", [GUITAR]: "sawtooth" };
+Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play its tune", [GUITAR]: "play its tune" });
+const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square" };
+const PLAYS = { [PIANO]: OLD_PIANO, [GUITAR]: OLD_GUITAR }; // block -> the number of an instrument
+INSTRUMENTS.forEach((_, i) => { PLAYS[INSTRUMENTS_FROM + i] = i; USES[INSTRUMENTS_FROM + i] = "play its tune"; });
+STUFFED.forEach((_, i) => { USES[STUFFED_FROM + i] = "hug it"; });
+MORE.forEach((b, i) => {
+  const [, verb] = /^Press T to ([^.]+)/.exec(b.use) ?? [];
+  if (b.door) USES[SPACE_FROM + i] = b.door === 1 ? "open the door" : "shut the door";
+  else if (b.space) USES[SPACE_FROM + i] = "learn about it";
+  else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
+});
 Object.assign(USES, { [LEVER]: "flip the lever", [LEVER_ON]: "flip the lever", [BUTTON]: "press the button", [TNT]: "light it. Then run", [DISHWASHER]: "wash the dishes", [COFFEE]: "make a coffee", [MICROWAVE]: "heat something up" });
 HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
 const CRIB = extra("Crib"), MUSIC_BOX = extra("Music box"), ALARM = extra("Alarm clock"), HORSE = extra("Rocking horse"), WARDROBE = extra("Wardrobe"), BEDROOM_FROM = extra("Blue bed");
@@ -706,6 +757,12 @@ function use(block) {
     const { hero, says } = HEROES[block - HEROES_FROM];
     return say(`${hero}: "${says}"`);
   }
+  if (PLAYS[block] !== undefined) {
+    const { name } = BLOCKS[block], tune = titleOf(PLAYS[block]);
+    if (!playInstrument(PLAYS[block])) return say("Shh. The music stops.");
+    return say(tune ? `♪ The ${name.toLowerCase()} plays ${tune}. ♫` : `♪ The ${name.toLowerCase()} plays a tune of its own. ♫`);
+  }
+  if (block >= SPACE_FROM && useMore(block)) return;
   if (block === DISHWASHER) {
     sound("splash", player.pos);
     return say("Swish, swoosh... The dishes are sparkling clean!");
@@ -776,6 +833,152 @@ function use(block) {
   leaveTo("craft");
 }
 
+const oneOf = list => list[Math.floor(Math.random() * list.length)];
+const toy = () => (Math.random() < 0.6 ? STUFFED_FROM + Math.floor(Math.random() * STUFFED.length) : oneOf(PRESENTS));
+const PRESENTS = MORE.flatMap((b, i) => (!b.hidden && b.thin && (b.space || b.group === "Instruments" || b.food || /book|poster|Snow globe|Crown|Ring$/.test(b.name)) ? [SPACE_FROM + i] : []));
+// The T key on the newest things. Returns false if there's nothing special to do.
+function useMore(block) {
+  const b = BLOCKS[block], { cell } = target, middle = cell.map(c => c + 0.5), puff = (...args) => { if (!cabin) effects.puff(...args); };
+  if (b.food || b.bed) return false;
+  if (b.stuffed) {
+    sound("squeak", player.pos);
+    say(`♥ You hug the stuffed ${b.name.slice(9)}. So soft!`);
+    return true;
+  }
+  if (b.door) {
+    const above = [cell[0], cell[1] + 1, cell[2]], place = cabin ?? world, body = cabin ? cabin.body : player, opens = b.door === 1;
+    const inWay = ({ pos: [x, y, z], half, tall }) => cell[0] < x + half && cell[0] + 1 > x - half && cell[1] < y + tall && cell[1] + 2 > y && cell[2] < z + half && cell[2] + 1 > z - half;
+    if (!opens && [body, ...(cabin ? [] : everybody())].some(inWay)) say("Something is in the way of the door.");
+    else {
+      edit(cell, block + (opens ? 1 : -1));
+      if (BLOCKS[place.get(...above)]?.doorTop || !place.get(...above)) edit(above, DOOR_TOP + (opens ? 1 : 0));
+      sound("click", player.pos);
+    }
+    return true;
+  }
+  if (b.sound) sound(b.sound, player.pos);
+  if (b.space) {
+    sound("beep", player.pos);
+    say(b.says);
+    return true;
+  }
+  if (b.does === "write") {
+    writing = { cell, block };
+    $("sign-text").value = signText(cell, block);
+    leaveTo("sign");
+    return true;
+  }
+  if (b.does === "flomp") { sound("whoosh", player.pos); say("Flomp! You sink right in."); }
+  else if (b.does === "rock") { rocking = Math.PI * 2; say("Swing... swing... so relaxing."); }
+  else if (b.does === "spin") { spinning = 2.5; say("Wheee!"); }
+  else if (b.does === "open") {
+    const inside = toy();
+    edit(cell, inside);
+    puff(middle, 0xffd84a, 24, 3, 0.1, 0.9, true);
+    sound("tada", player.pos);
+    say(`Surprise! It's a present for you: ${BLOCKS[inside].name}.`);
+  } else if (b.does === "tumble") {
+    edit(cell, SPACE_FROM + MORE.findIndex(m => m.name === "Playing cards"));
+    say("Oh no! It all fell down.");
+  } else if (b.does === "rocket") {
+    if (cabin) say("Not in here! Put it outside.");
+    else {
+      const from = [middle[0] + look.x * 0.9, cell[1] + 1.4, middle[2] + look.z * 0.9];
+      battle.fire("rocket", from, look.y < -0.1 ? [look.x * 0.98, 0.2, look.z * 0.98] : look.toArray());
+      say("Whoosh! Rocket away!");
+    }
+  } else if (b.does === "launch") {
+    const here = world;
+    ["3...", "2...", "1..."].forEach((text, i) => setTimeout(() => { say(text); sound("beep", player.pos); }, i * 800));
+    setTimeout(() => {
+      if (world !== here) return;
+      say("Blast off!");
+      sound("rocket", player.pos);
+      if (cabin) return;
+      puff([middle[0], cell[1] + 0.3, middle[2]], 0xd8d8d8, 50, 4, 0.35, 1.6);
+      for (const side of [-0.3, 0, 0.3]) battle.fire("firework", [middle[0] + side, cell[1] + 2.4, middle[2]], [side * 0.3, 1, 0]);
+    }, 2400);
+  } else {
+    if (b.does === "sparkle") { sound("lullaby", player.pos); puff([middle[0], cell[1] + 1, middle[2]], 0xffe060, 24, 2.5, 0.08, 1.2, true); }
+    if (b.does === "snow") puff([middle[0], cell[1] + 0.9, middle[2]], 0xffffff, 40, 2.5, 0.07, 1.6);
+    if (b.does === "sparks") { sound("fire", player.pos); puff([middle[0], cell[1] + 0.9, middle[2]], 0xffa030, 18, 2, 0.06, 1, true); }
+    if (!b.says) return false;
+    say(oneOf(b.says));
+  }
+  return true;
+}
+
+// ---------- Writing on signs ----------
+let writing = null; // the sign you're writing on
+const signs = new Set(); // cells in the world that have a sign you can write on
+let wordsDirty = true, wordsFrom = null, wordMeshes = [];
+const signText = (cell, block) => { const n = (cabin ?? world).index(...cell); return (cabin ? cabin.v.words?.[n] : world.words.get(n)) ?? BLOCKS[block].sign.text; };
+function findSigns() {
+  signs.clear();
+  for (const [n, block] of world.edits) if (BLOCKS[block]?.sign) signs.add(n);
+  wordsDirty = true;
+}
+function wordsPicture(text, ink, wide) { // as large as will fit, on up to four lines
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+  canvas.height = 192;
+  canvas.width = Math.round(192 * wide);
+  let lines = [], size = 150;
+  for (; size > 16; size -= 4) {
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    lines = [];
+    for (const word of text.split(/\s+/)) {
+      const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && ctx.measureText(longer).width <= canvas.width - 12) lines[lines.length - 1] = longer; else lines.push(word);
+    }
+    if (lines.length * size * 1.1 <= canvas.height && lines.every(line => ctx.measureText(line).width <= canvas.width - 12)) break;
+  }
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.1));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+function drawWords() {
+  const { pos } = player, place = cabin ?? world;
+  if (!wordsDirty && wordsFrom.place === place && Math.hypot(pos[0] - wordsFrom.x, pos[2] - wordsFrom.z) < 12) return;
+  wordsDirty = false;
+  wordsFrom = { place, x: pos[0], z: pos[2] };
+  for (const mesh of wordMeshes) {
+    mesh.parent.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.map.dispose();
+    mesh.material.dispose();
+  }
+  wordMeshes = [];
+  const list = cabin ? [...cabin.cells.keys()].filter(n => BLOCKS[cabin.cells[n]]?.sign) : [...signs];
+  for (const n of list) {
+    const x = n % place.w, z = Math.floor(n / place.w) % place.d, y = Math.floor(n / place.w / place.d);
+    if (!cabin && Math.hypot(x - pos[0], z - pos[2]) > 60) continue;
+    const block = place.get(x, y, z), { sign } = BLOCKS[block] ?? {};
+    if (!sign) { signs.delete(n); continue; }
+    const text = signText([x, y, z], block).trim();
+    if (!text) continue;
+    const way = turnAt(place, x, y, z), box = TURNS[way][2]([sign.x, sign.y, sign.z - 0.1, sign.x + sign.w, sign.y + sign.h, sign.z - 0.1, 0]);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sign.w / 16, sign.h / 16), new THREE.MeshBasicMaterial({ map: wordsPicture(text, sign.ink, sign.w / sign.h), transparent: true }));
+    mesh.position.set(x + (box[0] + box[3]) / 32, y + (box[1] + box[4]) / 32, z + (box[2] + box[5]) / 32);
+    mesh.rotation.y = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][way];
+    (cabin ? cabinScene : scene).add(mesh);
+    wordMeshes.push(mesh);
+  }
+}
+$("sign-text").addEventListener("input", () => {
+  if (!writing) return;
+  const n = (cabin ?? world).index(...writing.cell), text = $("sign-text").value;
+  if (cabin) (cabin.v.words ??= {})[n] = text; else world.words.set(n, text);
+  wordsDirty = true;
+});
+$("sign-text").addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); save(); play(); }
+});
+
 const PET_WORDS = { quad: "loves it", bird: "ruffles its feathers", fish: "swims in a circle", bug: "tickles your hand", theropod: "roars happily", primate: "gives you a high five", snake: "says hisss", flop: "blinks at you" };
 // The T key: pet the animal, or use the thing, that you're pointing at. Otherwise open the nearest vehicle's storage.
 function useThing() {
@@ -806,11 +1009,20 @@ function place() {
     && cell[1] < y + tall && cell[1] + 1 > y && cell[2] < z + half && cell[2] + 1 > z - half;
   if (overlaps(player) || army.enemies.some(overlaps) || villagers.list.some(overlaps)) return;
   if (EGGS.has(block)) return hatch(EGGS.get(block), cell);
+  const free = (x, y, z) => world.inside(x, y, z) && [0, WATER].includes(world.get(x, y, z));
+  if (BLOCKS[block].door && !free(cell[0], cell[1] + 1, cell[2])) return say("A door needs two empty blocks, one on top of the other.");
+  if (block === HELIPAD && !PAD_AREA.every(([i, j]) => free(cell[0] + i, cell[1], cell[2] + j) && world.solid(cell[0] + i, cell[1] - 1, cell[2] + j))) {
+    held = null;
+    return say("A helipad needs flat, empty ground, five blocks wide.");
+  }
   if (survival) {
     if (!survival.count(block)) return say(`You have no ${BLOCKS[block].name.toLowerCase()}.`);
     survival.items[block]--;
   }
+  faceMe(world, cell, block);
   changeBlock(cell, block);
+  if (BLOCKS[block].door) changeBlock([cell[0], cell[1] + 1, cell[2]], DOOR_TOP);
+  if (block === HELIPAD) PAD_AREA.forEach(([i, j], n) => { if (i || j) changeBlock([cell[0] + i, cell[1], cell[2] + j], HELIPAD - 12 + n); });
 }
 
 // ---------- Weapons ----------
@@ -861,7 +1073,11 @@ function attack() { // called while the left button is held
     swing = 1;
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw), muzzle = eyes.map((e, i) => e + dir[i] * 0.5 + (i === 0 ? cos * 0.25 : i === 2 ? -sin * 0.25 : -0.15));
     const from = world.solid(...muzzle.map(Math.floor)) ? eyes : muzzle;
-    battle.fire(w.fires, from, aimFrom(from, 0), { harm: w.harm, parts: w.parts, push: w.push });
+    const ahead = aimFrom(from, 0);
+    for (let i = 0; i < (w.pellets ?? 1); i++) {
+      const way = w.spread ? ahead.map(a => a + (Math.random() + Math.random() - 1) * w.spread) : ahead;
+      battle.fire(w.fires, from, way, { harm: w.harm, parts: w.parts, push: w.push });
+    }
     if (survival && w.once) survival.items[key]--;
     return;
   }
@@ -1059,14 +1275,15 @@ function act(button) {
 
 // ---------- Hotbar ----------
 const SLOTS = 10;
-const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => (i < 15 || b >= FRIDGE) && !BLOCKS[b]?.hidden);
-const ICONS = Object.fromEntries(PLACEABLE.map(b => [b, BLOCKS[b].shape ? shapeImage(sheet, BLOCKS[b].shape) : tileImage(sheet, BLOCKS[b].tiles[1])]));
+const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => i < 15 || b >= FRIDGE && BLOCKS[b] && !BLOCKS[b].hidden);
+const ICONS = {}; // each is made when it's first needed
+const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e][enemy] })) };
 const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
-const icon = key => (ICONS[key] ??= EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
+const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
 const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
 const covered = new Map(); // slot -> what was there before a vehicle
 function saveBar() {
@@ -1098,9 +1315,10 @@ function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
   const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
   const rides = Object.keys(RIDES).filter(owned);
-  const lists = { vehicles: rides, buckets: Object.keys(BUCKETS), all: [...rides, ...PLACEABLE, ...Object.keys(BUCKETS), ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM), plants: wild, eggs: [...EGGS.keys()],
-    furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
-  let blocks = lists[kind].filter(b => thing(b).name.toLowerCase().includes(find));
+  const lists = { vehicles: rides, buckets: Object.keys(BUCKETS), all: [...rides, ...PLACEABLE, ...Object.keys(BUCKETS), ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE || BLOCKS[b].space), bedroom: PLACEABLE.filter(b => [DRAWERS, BED].includes(b) || b >= BEDROOM_FROM && b < SPACE_FROM || BLOCKS[b].bed), plants: wild, eggs: [...EGGS.keys()],
+    furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE && b < SPACE_FROM || BLOCKS[b].group === "Furniture"), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
+  const named = b => `${thing(b).name} ${thing(b).kind ?? ""}`.toLowerCase().includes(find);
+  let blocks = (lists[kind] ?? PLACEABLE.filter(b => BLOCKS[b].group === kind)).filter(named);
   if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
   const more = blocks.length - 200;
   blocks = blocks.slice(0, 200);
@@ -1324,8 +1542,9 @@ function drawCrafting() {
   $("craft-title").textContent = store ? "Store" : "Crafting";
   $("craft-search").hidden = store;
   const find = $("craft-find").value.trim().toLowerCase(), kind = $("craft-kind").value;
-  const shown = store ? crafting : crafting.filter(r => (find ? r.name.toLowerCase().includes(find) : (r.group ?? GROUPS[0]) === kind));
-  $("recipes").replaceChildren(...shown.map(recipe => {
+  const shown = store ? crafting : crafting.filter(r => (find ? `${r.name} ${r.kind ?? ""}`.toLowerCase().includes(find) : (r.group ?? GROUPS[0]) === kind));
+  $("recipe-more").textContent = shown.length > 150 ? `And ${(shown.length - 150).toLocaleString("en")} more. Search to find them.` : "";
+  $("recipes").replaceChildren(...shown.slice(0, 150).map(recipe => {
     const row = document.createElement("li"), text = document.createElement("div"), name = document.createElement("strong");
     const use = document.createElement("small"), cost = document.createElement("small"), button = document.createElement("button");
     name.textContent = recipe.name;
@@ -1452,6 +1671,31 @@ function drawAnimals(light) {
 }
 
 const people = new Map(); // villager -> { model, pet, act, held, screen }
+// Merfolk and divers. They lie flat to swim and stay upright to do things.
+function drawSwimmer(v, model, pose) {
+  const { arms, head, legs, tail } = model.userData, t = v.clock, going = pose === "walk", beat = Math.sin(t * (going ? 8 : 2.4));
+  v.flat = (v.flat ?? 0) + ((going ? 1 : 0) - (v.flat ?? 0)) * 0.08;
+  const lean = v.flat * 1.25, up = 0.95; // turn around the middle, not the feet
+  model.rotation.set(-lean, v.yaw, 0, "YXZ");
+  model.position.y += up - Math.cos(lean) * up + Math.sin(t * 1.5) * 0.08 * (1 - v.flat);
+  model.position.x += Math.sin(v.yaw) * Math.sin(lean) * up;
+  model.position.z += Math.cos(v.yaw) * Math.sin(lean) * up;
+  head.rotation.x = lean * 0.7;
+  let left = 0.35 + beat * 0.25, right = 0.35 - beat * 0.25, out = 0.35;
+  if (going) { left = 2.6; right = 2.6; out = 0.15 + (1 + Math.sin(t * 4)) * 0.6; }
+  else if (pose === "wave") { right = 2.6; out = 0.3 + (1 + Math.sin(t * 7)) * 0.25; }
+  else if (pose === "dig") { left = 1 + Math.sin(t * 6) * 0.4; right = 1 - Math.sin(t * 6) * 0.4; model.rotation.x -= 0.35; }
+  else if (pose === "pour" || pose === "brush" || pose === "kneel" || pose === "point") right = 1.25 + Math.sin(t * 3) * 0.3;
+  else if (pose === "throw") right = 0.4 + Math.max(0, Math.sin(t * 2)) * 2.3;
+  else if (pose === "chat") { right = Math.max(0, Math.sin(t * 2.6)) * 0.9; left = Math.max(0, Math.sin(t * 1.9)) * 0.6; }
+  else if (pose === "sing") { left = right = 1.7 + Math.sin(t * 2) * 0.4; out = 0.7; model.rotation.y += Math.sin(t) * 0.4; }
+  else if (pose === "twirl") { left = right = 2.8; model.rotation.y += t * 4; model.position.y += Math.sin(t * 2) * 0.2; }
+  else if (pose === "float") { model.rotation.x = 1.35; model.position.z -= Math.cos(v.yaw) * 0.9; model.position.x -= Math.sin(v.yaw) * 0.9; model.position.y += 0.7; left = right = 0.5; }
+  arms[0].rotation.set(left, 0, -out);
+  arms[1].rotation.set(right, 0, out);
+  if (tail) tail.forEach((part, i) => { part.rotation.x = Math.sin(t * (going ? 8 : 2.4) - i * 0.9) * (going ? 0.3 : 0.16); });
+  else legs.forEach((leg, i) => { leg.rotation.x = (i ? 1 : -1) * beat * (going ? 0.45 : 0.25); });
+}
 const SITTING = ["still", "read", "type"];
 function drawVillagers(light) {
   const shown = new Set(villagers.list), bright = Math.max(light, 0.5);
@@ -1466,7 +1710,7 @@ function drawVillagers(light) {
   for (const v of villagers.list) {
     let look = people.get(v);
     if (!look) {
-      look = { model: villagerModel(v.looks), pet: v.pet && animalModel(v.pet.type), act: undefined, held: null, screen: new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.64), new THREE.MeshBasicMaterial({ map: theater.picture })) };
+      look = { model: v.swims ? (v.looks.tail ? merModel : diverModel)(v.looks) : villagerModel(v.looks), pet: v.pet && animalModel(v.pet.type), act: undefined, held: null, screen: new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.64), new THREE.MeshBasicMaterial({ map: theater.picture })) };
       people.set(v, look);
       scene.add(look.model, look.screen);
       if (look.pet) scene.add(look.pet);
@@ -1491,9 +1735,11 @@ function drawVillagers(light) {
     model.position.set(...v.pos);
     model.rotation.set(0, v.yaw, 0);
     head.rotation.set(0, 0, 0);
+    if (v.swims) { drawSwimmer(v, model, pose); tint(model, bright, false); }
     let left = 0, right = 0, step = 0;
-    for (const arm of arms) arm.rotation.z = 0;
-    if (pose === "walk") { step = Math.sin(v.walked) * 0.6; left = -step; right = step; }
+    for (const arm of v.swims ? [] : arms) arm.rotation.z = 0;
+    if (v.swims) { /* drawn above */ }
+    else if (pose === "walk") { step = Math.sin(v.walked) * 0.6; left = -step; right = step; }
     else if (pose === "read") { left = right = 1.15; head.rotation.x = -0.35; }
     else if (pose === "type") { left = 1.2 + Math.sin(t * 11) * 0.12; right = 1.2 + Math.sin(t * 13 + 1) * 0.12; }
     else if (pose === "stir") { right = 1.2 + Math.sin(t * 5) * 0.25; left = 0.5; arms[1].rotation.z = Math.cos(t * 5) * 0.25; }
@@ -1510,6 +1756,7 @@ function drawVillagers(light) {
     else if (pose === "stretch") { const up = (1 + Math.sin(t * 5)) / 2; for (const [i, arm] of arms.entries()) arm.rotation.z = (i ? 1 : -1) * (0.2 + up * 2.5); model.position.y += up * 0.18; }
     else if (pose === "chat") { right = Math.max(0, Math.sin(t * 2.6 + v.half)) * 0.9; left = Math.max(0, Math.sin(t * 1.9)) * 0.6; head.rotation.x = Math.sin(t * 3) * 0.08; }
     else head.rotation.y = Math.sin(t * 0.7) * 0.25;
+    if (!v.swims) {
     if (v.act?.with === "popcorn") { right = 1; left = Math.sin(t * 2) > 0.3 ? 1.9 : 0.9; }
     legs[0].rotation.x = sits ? 1.5 : step;
     legs[1].rotation.x = sits ? 1.5 : -step;
@@ -1523,6 +1770,7 @@ function drawVillagers(light) {
       model.position.z -= 1.1;
     }
     tint(model, bright, false);
+    }
     if (!pet) continue;
     pet.position.set(...v.pet.pos);
     if (v.act?.name === "pet") pet.position.y += Math.abs(Math.sin(t * (v.act.pose === "throw" ? 5 : 3))) * (v.act.pose === "throw" ? 0.35 : 0.06);
@@ -1669,6 +1917,7 @@ function loadMode(next) {
   pep = reload = 0;
   animals = new Animals(world);
   villagers = new Villagers(world);
+  findSigns();
   meetRegions();
   buildWaiting(300);
   person = null;
@@ -1713,7 +1962,7 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["menu", "craft", "dead", "arcade", "blocks", "cargo", "guide"];
+const SCREENS = ["menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign"];
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
 function show(screen) { for (const id of SCREENS) $(id).hidden = id !== screen; }
@@ -1972,6 +2221,7 @@ renderer.setAnimationLoop(now => {
   drawModels(light);
   drawAnimals(light);
   drawVillagers(light);
+  drawWords();
   drawCockpit(light);
   drawHand(light, dt);
   effects.draw(battle.shots, playing ? dt : 0);

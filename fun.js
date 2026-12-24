@@ -1,9 +1,27 @@
 // Things to do in town: instruments and the arcade game.
 
+import { Player } from "./instruments.js";
+
 // ---------- Instruments, radios and headphones ----------
 let audio = null, tuneEnds = 0;
 export const getAudio = () => (audio ??= new AudioContext());
 const MELODY = [0, 4, 7, 12, 7, 4, 5, 9, 12, 17, 12, 9, 7, 11, 14, 19, 14, 11, 12, null, 7, null, 12]; // steps above middle C
+let player = null, playing = -1; // the instrument that's playing
+// Plays instrument number i, or stops it if it's the one that's playing. Returns whether it plays now.
+export function playInstrument(i) {
+  getAudio();
+  audio.resume();
+  const stop = playing === i && tunePlaying();
+  player?.stop();
+  player = null;
+  tuneEnds = 0;
+  if (stop) return false;
+  player = new Player(audio, audio.destination);
+  playing = i;
+  const start = audio.currentTime + 0.08;
+  tuneEnds = start + player.play(i, start);
+  return true;
+}
 export function playTune(sound) {
   getAudio();
   audio.resume();

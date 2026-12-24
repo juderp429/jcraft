@@ -110,7 +110,7 @@
       <dt>Left click</dt><dd class="needs-creative">Break a block, or use a weapon</dd><dd class="needs-survival">Hold to mine, click to fight or use a weapon</dd>
       <dt>S</dt><dd>Place a block or a vehicle, hatch a spawn egg, or reverse a vehicle</dd>
       <dt>K</dt><dd>Pick up the vehicle you're looking at and keep it in your inventory</dd>
-      <dt>T</dt><dd>Use or open what you're pointing at, pet an animal, or open a vehicle's storage</dd>
+      <dt>T</dt><dd>Use or open what you're pointing at (doors, presents, instruments, signs), pet an animal, or open a vehicle's storage</dd>
       <dt>0–9 or wheel</dt><dd>Choose a block</dd>
       <dt class="needs-creative">R</dt><dd class="needs-creative">Return to the start</dd>
       <dt class="needs-survival">C</dt><dd class="needs-survival">Craft</dd>
@@ -130,11 +130,12 @@
     <h2 id="craft-title">Crafting</h2>
     <div id="craft-search" class="find"><label>Kind <select id="craft-kind"></select></label><label>Search <input type="search" id="craft-find" placeholder="For example: sword"></label></div>
     <ul id="recipes"></ul>
+    <p id="recipe-more"></p>
     <button class="play">Back to the game (C)</button>
   </div></div>
   <div id="blocks" class="screen" hidden><div class="panel wide">
     <h2>Inventory</h2>
-    <div class="find"><label>Kind <select id="block-kind"><option value="all">Everything</option><option value="vehicles">Your vehicles</option><option value="weapons">Weapons</option><option value="buckets">Buckets</option><option value="redstone">Redstone and TNT</option><option value="eggs">Spawn eggs</option><option value="figurines">Figurines</option><option value="bedroom">Bedroom</option><option value="furniture">Furniture, food and toys</option><option value="plants">Plants</option><option value="blocks">Building blocks</option></select></label>
+    <div class="find"><label>Kind <select id="block-kind"><option value="all">Everything</option><option value="vehicles">Your vehicles</option><option value="weapons">Weapons</option><option value="buckets">Buckets</option><option value="redstone">Redstone and TNT</option><option value="eggs">Spawn eggs</option><option value="figurines">Figurines</option><option value="Instruments">Instruments</option><option value="Stuffed animals">Stuffed animals</option><option value="Doors">Doors</option><option value="Gems and metals">Gems and metals</option><option value="bedroom">Bedroom</option><option value="furniture">Furniture, food and toys</option><option value="plants">Plants</option><option value="blocks">Building blocks</option></select></label>
       <label>Search <input type="search" id="block-find" placeholder="For example: tulip"></label></div>
     <div id="picker"></div>
     <p id="block-more"></p>
@@ -147,6 +148,11 @@
     <label class="tick"><input type="checkbox" id="get-egg"> Give me a spawn egg instead of bringing the animal to me</label>
     <div id="animal-list"></div>
     <button class="play">Back to the game (N)</button>
+  </div></div>
+  <div id="sign" class="screen" hidden><div class="panel">
+    <h2>Write on the sign</h2>
+    <div class="find"><label>Your words <input id="sign-text" maxlength="60" autocomplete="off"></label></div>
+    <button class="play">Done</button>
   </div></div>
   <div id="cargo" class="screen" hidden><div class="panel wide">
     <h2 id="cargo-title"></h2>

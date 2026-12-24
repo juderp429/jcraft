@@ -3,6 +3,7 @@
 
 import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
 import { SPECIES } from "./animals.js";
+import { H } from "./world.js";
 
 const NAMES = "Mia Leo Zoe Max Ruby Finn Ivy Omar Luna Kai Nora Theo Aisha Sam Priya Hugo Yuki Ella Mateo Rosa Jin Clara Dev Freya Noah Amara Otis Lily Ravi Hana Felix Sofia Eli Maya Arlo Nina Tariq June Milo Dara".split(" ");
 const PETS = { Dog: ["Labrador retriever", "Beagle", "Siberian husky", "Poodle", "Dalmatian"], Cat: ["Orange tabby", "Black cat", "Calico", "Tuxedo cat"], Rabbit: ["Lop rabbit", "White rabbit"], Chicken: ["Silkie"], Duck: ["Pekin duck"], Goat: ["Pygmy goat"], Pig: ["Potbelly pig"] };
@@ -46,6 +47,23 @@ const OUTSIDE = [
 const CHAT = { name: "chat", doing: "chatting", often: 4, pose: "chat", lines: ["We were just talking about you! Nice things, I promise.", "Did you know there are secret entrances to the lava lakes?"] };
 const WALKING = ["Hi! I can't stop, I'm on my way somewhere.", "Hello, neighbor!", "Nice weather for a walk."];
 
+// What the people of the underwater cities do, out in the water. `floor` things are done on the sea floor.
+const CHAT_SEA = { name: "chat", doing: "chatting", often: 4, pose: "chat", lines: ["Blub blub blub. Oh sorry, I mean hello!", "Did you hear? The octopus got eight new shoes."] };
+const IN_SEA = [
+  { name: "treasure", doing: "digging for treasure", often: 3, floor: true, pose: "dig", with: "spade", lines: ["X marks the spot! Well... one of the spots.", "I found a boot. Another boot. We're nearly a pair!"] },
+  { name: "shells", doing: "collecting shells", often: 3, floor: true, pose: "pour", with: "shell", lines: ["Listen! If you hold it to your ear, you can hear... traffic.", "This one's a beauty."] },
+  { name: "weeds", doing: "looking after the sea garden", often: 2, floor: true, pose: "pour", lines: ["I never have to water my garden!"] },
+  { name: "photo", doing: "taking photos of fish", often: 2, pose: "point", with: "camera", lines: ["Say cheese! ...Fish never say cheese.", "I'm trying to get a photo of a barreleye."] },
+  { name: "sing", doing: "singing", often: 2, pose: "sing", lines: ["La la la... blub blub blub!", "The whales taught me this one."] },
+  { name: "twirl", doing: "twirling", often: 1.5, pose: "twirl", lines: ["Wheee! I'm a whirlpool!"] },
+  { name: "wave", doing: "waving at everyone", often: 1.5, pose: "wave", lines: ["Hello up there! Hello down here!", "Welcome to our city under the sea!"] },
+  { name: "sleep", doing: "napping on the current", often: 0.5, pose: "float", lines: ["Zzz... blub... zzz..."] },
+];
+const SEA_PETS = { "Reef fish": ["Clownfish", "Blue tang", "Yellow tang"], "Sea turtle": ["Green sea turtle", "Hawksbill turtle"], Octopus: ["Common octopus"], Dolphin: ["Bottlenose dolphin"] };
+const SWIMMING = ["Blub! I'm off to see a friend.", "Lovely current today.", "Mind the jellyfish!"];
+const TAILS = [[0x1fa8a0, 0x7fe0c8], [0x7a4ad0, 0xc8a0f8], [0xe0508a, 0xf8b0c8], [0x2f78d8, 0x90d0f8], [0xe8862a, 0xf8d070], [0x3fa850, 0xb0e870]];
+const SEA_HAIR = [0xe0452a, 0x2fb8a8, 0x9a5ae0, 0xf070a8, 0x2a1a12, 0xf0d060, 0x3a70d8];
+
 const SPEED = 1.7, NEARBY = 58, STEPS = 5000; // STEPS: how many places to look at when working out a way
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKING_CHAIR]: -0.14 }; // where someone's feet would be
@@ -60,8 +78,10 @@ export class Villagers {
   leave(towns) { this.towns = this.towns.filter(home => !towns.includes(home.town)); }
 
   // Can someone stand with their feet in this cell?
-  free(x, y, z) {
+  // Swimmers need two cells of water instead.
+  free(x, y, z, swims) {
     const { world } = this, wet = b => b === WATER || b === LAVA;
+    if (swims) return world.get(x, y, z) === WATER && world.get(x, y + 1, z) === WATER;
     return world.solid(x, y - 1, z) && !world.solid(x, y, z) && !world.solid(x, y + 1, z) && !wet(world.get(x, y, z)) && !wet(world.get(x, y + 1, z));
   }
 
@@ -92,6 +112,10 @@ export class Villagers {
   }
 
   settle(home) {
+    this.settleLand(home);
+    if (home.town.biome === "ocean") this.settleSea(home);
+  }
+  settleLand(home) {
     const { town } = home, count = town.city ? 16 : 8;
     home.spots = this.explore(town);
     home.streets = []; // open places outside
@@ -111,6 +135,32 @@ export class Villagers {
     }
   }
 
+  settleSea(home) {
+    const { x, z, half, level } = home.town;
+    home.waters = [];
+    for (let y = level + 1; y < H; y++) for (let b = z - half; b <= z + half; b++) for (let a = x - half; a <= x + half; a++) if (this.free(a, y, b, true)) home.waters.push([a, y, b]);
+    if (!home.waters.length) return;
+    for (let i = 0; i < 14; i++) {
+      const [tail, fin] = pick(TAILS), mer = i % 3 !== 2, kind = i % 2 ? pick(Object.keys(SEA_PETS)) : null, breed = kind && pick(SEA_PETS[kind]);
+      const v = {
+        name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, swims: true, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
+        looks: { tail: mer ? tail : null, fin, crown: i === 0, shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(mer ? SEA_HAIR : HAIRS), long: Math.random() < 0.6 },
+        pet: kind ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n)).concat("Bubbles")), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
+      };
+      if (this.appear(v)) home.people.push(v);
+    }
+  }
+  // Something for a swimmer to do, in one of these cells of water.
+  inSea(v, cells, not) {
+    const free = cells.filter(c => !this.taken(v.home, c, v)), floors = free.filter(([x, y, z]) => this.world.solid(x, y - 1, z));
+    const acts = IN_SEA.filter(a => a.name !== not && (!a.floor || floors.length));
+    if (!free.length) return null;
+    if (v.pet && not !== "pet" && Math.random() < 0.45) return { act: pick(PET_CARE), block: null, stand: pick(free), look: null };
+    let roll = acts.reduce((n, a) => n + a.often, 0) * Math.random();
+    const act = acts.find(a => (roll -= a.often) <= 0) ?? acts[0];
+    return { act, block: null, stand: pick(act.floor ? floors : free), look: null };
+  }
+
   taken(home, stand, not) { return home.people.some(p => p !== not && p.goal && p.goal.stand.every((n, i) => n === stand[i]) || p !== not && p.goal?.seat && stand.every((n, i) => Math.floor(p.goal.seat[i] + 0.5 * (i === 1)) === n)); }
   // Two people may not share a seat or a machine, but anyone can watch the TV.
   usable(v, spot) {
@@ -122,6 +172,16 @@ export class Villagers {
   // Puts someone straight at something to do, for when they first appear or have nowhere to stand.
   appear(v, wish) {
     const { home } = v;
+    if (v.swims) {
+      const goal = home.waters.length ? this.inSea(v, home.waters.filter(c => this.free(...c, true))) : null;
+      if (!goal) return false;
+      v.goal = goal;
+      v.path = [];
+      v.pos = [goal.stand[0] + 0.5, goal.stand[1], goal.stand[2] + 0.5];
+      if (v.pet) v.pet.pos = [...v.pos];
+      this.begin(v);
+      return true;
+    }
     let choices = home.spots.filter(s => (wish ? s.act.name === wish : true) && this.usable(v, s));
     if (choices.some(s => s.seat)) choices = choices.filter(s => s.seat);
     const goal = choices.length && wish !== "pet" ? pick(choices) : home.streets.length ? this.outside(v, pick(home.streets), wish) : null;
@@ -157,8 +217,38 @@ export class Villagers {
     return { cells: queue, has: c => from.has(key(c)), to: c => { const path = []; for (let at = c; at; at = from.get(key(at))) path.unshift(at); return path; } };
   }
 
+  // The same through water, where up and down are ways to go too. It never leaves the town.
+  reachSea(start, { x, z, half }) {
+    const key = c => c.join(), from = new Map([[key(start), null]]), queue = [start];
+    for (let i = 0; i < queue.length && queue.length < STEPS; i++) {
+      const [a, b, c] = queue[i], ways = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].sort(() => Math.random() - 0.5);
+      for (const [i2, j, k] of ways) {
+        const next = [a + i2, b + j, c + k];
+        if (Math.abs(next[0] - x) > half || Math.abs(next[2] - z) > half || from.has(key(next)) || !this.free(...next, true)) continue;
+        from.set(key(next), queue[i]);
+        queue.push(next);
+      }
+    }
+    return { cells: queue, to: c => { const path = []; for (let at = c; at; at = from.get(key(at))) path.unshift(at); return path; } };
+  }
+  chooseSea(v, at) {
+    const land = this.reachSea(at, v.home.town), was = v.act?.name;
+    let goal = this.inSea(v, land.cells, was);
+    if (!goal) return this.appear(v);
+    if (was !== "chat" && Math.random() < 0.2) for (const other of v.home.people) {
+      if (other === v || !other.swims || other.path.length || !IN_SEA.includes(other.act)) continue;
+      const [x, y, z] = other.goal.stand, near = land.cells.filter(c => c[1] === y && Math.abs(c[0] - x) + Math.abs(c[2] - z) === 1);
+      if (near.length) { goal = { act: CHAT_SEA, block: null, stand: pick(near), look: other.goal.stand, friend: other }; break; }
+    }
+    v.goal = goal;
+    v.path = land.to(goal.stand).slice(1);
+    v.act = null;
+    if (!v.path.length) this.begin(v);
+  }
+
   choose(v, night) {
     const { home } = v, at = [Math.floor(v.pos[0]), Math.floor(v.pos[1] + 0.3), Math.floor(v.pos[2])];
+    if (v.swims) return this.free(...at, true) ? this.chooseSea(v, at) : this.appear(v);
     if (!this.free(...at)) return this.appear(v);
     const land = this.reach(at), was = v.act?.name, options = new Map(); // the name of the thing to do -> places for it
     for (const s of home.spots) if (s.act.name !== was && land.has(s.stand) && this.usable(v, s)) options.set(s.act.name, [...(options.get(s.act.name) ?? []), s]);
@@ -195,9 +285,9 @@ export class Villagers {
     if (seat) v.pos = [...seat];
     const aim = look ? [look[0] + 0.5, look[2] + 0.5] : null;
     if (aim && Math.hypot(aim[0] - v.pos[0], aim[1] - v.pos[2]) > 0.1) v.yaw = Math.atan2(v.pos[0] - aim[0], v.pos[2] - aim[1]);
-    if (friend && !friend.path.length && friend.act && OUTSIDE.includes(friend.act)) {
-      friend.act = CHAT;
-      friend.line = pick(CHAT.lines);
+    if (friend && !friend.path.length && friend.act && (OUTSIDE.includes(friend.act) || IN_SEA.includes(friend.act))) {
+      friend.act = v.act;
+      friend.line = pick(v.act.lines);
       friend.left = v.left;
       friend.yaw = v.yaw + Math.PI;
     }
@@ -205,7 +295,7 @@ export class Villagers {
     if (!pet) return;
     // Pets being looked after stand in front of their person. The others wait nearby.
     const near = [];
-    for (const [a, b] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (this.free(stand[0] + a, stand[1], stand[2] + b)) near.push([stand[0] + a + 0.5, stand[1], stand[2] + b + 0.5]);
+    for (const [a, b] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) if (this.free(stand[0] + a, stand[1], stand[2] + b, v.swims)) near.push([stand[0] + a + 0.5, stand[1], stand[2] + b + 0.5]);
     pet.spot = v.act.name === "pet" && near.length ? pick(near) : near.find(c => Math.hypot(c[0] - pet.pos[0], c[2] - pet.pos[2]) < 1.2) ?? near[0] ?? null;
     if (v.act.name === "pet" && pet.spot) v.yaw = Math.atan2(v.pos[0] - pet.spot[0], v.pos[2] - pet.spot[2]);
   }
@@ -223,15 +313,16 @@ export class Villagers {
         if (v.act) {
           v.left -= dt;
           if (night && v.act.name === "sleep") v.left = Math.max(v.left, 1);
-          if (!planned && (v.left <= 0 || !this.free(...v.goal.stand) || v.goal.block && AT_BLOCK[this.world.get(...v.goal.block)] !== v.act)) {
+          if (!planned && (v.left <= 0 || !this.free(...v.goal.stand, v.swims) || v.goal.block && AT_BLOCK[this.world.get(...v.goal.block)] !== v.act)) {
             planned = true;
             if (v.goal.seat) v.pos = v.goal.stand.map((n, i) => i === 1 ? n : n + 0.5); // get up first
             this.choose(v, night);
           }
-        } else if (!planned && !this.free(...v.path[0])) { // someone built in the way
+        } else if (!planned && !this.free(...v.path[0], v.swims)) { // someone built in the way
           planned = true;
           this.choose(v, night);
-        } else this.walk(v, dt);
+        } else if (v.swims) this.swim(v, dt);
+        else this.walk(v, dt);
         if (v.pet) this.follow(v, dt);
       }
     }
@@ -246,6 +337,19 @@ export class Villagers {
     }
     v.pos[1] += (y > v.pos[1] ? 1 : -1) * Math.min(Math.abs(y - v.pos[1]), dt * 4.5);
     v.walked += go * 3.6;
+    if (away - go > 0.02) return;
+    v.trail = [x + 0.5, y, z + 0.5];
+    v.path.shift();
+    if (v.path.length > 1 && v.pet) v.pet.spot = v.trail;
+    if (!v.path.length) this.begin(v);
+  }
+
+  swim(v, dt) {
+    const [x, y, z] = v.path[0], to = [x + 0.5 - v.pos[0], y - v.pos[1], z + 0.5 - v.pos[2]], away = Math.hypot(...to), go = Math.min(away, 2.1 * dt);
+    if (away > 0.01) for (let i = 0; i < 3; i++) v.pos[i] += to[i] / away * go;
+    // Look a few cells ahead, so that zigzags look like a curve.
+    const far = v.path[Math.min(4, v.path.length - 1)], dx = far[0] + 0.5 - v.pos[0], dz = far[2] + 0.5 - v.pos[2];
+    if (Math.hypot(dx, dz) > 0.3) v.yaw = turn(v.yaw, Math.atan2(-dx, -dz), dt * 3);
     if (away - go > 0.02) return;
     v.trail = [x + 0.5, y, z + 0.5];
     v.path.shift();
@@ -281,12 +385,12 @@ export class Villagers {
   }
 
   doing(v) {
-    if (!v.act) return "out for a walk";
+    if (!v.act) return v.swims ? "out for a swim" : "out for a walk";
     return v.act.name === "pet" ? `${v.act.doing} ${v.pet.name} the ${v.pet.type.name}` : v.act.doing;
   }
   talk(v) {
     if (v.act?.name === "chat" || v.act && v.act.pose !== "sleep" && !v.goal.seat && !v.goal.look && !v.pet) v.wave = 1.5;
-    return `${v.name}: "${(v.act ? v.line : pick(WALKING)).replaceAll("$P", v.pet?.name ?? "")}"`;
+    return `${v.name}: "${(v.act ? v.line : pick(v.swims ? SWIMMING : WALKING)).replaceAll("$P", v.pet?.name ?? "")}"`;
   }
 }
 

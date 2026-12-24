@@ -57,6 +57,8 @@ export function loadVehicles(world) {
         vehicle.carried = !!v.carried;
         const changes = Object.entries(v.cabin ?? {}).filter(([n, b]) => Number.isInteger(Number(n)) && (b === 0 || BLOCKS[b]));
         if (changes.length) vehicle.cabin = Object.fromEntries(changes);
+        if (v.words && typeof v.words === "object") vehicle.words = v.words; // on signs inside
+        if (Array.isArray(v.turned)) vehicle.turned = new Map(v.turned.filter(t => Number.isInteger(t?.[0]) && [0, 1, 2, 3].includes(t[1])));
         list.push(vehicle);
       }
   }
@@ -149,7 +151,7 @@ function openWater(world, x, z, room, { x0, z0 }, wide, others = []) {
   return best;
 }
 
-export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin }));
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, turned }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, turned: turned && [...turned] }));
 
 export function damageVehicle(v, amount) {
   v.condition = Math.max(0, v.condition - amount / (KINDS[v.kind].armor ?? 1));

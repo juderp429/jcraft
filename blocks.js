@@ -3,6 +3,14 @@
 import { FURNITURE } from "./furniture.js";
 import { PLANTS } from "./plants.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
+import { SPACE } from "./space.js";
+import { DOORS } from "./doors.js";
+import { INSTRUMENTS } from "./instruments.js";
+import { THINGS } from "./things.js";
+import { GEMS, MINERALS } from "./gems.js";
+
+// The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [
@@ -48,7 +56,7 @@ export const BLOCKS = [
   ...CIRCUITS,
   ...HEROES,
   ...EXTRAS,
-  // Add anything new here, at the very end, or the numbers above would change.
+  ...MORE, // new things go at the end of this list. Numbers from 5000 are for stuffed.js.
 ];
 export const GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, PLANKS = 7, BRICK = 8, BEDROCK = 9,
   COAL_ORE = 10, IRON_ORE = 11, BUSH = 12, WATER = 13, SNOW = 14, GLASS = 15, LAMP = 16, CONCRETE = 17, ROAD = 18, CHEST = 19, LAVA = 20,
@@ -61,6 +69,11 @@ export const [DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, BUTTON_ON, PLATE, PLATE_ON
 export const HEROES_FROM = MINE + 1;
 export const [TRAMPOLINE, SPOON, FORK, DISHWASHER, COFFEE, ISLAND] = EXTRAS.map((_, i) => HEROES_FROM + HEROES.length + i);
 export const extra = name => TRAMPOLINE + EXTRAS.findIndex(b => b.name === name);
+export const SPACE_FROM = TRAMPOLINE + EXTRAS.length; // where the lists in MORE begin
+export const DOOR_TOP = SPACE_FROM + SPACE.length, INSTRUMENTS_FROM = DOOR_TOP + DOORS.length, THINGS_FROM = INSTRUMENTS_FROM + INSTRUMENTS.length, GEMS_FROM = THINGS_FROM + THINGS.length;
+export const HELIPAD = THINGS_FROM + THINGS.findIndex(b => b.pad && !b.hidden);
+// The ores in the rock: [block, how common, how high up]
+export const ORES = MINERALS.map(([, , , common, top], i) => [GEMS_FROM + i * 3, common, top]).filter(([, common]) => common);
 export const BEDS = [...BLOCKS.keys()].filter(b => BLOCKS[b]?.bed); // the first kind of bed, BED, is in furniture.js
 export const EGG = PLANTS_FROM + PLANTS.findIndex(p => p.name === "Dinosaur egg");
 

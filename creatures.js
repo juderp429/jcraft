@@ -340,6 +340,24 @@ const PLANS = {
 };
 
 const cache = new Map(); // type name -> shapes, shared by every animal of that type
+// All the boxes of an animal standing still, for the stuffed ones: [x0, y0, z0, x1, y1, z1, colour]
+export function animalBoxes(type) {
+  const { boxes, limbs } = PLANS[type.plan](trait => type.traits.has(trait), type.main, type.second), out = [...boxes];
+  for (const { at: [x, y, z], axis, way, boxes: parts } of limbs) for (const [a, b, c, d, e, f, color] of parts) {
+    if (axis === "wing") { // folded down along the body
+      const xs = [way * b, way * e], ys = [-way * a, -way * d];
+      out.push([x + Math.min(...xs), y + Math.min(...ys), z + c, x + Math.max(...xs), y + Math.max(...ys), z + f, color]);
+    } else if (axis === "still") { // the arms of a starfish, in short pieces
+      const n = Math.max(1, Math.round((f - c) / 0.08)), half = Math.max((d - a) / 2, 0.03);
+      for (let i = 0; i < n; i++) {
+        const far = c + (f - c) * (i + 0.5) / n, side = (a + d) / 2, px = x + side * Math.cos(way) + far * Math.sin(way), pz = z - side * Math.sin(way) + far * Math.cos(way);
+        out.push([px - half, y + b, pz - half, px + half, y + e, pz + half, color]);
+      }
+    } else out.push([x + a, y + b, z + c, x + d, y + e, z + f, color]);
+  }
+  return out;
+}
+
 export function animalModel(type) {
   let shapes = cache.get(type.name);
   if (!shapes) {

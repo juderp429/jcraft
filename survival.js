@@ -4,7 +4,8 @@
 import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 import { WEAPON_RECIPES, WEAPONS } from "./weapons.js";
-import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE } from "./blocks.js";
+import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
+import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
 
@@ -48,6 +49,9 @@ RULES[BONE] = { mine: 1, enemy: 2 };
 FURNITURE.forEach((_, i) => { RULES[FRIDGE + i] = { mine: 0.5, enemy: 1.2 }; });
 [...CIRCUITS, ...HEROES, ...EXTRAS].forEach((b, i) => { RULES[DUST + i] = { mine: b.thin ? 0.2 : 0.5, enemy: 1.2, gives: [DUST + i - (b.off ?? 0), 1] }; });
 RULES[GATE].enemy = 5;
+// Ore gives its gem or metal, and either half of a door gives the door.
+MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2 : 0.5), pick: b.pick, enemy: b.group === "Doors" ? 3 : 1.2, gives: [SPACE_FROM + i + (b.gem === 1 ? 1 : 0) - (b.off ?? 0), 1] }; });
+STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
@@ -68,11 +72,14 @@ export const RECIPES = [
   ...[...CIRCUITS, ...HEROES, ...EXTRAS].map(({ name, use, cost, makes = 1 }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: cost && redstone(cost), gives: [DUST + i, makes],
     group: i < CIRCUITS.length ? "Redstone and TNT" : i < CIRCUITS.length + HEROES.length ? "Figurines" : "Furniture" })).filter(r => r.cost),
   ...FURNITURE.map(({ name, use, cost }, i) => ({ name, use, cost, gives: [FRIDGE + i, 1], group: "Furniture" })).filter(r => r.cost),
+  ...MORE.map(({ name, use, cost, makes = 1, hidden, made, group }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: hidden ? null : made ? { [SPACE_FROM + i - 1]: made } : cost, gives: [SPACE_FROM + i, makes], group })).filter(r => r.cost),
+  ...STUFFED.map((_, i) => BLOCKS[STUFFED_FROM + i]).map(({ name, kind, use, cost, group }, i) => ({ name, kind, use, cost, gives: [STUFFED_FROM + i, 1], group })),
 ];
-export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Furniture", "Figurines"];
+export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Furniture", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
 
 // What stores and malls trade.
-const SNACKS = [...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })), ...EXTRAS.map(({ name, food }, i) => ({ name, food, block: TRAMPOLINE + i }))].filter(s => s.food);
+const SNACKS = [...FURNITURE.map(({ name, food }, i) => ({ name, food, block: FRIDGE + i })), ...EXTRAS.map(({ name, food }, i) => ({ name, food, block: TRAMPOLINE + i })), ...MORE.map(({ name, food }, i) => ({ name, food, block: SPACE_FROM + i }))].filter(s => s.food);
+const gem = name => SPACE_FROM + MORE.findIndex(b => b.name === name);
 export const TRADES = [
   { name: "3 berries", use: "Food", cost: { coal: 1 }, gives: ["berries", 3] },
   { name: "2 coal", use: "For crafting and fuel", cost: { 3: 8 }, gives: ["coal", 2] },
@@ -80,6 +87,8 @@ export const TRADES = [
   { name: "4 iron", use: "Swap a big load of wood", cost: { 5: 30 }, gives: ["iron", 4] },
   { name: "8 bricks", use: "Slowest for enemies to break", cost: { iron: 1 }, gives: [8, 8] },
   { name: "4 lamps", use: "Bright at night", cost: { coal: 2 }, gives: [LAMP, 4] },
+  { name: "8 iron", use: "Swap a diamond", cost: { [gem("Diamond")]: 1 }, gives: ["iron", 8] },
+  ...["Emerald", "Ruby", "Sapphire", "Gold bar"].map(name => ({ name: "4 iron", use: `Swap ${name === "Emerald" ? "an" : "a"} ${name.toLowerCase()}`, cost: { [gem(name)]: 1 }, gives: ["iron", 4] })),
   ...SNACKS.map(({ name, block }) => ({ name: `2 ${name.toLowerCase()}`, use: "Snack", cost: { 3: 5 }, gives: [block, 2] })),
 ];
 const CARE_EVERY = 30; // seconds between visits to a first-aid station

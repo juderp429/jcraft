@@ -74,6 +74,7 @@ export class Cabin {
     if (!this.free(n)) return false;
     this.cells[n] = block;
     (this.v.cabin ??= {})[n] = block;
+    if (this.v.words) delete this.v.words[n];
     return true;
   }
   isSeat(cell) { return cell.every((c, i) => c === this.seat[i]); }

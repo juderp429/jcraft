@@ -13,7 +13,7 @@ A small 3D block-building game that runs in the browser.
 | Left click | Break a block |
 | S | Place a block or a vehicle, or reverse a vehicle |
 | K | Pick up the vehicle you're looking at and keep it in your inventory |
-| T | Use or open what you're pointing at, pet an animal, or open a vehicle's storage |
+| T | Use or open what you're pointing at (doors, presents, instruments, signs), talk to a person, pet an animal, or open a vehicle's storage |
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |
 | C | Craft (Survival) |
@@ -37,6 +37,7 @@ giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other preh
 Survival enemies come in three kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords) and Shadowlings.
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
+Merfolk and divers swim around the underwater cities, with pet fish, turtles, octopuses and dolphins.
 In Survival, prehistoric animals can hurt you. Hunters such as the T. rex chase you on sight. The others attack if you hit them or stand too close.
 Theaters show six 3D movies: sit close to hear the soundtrack, and press T on the screen to change the movie.
 Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
@@ -48,7 +49,7 @@ Aircraft and submarines go up with Space and down with Shift. In Survival they b
 Crashes, enemies and lava damage vehicles. A wrecked one comes back to its parking spot after 20 seconds.
 A stone guardian looks after each city and village and fights enemies that come near.
 
-There are 60 weapons to craft or pick: swords, spears, axes, bows, blasters, grenades, bombs and more. Put one on your bar with B and left click to use it.
+There are 78 weapons to craft or pick: swords, spears, axes, bows, guns, blasters, grenades, bombs and more. Put one on your bar with B and left click to use it.
 Explosions break blocks. The practice target scores your hits.
 There are also nine war machines: a tank, war buggy, rocket truck, fighter jet, bomber, attack helicopter, battleship, battle robot and catapult. Left click fires.
 
@@ -57,6 +58,12 @@ A redstone conductor is a solid block that carries power up walls. A redstone to
 
 Spawn eggs hatch any animal, or an enemy. Find them in the inventory, or tick the box in the animal guide.
 Sixteen superhero figurines, all invented for jcraft, talk when you press T.
+
+There are 120 instruments from around the world. Each has its own sound and tune: press T to play it, and again to stop.
+Home things include sofas, chairs, tables, carpets, books, computers, 23 kinds of doors, presents to open, campfires, posters, stickers, Christmas things and signs you can write on.
+There is a stuffed toy of every animal, and 53 space figurines that tell you a fact.
+Twenty gems and metals, from copper to diamond, are hidden in the rock deep underground.
+There is also a rocket turret, a rocket launch pad and a helipad.
 
 ## Modes
 
@@ -88,6 +95,9 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `effects.js`: draws sparks, smoke and shots
 - `redstone.js`: how redstone power travels
 - `gadgets.js`: redstone things, figurines, kitchen and bedroom things, and candy
+- `space.js`, `doors.js`, `things.js`, `gems.js`, `stuffed.js`: more things to build with
+- `instruments.js`: the 120 instruments, their sounds and tunes
+- `shapes.js`: helpers for making shapes out of boxes
 - `furniture.js`: shapes of beds, fridges, phones and so on
 - `music.js`: the soundtrack, made up as you play
 - `fun.js`: instruments and the arcade game
