@@ -80,7 +80,7 @@ There is also a rocket turret, a rocket launch pad and a helipad.
 - **Creative**: unlimited blocks and no enemies.
 - **Survival**: gather materials, craft with C and eat berries with E. Enemies attack every 5th night, a few more each time.
   Piles of stone, planks, coal ore and iron ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and ore gives 3 coal or iron. Berry bushes give 5 berries, and fruit and vegetables grow in patches: press T to eat one, or pick it and press E.
-  Another 32 kinds of food lie on the ground here and there, from coconuts to tacos. Press T to open a chest.
+  Another 64 kinds of food, from coconuts to tacos, lie on the ground all over the world. Press T to open a chest.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
 - **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
 

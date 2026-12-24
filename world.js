@@ -14,6 +14,10 @@ export const WATER_TOP = 14; // the sea fills everything below here, up to and i
 const wild = home => BLOCKS.flatMap((b, i) => (b?.plant?.includes(home) ? [i] : []));
 const WILD = { g: wild("g"), s: wild("s"), d: wild("d"), b: wild("b"), w: wild("w"), p: wild("p") };
 
+// Food that lies about, in every part of the world: how much of it on each kind of ground.
+const FOOD = BLOCKS.flatMap((b, i) => (b?.food ? [i] : [])), BEACH_FOOD = FOOD.filter(i => BLOCKS[i].sand);
+const FOOD_ON = { [GRASS]: 0.022, [SNOW]: 0.014, [SAND]: 0.016, [RED_ROCK]: 0.012, [BLACK_ROCK]: 0.01, [MUD]: 0.014 };
+
 // The prehistoric lands, in a ring around everything else.
 // low, hills: lowest ground and hill height. trees, plants: how thickly they grow. `beside` puts it behind that city.
 export const LANDS = [
@@ -214,7 +218,15 @@ class Region {
     if ((ground === GRASS && chance < 0.012) || (ground === SNOW && chance < 0.007)) { if (roomy) this.tree(x, h + 1, z, ground === SNOW ? "pine" : this.gen >= 4 ? this.woods(x, z) : "oak"); }
     else if (ground === SAND && h === WATER_TOP + 1 && chance < 0.015) { if (roomy) this.palm(x, h + 1, z); }
     else if (ground === GRASS && hash(x, z, seed + 4) < 0.01) this.addBush(x, z);
-    else if (this.gen >= 4) this.addPlant(x, h, z, ground);
+    else if (this.gen >= 4 && !this.addFood(x, h, z, ground)) this.addPlant(x, h, z, ground);
+  }
+
+  addFood(x, h, z, ground) {
+    const { seed } = this;
+    if (h <= WATER_TOP || hash(x, z, seed + 350) >= (FOOD_ON[ground] ?? 0) || this.get(x, h + 1, z)) return false;
+    const list = ground === SAND && h <= WATER_TOP + 2 && hash(x, z, seed + 351) < 0.5 ? BEACH_FOOD : FOOD;
+    this.put(x, h + 1, z, list[Math.floor(hash(x, z, seed + 352) * 0.9999 * list.length)]);
+    return true;
   }
 
   // Plants, trees and nests of the prehistoric lands.
@@ -234,6 +246,7 @@ class Region {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1]]) if (this.heights[x + a + this.w * (z + b)] === h) this.put(x + a, h + 1, z + b, EGG);
       return;
     }
+    if (this.addFood(x, h, z, this.get(x, h, z))) return;
     if (hash(x, z, seed + 310) > land.plants || ![0, WATER].includes(this.get(x, h + 1, z))) {
       if (land.top === undefined && hash(x, z, seed + 4) < 0.006) this.addBush(x, z);
       return;

@@ -17,7 +17,20 @@ export function cubes(from, to, paint, { size = 1, glows = false } = {}) {
       color = next;
     }
   }
-  return boxes;
+  return merged(merged(boxes, 2), 1);
+}
+// Joins boxes that touch along one direction (1: up, 2: back) and match in the others, so there is less to draw.
+function merged(boxes, along) {
+  const ends = new Map(), out = [];
+  for (const box of [...boxes].sort((a, b) => a[along] - b[along])) {
+    const key = to => box.map((v, i) => (i === along ? to : i === along + 3 ? "" : v)).join(), before = ends.get(key(box[along]));
+    if (before) {
+      ends.delete(key(box[along]));
+      before[along + 3] = box[along + 3];
+    } else out.push(box);
+    ends.set(key(box[along + 3]), before ?? box);
+  }
+  return out;
 }
 // A ball in the middle of the block. paint(x, y, z) gets places from -1 to 1.
 export const ball = (r, y, paint, options) => cubes([8 - r, y - r, 8 - r], [8 + r, y + r, 8 + r], (a, b, c) => {
