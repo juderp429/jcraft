@@ -710,7 +710,7 @@ function aim() {
 // Things you can use with T
 const USES = { [ARCADE]: "play", [COUNTER]: "shop", [FIRST_AID]: "heal", [CHEST]: "open the chest", [BED]: "sleep", [OVEN]: "craft", [PHONE]: "call", [SPIN_CHAIR]: "spin", [CLOCK]: "see the time",
   [POT]: "add a plant", [PLANT]: "change the plant", [FLOWER]: "change the plant", [CACTUS]: "empty the pot" };
-BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = "eat"; });
+BLOCKS.forEach((b, i) => { if (b?.food) USES[i] = b.meal ? `eat the ${b.meal.toLowerCase()}` : "eat"; });
 const NEXT_PLANT = { [POT]: PLANT, [PLANT]: FLOWER, [FLOWER]: CACTUS, [CACTUS]: POT };
 Object.assign(USES, { [SCREEN]: "change the movie", [ROCKING_CHAIR]: "rock", [CONSOLE]: "play", [HEADPHONES]: "listen", [EARBUDS]: "listen", [RADIO]: "listen", [PIANO]: "play its tune", [GUITAR]: "play its tune" });
 const TUNES = { [HEADPHONES]: "square", [EARBUDS]: "square", [RADIO]: "square" };
@@ -778,12 +778,12 @@ function use(block) {
     return say("Mmm, coffee! You run faster for 20 seconds.");
   }
   if (block === ARCADE || block === CONSOLE) return leaveTo("arcade");
-  const { name, food } = BLOCKS[block];
+  const { name, food, meal = name } = BLOCKS[block];
   if (food) {
     if (survival && survival.food > FULL - 1) return say("You're full.");
     edit(target.cell, 0);
-    if (survival) survival.snack({ name, food });
-    else say(`Crunch! You ate: ${name}.`);
+    if (survival) survival.snack({ name, meal, food });
+    else say(`Crunch! You ate: ${meal}.`);
     return;
   }
   if (block === SPIN_CHAIR) {
@@ -2104,7 +2104,7 @@ addEventListener("keydown", e => {
       crafting = RECIPES;
       leaveTo("craft");
     }
-    if (e.code === "KeyE") survival.eat();
+    if (e.code === "KeyE") survival.eat(bar[selected]);
   } else if (e.code === "KeyR") respawn();
 });
 addEventListener("keyup", e => {

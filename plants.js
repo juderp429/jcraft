@@ -161,8 +161,13 @@ const FORMS = {
   anemone: (l, p) => [[4, 0, 4, 12, 4, 12, l], ...[[4, 4], [7, 4], [10, 4], [4, 7], [7, 7], [10, 7], [4, 10], [7, 10], [10, 10]].flatMap(([x, z], i) => [[x + 0.4, 4, z + 0.4, x + 1.6, 8 + i % 3, z + 1.6, l], [x + 0.2, 8 + i % 3, z + 0.2, x + 1.8, 9.4 + i % 3, z + 1.8, p]])],
 };
 
+// The ones you can eat: how much hunger each fills, and what to call it once it's picked.
+const EDIBLE = { "Carrot": [4], "Lettuce": [3], "Cabbage": [3], "Corn": [5], "Pumpkin": [6], "Watermelon": [6], "Pineapple": [6], "Prickly pear": [3],
+  "Strawberry plant": [4, "Strawberries"], "Tomato plant": [4, "Tomatoes"], "Blueberry bush": [4, "Blueberries"] };
+
 export const PLANTS = LIST.trim().split("\n").map(line => {
   const [name, form, grows, leaf, flower] = line.split("|");
   // A box's last value colours the tile in.
-  return { name, plant: grows, thin: true, shape: FORMS[form](hex(leaf), hex(flower)).map(box => [...box.slice(0, 6), T, box[6]]) };
+  const [food, meal] = EDIBLE[name] ?? [];
+  return { name, plant: grows, ...(food && { food, meal: meal ?? name }), thin: true, shape: FORMS[form](hex(leaf), hex(flower)).map(box => [...box.slice(0, 6), T, box[6]]) };
 });

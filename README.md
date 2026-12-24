@@ -17,7 +17,7 @@ A small 3D block-building game that runs in the browser.
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |
 | C | Craft (Survival) |
-| E | Eat berries (Survival) |
+| E | Eat what you hold, or berries (Survival) |
 | B or I | Inventory: blocks, furniture and plants |
 | N | Animal guide: see every type and bring one to you |
 | F | Drive a vehicle, or get out |
@@ -79,7 +79,7 @@ There is also a rocket turret, a rocket launch pad and a helipad.
 
 - **Creative**: unlimited blocks and no enemies.
 - **Survival**: gather materials, craft with C and eat berries with E. Enemies attack every 5th night, a few more each time.
-  Piles of stone, planks, coal ore and iron ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and ore gives 3 coal or iron. Press T to open a chest.
+  Piles of stone, planks, coal ore and iron ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and ore gives 3 coal or iron. Berry bushes give 5 berries, and fruit and vegetables grow in patches: press T to eat one, or pick it and press E. Press T to open a chest.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
 - **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
 
