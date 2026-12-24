@@ -4,7 +4,7 @@
 import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 import { WEAPON_RECIPES, WEAPONS, SHOTS } from "./weapons.js";
-import { BLOCKS, BUSH, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
+import { BLOCKS, BUSH, GRASS, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
@@ -68,12 +68,14 @@ RULES[GATE].enemy = 5;
 // Ore gives its gem or metal, and either half of a door gives the door.
 MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2 : 0.5), pick: b.pick, enemy: b.group === "Doors" ? 3 : 1.2, gives: [SPACE_FROM + i + (b.gem === 1 ? 1 : 0) - (b.off ?? 0), 1] }; });
 STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
+const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // how many you get from ones that were there from the start
+const PILES = { every: 80, near: 9, far: 55, apart: 11, stone: 12, planks: 9 }; // piles of stone and planks on the ground: how often, where, and how many
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
 const redstone = ({ redstone: n, ...cost }) => (n ? { ...cost, [DUST]: n } : cost);
 export const RECIPES = [
-  { name: "4 planks", use: "For building and tools", cost: { 5: 1 }, gives: [7, 4] },
+  { name: "6 planks", use: "For building and tools", cost: { 5: 1 }, gives: [7, 6] },
   { name: "4 bricks", use: "Slowest for enemies to break", cost: { 3: 4, coal: 1 }, gives: [8, 4] },
   { name: "4 glass", use: "For windows and underwater rooms", cost: { 4: 4, coal: 1 }, gives: [GLASS, 4] },
   { name: "Wooden pickaxe", use: "Mines stone and coal", cost: { 7: 5 }, tool: ["pick", 1] },
@@ -126,6 +128,8 @@ export class Survival {
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
     this.spawned = this.beaten;
+    this.piles = Array.isArray(s.piles) ? s.piles.filter(p => Array.isArray(p) && p.every(Number.isFinite)) : []; // [x, z] of each pile so far
+    this.searched = s.searched?.length === 3 && s.searched.every(Number.isFinite) ? s.searched : null; // [day, x, z] when piles last appeared
     this.enemies = [];
     this.thorns = []; // { pos, yaw, age, wait }: vines grown by Thorn Witches
     this.hungerClock = this.healClock = this.hitClock = this.drownClock = this.burnClock = 0;
@@ -135,8 +139,8 @@ export class Survival {
   }
 
   toJSON() {
-    const { time, health, food, tools, items, beaten, lives } = this;
-    return { lives, time, health, food, tools, items, beaten };
+    const { time, health, food, tools, items, beaten, lives, piles, searched } = this;
+    return { lives, time, health, food, tools, items, beaten, piles, searched };
   }
 
   get day() { return Math.floor(this.time / CYCLE) + 1; }
@@ -216,7 +220,10 @@ export class Survival {
     if (this.mining.part < 1) return;
     this.mining = null;
     if (target.block === CHEST) this.openChest();
-    else this.give(...(rule.gives ?? [target.block, 1]));
+    else {
+      const [item, n] = rule.gives ?? [target.block, 1], placed = !!target.edit || this.world.edits.has(this.world.index(...target.cell));
+      this.give(item, placed ? n : NATURAL[target.block] ?? n);
+    }
     if (target.block === 6 && Math.random() < 0.08) {
       this.give("berries", 1);
       this.hooks.say("You found a berry in the leaves.");
@@ -227,7 +234,7 @@ export class Survival {
 
   openChest() {
     const roll = n => 1 + Math.floor(Math.random() * n);
-    const finds = [["iron", roll(3)], ["coal", roll(3)], ["berries", 1 + roll(3)]];
+    const finds = [["iron", roll(3)], ["coal", roll(3)], ["berries", 1 + roll(3)], [7, 5 + roll(6)], [3, 5 + roll(6)]];
     for (const [item, n] of finds) this.give(item, n);
     const snack = SNACKS[roll(SNACKS.length) - 1];
     this.give(snack.block, 1);
@@ -237,7 +244,7 @@ export class Survival {
       this.give(figure ? HEROES_FROM + hero : weapon, 1);
       extra = ` And a treasure: ${figure ? `a ${HEROES[hero].hero} figurine` : WEAPONS[weapon].name.toLowerCase()}!`;
     }
-    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : item}`).join(", ")}, ${snack.name.toLowerCase()}.${extra}`);
+    this.hooks.say(`You found ${finds.map(([item, n]) => `${n} ${item === "berries" && n === 1 ? "berry" : ITEMS[item]}`).join(", ")}, ${snack.name.toLowerCase()}.${extra}`);
   }
 
   // ---------- Damage ----------
@@ -352,6 +359,9 @@ export class Survival {
       if (this.night) this.dusk(); else this.dawn();
     }
 
+    const [day, sx, sz] = this.searched ?? [];
+    if (day !== this.day || Math.hypot(this.player.pos[0] - sx, this.player.pos[2] - sz) > PILES.every) this.scatter();
+
     this.hungerClock += dt * (running ? 1.6 : 1);
     if (this.hungerClock >= HUNGER_TIME) {
       this.hungerClock = 0;
@@ -424,6 +434,26 @@ export class Survival {
       const cell = this.world.loaded(x, z) && this.world.addBush(x, z);
       if (cell) this.hooks.changeBlock(cell, BUSH);
     }
+  }
+
+  // Leaves piles of stone and planks on open ground near you, every day and whenever you've gone somewhere new.
+  scatter() {
+    const { world, player, hooks } = this, [px, , pz] = player.pos, open = [GRASS, SAND, SNOW, RED_ROCK, BLACK_ROCK];
+    this.searched = [this.day, Math.round(px), Math.round(pz)];
+    for (const [block, many] of [[3, PILES.stone], [7, PILES.planks]]) for (let made = 0, tries = 0; made < many && tries < 400; tries++) {
+      const angle = Math.random() * Math.PI * 2, far = PILES.near + Math.random() * (PILES.far - PILES.near);
+      const x = Math.floor(px + Math.cos(angle) * far), z = Math.floor(pz + Math.sin(angle) * far);
+      if (!world.loaded(x, z) || this.piles.some(p => Math.hypot(p[0] - x, p[1] - z) < PILES.apart)) continue;
+      const cells = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => [x + a, world.surface(x + a, z + b), z + b]), y = cells[0][1];
+      // Only on flat, natural ground, never on something that was built.
+      if (!cells.every(([a, h, b]) => h === y && world.loaded(a, b) && open.includes(world.get(a, h - 1, b)) && !world.edits.has(world.index(a, h - 1, b)))) continue;
+      if ([...cells, [x, y + 1, z]].some(cell => hooks.occupied?.(cell))) continue; // a car or an animal is there
+      for (const cell of cells.slice(0, 3 + Math.floor(Math.random() * 2))) hooks.changeBlock(cell, block, true);
+      hooks.changeBlock([x, y + 1, z], block, true);
+      this.piles.push([x, z]);
+      made++;
+    }
+    this.piles.splice(0, this.piles.length - 400);
   }
 
   // ---------- Enemies ----------

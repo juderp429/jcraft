@@ -1128,6 +1128,7 @@ const battleHooks = {
   },
 };
 const foeHooks = {
+  occupied: cell => redstoneHooks.occupied(cell),
   sound, puff: (...args) => effects.puff(...args),
   shoot(name, from, dir, far) { // aims a little higher the farther away you are
     const { speed, gravity } = SHOTS[name], up = gravity * far / (2 * speed * speed);
