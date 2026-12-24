@@ -59,7 +59,7 @@ Aircraft and submarines go up with Space and down with Shift. In Survival they b
 Crashes, enemies and lava damage vehicles. A wrecked one comes back to its parking spot after 20 seconds.
 A stone guardian looks after each city and village and fights enemies that come near.
 
-There are 78 weapons to craft or pick: swords, spears, axes, bows, guns, blasters, grenades, bombs and more. Put one on your bar with B and left click to use it.
+There are 82 weapons to craft or pick: swords, spears, axes, bows, guns, BB guns, blasters, grenades, bombs and more. Put one on your bar with B and left click to use it.
 Explosions break blocks. The practice target scores your hits.
 There are also nine war machines: a tank, war buggy, rocket truck, fighter jet, bomber, attack helicopter, battleship, battle robot and catapult. Left click fires.
 

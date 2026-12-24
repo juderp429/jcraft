@@ -31,6 +31,7 @@ export const SHOTS = {
   zap: { speed: 100, gravity: 0, damage: 7, parts: [[0.08, 1.6, 0.08, 0xfff06a, 0, 0, 0], [0.2, 0.2, 0.2, 0xffffff, 0.08, 0.3, 0], [0.2, 0.2, 0.2, 0xffffff, -0.08, -0.3, 0]], glow: true, splat: 0xfff06a, effect: "stun", sound: "zap" },
   magic: { speed: 26, gravity: 0, damage: 6, parts: [[0.26, 0.26, 0.26, 0xc060ff, 0, 0, 0], [0.14, 0.4, 0.14, 0xf0d0ff, 0, 0, 0]], glow: true, splat: 0xc060ff, sound: "zap" },
   hook: { speed: 30, gravity: 6, damage: 2, parts: [[0.06, 0.3, 0.06, IRON, 0, 0, 0], [0.3, 0.06, 0.06, IRON, 0, 0.12, 0]], effect: "pull", sound: "whoosh", stick: true },
+  bb: { speed: 52, gravity: 5, damage: 2, bounce: 0.45, life: 2.5, parts: [[0.07, 0.07, 0.07, 0xe8a050, 0, 0, 0]], splat: 0xe8a050, sound: "pop" },
   // Thrown by enemies
   iceball: { speed: 17, gravity: 9, damage: 1, slow: 2, parts: [[0.34, 0.34, 0.34, 0xc8ecff, 0, 0, 0], [0.2, 0.46, 0.2, 0x8ad0f8, 0, 0, 0], [0.46, 0.2, 0.2, 0x8ad0f8, 0, 0, 0]], splat: 0xd8f4ff, sound: "whoosh" },
   web: { speed: 15, gravity: 6, damage: 0, slow: 3.5, parts: [[0.36, 0.05, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.36, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.05, 0.36, 0xf4f4f8, 0, 0, 0], [0.2, 0.2, 0.2, 0xe0e4ec, 0, 0, 0]], splat: 0xf4f4f8, sound: "whoosh" },
@@ -145,6 +146,10 @@ export const WEAPONS = {
   confetti: far("Confetti cannon", "paint", 0.8, { iron: 3, 6: 3 }, "It's party time!", gun(0xff4ab0, 0.4, 0xffd040, 0.16, 0x6a40d0, [b(0.2, 0.06, 0.2, 0x40e0ff, 0, 0.52, -0.04)]), { pellets: 14, spread: 0.18, harm: 1, gun: true }),
   marshmallow: far("Marshmallow shooter", "marshmallow", 0.25, { iron: 2, [W]: 1 }, "Soft and squishy ammo", gun(0xf8f8f8, 0.6, 0xf8f8f8, 0.08, 0xf08ab8, [b(0.16, 0.16, 0.16, 0xf8d8e8, 0, 0.1, -0.16)]), { gun: true }),
   snowcannon: far("Snowball cannon", "snowball", 0.12, { iron: 4, [14]: 6 }, "Winter wins", gun(0x9ad8f8, 0.5, 0xe8f4fc, 0.15, 0x3a70c0), { spread: 0.03, harm: 2, gun: true }),
+  bbpistol: far("BB pistol", "bb", 0.2, { iron: 2 }, "Little BBs that bounce", gun(DARK, 0.3, 0x4a5058, 0.065, 0x6a4428, [b(0.07, 0.04, 0.07, 0xff8a20, 0, 0.41, -0.04)]), { gun: true }),
+  bbrifle: far("BB rifle", "bb", 0.4, { iron: 3, [W]: 2 }, "Great for target practice", gun(0x3a4048, 0.85, WOOD, 0.05, WOOD, [b(0.08, 0.36, 0.07, WOOD, 0, 0.32, 0.02), b(0.03, 0.16, 0.12, GOLD, 0, 0.02, 0.12), b(0.06, 0.04, 0.06, 0xff8a20, 0, 0.96, -0.04)]), { harm: 3, gun: true }),
+  bbpump: far("Pump BB gun", "bb", 0.9, { iron: 4, [W]: 2 }, "Sprays seven BBs at once", gun(DARK, 0.7, 0x3a6a4a, 0.09, 0x3a6a4a, [b(0.13, 0.22, 0.13, 0x2a4a34, 0, 0.42, 0), b(0.1, 0.04, 0.1, 0xff8a20, 0, 0.81, -0.04)]), { pellets: 7, spread: 0.06, harm: 2, gun: true }),
+  bbauto: far("Rapid BB blaster", "bb", 0.07, { iron: 5, [R]: 3 }, "Hold it down for a stream of BBs", gun(DARK, 0.5, 0xd8433b, 0.08, DARK, [b(0.16, 0.18, 0.16, 0xe8a050, 0, 0.24, -0.2), b(0.09, 0.04, 0.09, 0xff8a20, 0, 0.61, -0.04)]), { harm: 1.5, spread: 0.03, gun: true }),
   freeze: far("Freeze ray", "ice", 0.45, { iron: 5, [14]: 10 }, "Freezes enemies on the spot", gun(0xc8f4ff, 0.4, 0x3a8ac8, 0.1, DARK, [b(0.14, 0.1, 0.14, 0x9af0ff, 0, 0.5, -0.04, true)]), { gun: true }),
   flamethrower: far("Flamethrower", "flame", 0.05, { iron: 6, coal: 10 }, "Hold it down for a wall of fire", gun(DARK, 0.6, RED, 0.08, DARK, [b(0.2, 0.34, 0.16, RED, 0, -0.05, -0.02), b(0.05, 0.05, 0.05, 0xffa040, 0, 0.72, -0.04, true)]), { gun: true }),
   lightning: far("Lightning rod", "zap", 0.7, { iron: 6, [R]: 5 }, "Zaps and stuns", [...pole(1.1, DARK), b(0.18, 0.04, 0.18, GOLD, 0, 0.7), b(0.12, 0.04, 0.12, GOLD, 0, 0.8), b(0.14, 0.14, 0.14, 0xfff06a, 0, 0.92, 0, true)]),
@@ -281,7 +286,7 @@ export class Battle {
       return this.drop(s);
     }
     if (kind.glue) { s.stuckTo = foe; return; }
-    if (kind.bounce) { s.vel = s.vel.map(v => v * -0.2); s.pos[1] += 0.01; return; }
+    if (kind.bounce && !s.harm) { s.vel = s.vel.map(v => v * -0.2); s.pos[1] += 0.01; return; }
     if (kind.boom) return this.end(s);
     if (kind.burst) return this.end(s);
     this.hooks.harm(foe, s.harm, s.from, s.push);
