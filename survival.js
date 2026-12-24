@@ -3,8 +3,8 @@
 
 import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
-import { WEAPON_RECIPES, WEAPONS } from "./weapons.js";
-import { BLOCKS, BUSH, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
+import { WEAPON_RECIPES, WEAPONS, SHOTS } from "./weapons.js";
+import { BLOCKS, BUSH, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { moveAxis } from "./physics.js";
 import { healGuards } from "./guards.js";
@@ -15,7 +15,23 @@ export const RAID_EVERY = 5;         // enemies attack every this many nights
 export const HITS = 15;               // full health: how many enemy hits it takes to die
 export const FULL = 20;              // full food
 export const LIVES = 3;              // in Deathcore
-export const FOES = ["Spark Zoltblock", "Flame Zoltblock", "Shadowling"]; // the kinds of enemy, in the order of ENEMIES in models.js
+// The kinds of enemy, in the order of ENEMIES in models.js. strong and fast multiply the usual health and speed.
+// moves: how it gets around, if it doesn't just walk. throws: what, how far and how often. wait: seconds between hits.
+const FOE_KINDS = [
+  { name: "Spark Zoltblock" }, { name: "Flame Zoltblock" }, { name: "Shadowling" },
+  { name: "Frost Golem", half: 0.45, tall: 2.8, strong: 1.8, fast: 0.6, throws: ["iceball", 15, 3.5] },
+  { name: "Lava Slime", half: 0.45, tall: 1, moves: "hop" },
+  { name: "Thorn Witch", tall: 2.4, strong: 0.8, fast: 0.8, moves: "float", throws: ["thorns", 13, 5] },
+  { name: "Skeleton Pirate", tall: 1.9, strong: 0.9, fast: 1.05 },
+  { name: "Shock Eel", half: 0.4, tall: 0.8, strong: 0.8, moves: "swim" },
+  { name: "Sand Scorpion", half: 0.45, tall: 1, harm: 2, wait: 1.6, moves: "burrow" },
+  { name: "Robo-Spider", half: 0.45, tall: 1.4, strong: 0.9, moves: "climb", throws: ["web", 12, 4.5] },
+  { name: "Ghost Knight", tall: 2.2, strong: 0.7, fast: 0.6, moves: "ghost" },
+];
+export const FOES = FOE_KINDS.map(f => f.name);
+const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8;
+const DIGGABLE = [SAND, RED_ROCK];
+const THORNS = { grow: 1, last: 3.2, wide: 1.1 }; // seconds before they hurt, seconds until they're gone, and how far they reach
 const KEEP = 0.5;                    // share of your materials you keep when you die
 const HUNGER_TIME = 14;              // seconds to lose one food
 const BERRY_FOOD = 4;
@@ -111,6 +127,7 @@ export class Survival {
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
     this.spawned = this.beaten;
     this.enemies = [];
+    this.thorns = []; // { pos, yaw, age, wait }: vines grown by Thorn Witches
     this.hungerClock = this.healClock = this.hitClock = this.drownClock = this.burnClock = 0;
     this.air = BREATH;
     this.mining = null;
@@ -230,12 +247,14 @@ export class Survival {
     this.hooks.hurt();
     if (this.health > 0) return;
     this.enemies = [];
+    this.thorns = [];
     if (this.raid) this.beaten = this.spawned = this.raidSize; // the attack ends with you
     this.hooks.die(cause);
   }
 
   // You wake up at the start with your tools and buildings, but only part of your materials.
   revive() {
+    this.player.slowed = 0;
     this.health = HITS;
     this.food = FULL;
     this.air = BREATH;
@@ -252,6 +271,7 @@ export class Survival {
   enemyAt(origin, dir, reach) {
     let best = null;
     for (const enemy of this.enemies) {
+      if (enemy.buried) continue;
       let near = 0, far = reach;
       for (let i = 0; i < 3; i++) {
         const low = enemy.pos[i] - (i === 1 ? 0 : enemy.half + 0.1), high = enemy.pos[i] + (i === 1 ? enemy.tall : enemy.half + 0.1);
@@ -297,11 +317,29 @@ export class Survival {
     const dx = enemy.pos[0] - from.pos[0], dz = enemy.pos[2] - from.pos[2], d = Math.hypot(dx, dz) || 1;
     enemy.vel = [dx / d * 7, 4, dz / d * 7];
     enemy.stunned = 0.3;
+    enemy.buried = false;
+    if (enemy.kind === SLIME && !enemy.small) return this.split(enemy);
     if (enemy.health > 0) return;
     this.enemies.splice(this.enemies.indexOf(enemy), 1);
-    if (enemy.egg) return;
+    if (enemy.loot) {
+      for (const block of enemy.loot) this.give(block, 1);
+      this.hooks.say(`You beat the pirate and got back: ${enemy.loot.map(b => BLOCKS[b].name).join(", ")}!`);
+    }
+    if (enemy.egg || enemy.twins && --enemy.twins.left) return;
     this.beaten++;
     if (this.beaten >= this.raidSize) this.hooks.say("You beat them all! You're safe until the next attack.");
+  }
+
+  // A Lava Slime turns into two small ones the first time it's hit.
+  split(slime) {
+    this.enemies.splice(this.enemies.indexOf(slime), 1);
+    const health = Math.max(3, slime.health / 2), twins = { left: 2 };
+    slime.health = 0;
+    for (const side of [-1, 1]) {
+      const across = [Math.cos(slime.yaw) * side, -Math.sin(slime.yaw) * side];
+      this.enemies.push({ ...slime, pos: [...slime.pos], vel: [slime.vel[0] * 0.5 + across[0] * 4, 6, slime.vel[2] * 0.5 + across[1] * 4], small: true, twins, half: 0.28, tall: 0.6, health, full: health, bite: 0.8, stunned: 0.45, dig: null });
+    }
+    this.hooks.puff?.([slime.pos[0], slime.pos[1] + 0.5, slime.pos[2]], 0xff8a1c, 16, 3, 0.14, 0.7, true);
   }
 
   // ---------- Time passing ----------
@@ -344,7 +382,28 @@ export class Survival {
     if (this.raid && this.spawned < this.raidSize && this.clock - DAY >= NIGHT * 0.5 * this.spawned / this.raidSize) this.spawn();
     this.stepEnemies(dt);
   }
-  stepEnemies(dt) { for (const enemy of [...this.enemies]) this.stepEnemy(enemy, dt); }
+  stepEnemies(dt) {
+    for (const enemy of [...this.enemies]) this.stepEnemy(enemy, dt);
+    for (const t of [...this.thorns]) {
+      t.age += dt;
+      if (t.age > THORNS.last) { this.thorns.splice(this.thorns.indexOf(t), 1); continue; }
+      const { pos } = this.player;
+      t.wait -= dt;
+      if (t.age < THORNS.grow || t.wait > 0 || Math.hypot(pos[0] - t.pos[0], pos[2] - t.pos[2]) > THORNS.wide || Math.abs(pos[1] - t.pos[1]) > 1.2) continue;
+      t.wait = 0.9;
+      this.slow(0.8);
+      if (!this.hooks.shield?.()) this.damage(this.tools.armor ? 0.5 : 1, "The Thorn Witch got you.");
+      if (this.health <= 0) return;
+    }
+  }
+  slow(seconds) { if (!this.practice) this.player.slowed = Math.max(this.player.slowed ?? 0, seconds); }
+  // Something an enemy threw has hit you.
+  pelted({ kind, harm }) {
+    if (this.health <= 0 || this.hooks.shield?.()) return;
+    this.slow(kind.slow ?? 0);
+    if (kind === SHOTS.web && !this.practice) this.hooks.say("You're stuck in a sticky web! You'll be slow for a moment.");
+    if (harm) this.damage(this.tools.armor ? harm / 2 : harm, "The Frost Golem got you.");
+  }
 
   dusk() {
     this.beaten = this.spawned = 0;
@@ -355,6 +414,7 @@ export class Survival {
   dawn() {
     const survived = this.day - 1;
     this.enemies = this.enemies.filter(e => e.egg);
+    this.thorns = [];
     healGuards(this.guards);
     this.beaten = this.spawned = 0;
     this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.` : `Day ${this.day} begins.`);
@@ -368,31 +428,37 @@ export class Survival {
 
   // ---------- Enemies ----------
   spawn() {
-    const [px, , pz] = this.player.pos;
+    const { world, player } = this, [px, py, pz] = player.pos;
+    const atSea = [0.4, -0.6].some(up => world.get(Math.floor(px), Math.floor(py + up), Math.floor(pz)) === WATER);
     for (let tries = 0; tries < 60; tries++) {
       const angle = Math.random() * Math.PI * 2, far = 16 + Math.random() * 10;
       const x = Math.floor(px + Math.cos(angle) * far), z = Math.floor(pz + Math.sin(angle) * far);
       if (x < 1 || z < 1 || x >= this.world.w - 1 || z >= this.world.d - 1) continue;
-      if (this.world.get(x, this.world.surface(x, z) - 1, z) === WATER && tries < 40) continue; // prefer dry land
-      this.arrive([x + 0.5, this.world.surface(x, z) + 0.01, z + 0.5], this.spawned % FOES.length);
+      const top = world.surface(x, z), under = world.get(x, top - 1, z), wet = under === WATER;
+      if (wet && !atSea && tries < 40) continue; // prefer dry land
+      // Eels need deep water and scorpions need sand. The rest come anywhere, each kind once before any comes again.
+      const fits = kind => (kind === EEL ? atSea && wet && world.get(x, top - 3, z) === WATER : kind === SCORPION ? DIGGABLE.includes(under) : true);
+      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).sort(() => Math.random() - 0.5)];
+      const kind = this.coming.splice(this.coming.findIndex(fits), 1)[0];
+      this.arrive([x + 0.5, top + (kind === EEL ? -2.5 : 0.01), z + 0.5], kind);
       this.spawned++;
       return;
     }
   }
   arrive(pos, kind, egg = false) {
-    const level = Math.max(1, this.day / RAID_EVERY);
+    const level = Math.max(1, this.day / RAID_EVERY), { half = 0.3, tall = 1.7, strong = 1, fast = 1 } = FOE_KINDS[kind], health = (10 + 3 * (level - 1)) * strong;
     this.enemies.push({
       kind, egg, pos, vel: [0, 0, 0],
-      half: 0.3, tall: 1.7, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
-      health: 10 + 3 * (level - 1), full: 10 + 3 * (level - 1), speed: Math.min(3 + 0.2 * level, 4.4),
-      bite: 0.5, stuck: 0, best: Infinity, dig: null,
+      half, tall, phase: Math.random() * 6, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
+      health, full: health, speed: Math.min(3 + 0.2 * level, 4.4) * fast,
+      bite: 0.5, reload: 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
     });
   }
 
   // Enemies walk straight at you. They jump up steps, climb if you're higher up,
   // and break blocks when nothing else works.
   stepEnemy(e, dt) {
-    const { world, player } = this;
+    const { world, player } = this, { moves } = FOE_KINDS[e.kind];
     const away = ({ pos }) => Math.hypot(pos[0] - e.pos[0], pos[1] - e.pos[1], pos[2] - e.pos[2]);
     // A guardian standing close by gets attacked first.
     const prey = this.guards.find(g => g.health > 0 && away(g) < 3 && away(g) < away(player)) ?? player;
@@ -402,9 +468,21 @@ export class Survival {
     e.flash = Math.max(0, e.flash - dt);
     e.stunned = Math.max(0, e.stunned - dt);
     e.frozen = Math.max(0, (e.frozen ?? 0) - dt);
+    e.reload = Math.max(0, e.reload - dt);
+    e.throwing = Math.max(0, e.throwing - dt);
+    if (moves === "swim" && world.get(...e.pos.map(Math.floor)) === WATER) return this.stepEel(e, prey, dx, dy, dz, dt);
+    const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
     if (!e.stunned) {
-      const go = flat > (this.practice ? 2.2 : 0.7) ? e.speed / flat : 0;
+      let go = flat > (this.practice ? 2.2 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
+      if (moves === "hop") { // jumps along, with a little rest between jumps
+        if (e.grounded) e.rest = (e.rest ?? 0.3) - dt;
+        if (e.grounded && e.rest <= 0) { e.vel[1] = e.small ? 6.5 : 8.2; e.rest = 0.25 + Math.random() * 0.25; e.grounded = false; }
+        go *= e.grounded ? 0 : 1.7;
+      }
+      if (moves === "swim") go = 0; // an eel on land can only flop about
+      if (moves === "swim" && e.grounded) e.vel[1] = 3.5;
       e.vel[0] = dx * go;
       e.vel[2] = dz * go;
       // Keep the group from standing inside each other.
@@ -412,11 +490,25 @@ export class Survival {
         const ox = e.pos[0] - other.pos[0], oz = e.pos[2] - other.pos[2], near = Math.hypot(ox, oz);
         if (other !== e && near < 0.7 && near > 0.001) { e.vel[0] += ox / near * 1.5; e.vel[2] += oz / near * 1.5; }
       }
-      if (wall && dy > 0.6) e.vel[1] = 3;
+      if (moves === "climb" && wall && flat > 1) e.vel[1] = 4.6; // up and over anything
+      else if (wall && dy > 0.6) e.vel[1] = 3;
       else if (wall && e.grounded) e.vel[1] = 8.2;
     }
     if (world.get(...e.pos.map(Math.floor)) === WATER) e.vel[1] = wall && dy > 0.6 ? 5 : dy > 0 ? 2.5 : -2.5; // swimming
-    e.vel[1] = Math.max(e.vel[1] - 26 * dt, -40);
+    if (moves === "ghost") { // straight through everything
+      if (!e.stunned) e.vel[1] = Math.max(-e.speed, Math.min(e.speed, (dy + 0.1) * 2));
+      else e.vel = e.vel.map(v => v * Math.exp(-dt * 5));
+      for (let i = 0; i < 3; i++) e.pos[i] += e.vel[i] * dt;
+      e.pos[1] = Math.max(1, e.pos[1]);
+      return this.fight(e, prey, dx, dy, dz, eyeHeight, dt);
+    }
+    if (moves === "float") { // about a block above whatever is below
+      let gap = 0;
+      while (gap < 6 && !world.solid(Math.floor(e.pos[0]), Math.floor(e.pos[1] - 0.05) - gap, Math.floor(e.pos[2])) && world.get(Math.floor(e.pos[0]), Math.floor(e.pos[1] - 0.05) - gap, Math.floor(e.pos[2])) !== WATER) gap++;
+      const high = e.pos[1] - (Math.floor(e.pos[1] - 0.05) - gap + 1);
+      if (!e.stunned) e.vel[1] = wall ? 3 : high < 0.85 ? 1.5 : high > 1.3 ? -2 : 0;
+      else e.vel = e.vel.map(v => v * Math.exp(-dt * 4));
+    } else e.vel[1] = Math.max(e.vel[1] - 26 * dt, -40);
     e.grounded = false;
     moveAxis(world, e, 1, e.vel[1] * dt);
     const x0 = e.pos[0], z0 = e.pos[2];
@@ -424,17 +516,76 @@ export class Survival {
     e.wall = hitX || hitZ;
     e.walked += Math.hypot(e.pos[0] - x0, e.pos[2] - z0) * 3;
 
-    // Aim from the enemy's eyes to the player's chest.
-    const ray = [dx, dy + 1.1 - 1.4, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
-    const eyes = [e.pos[0], e.pos[1] + 1.4, e.pos[2]];
+    // Scorpions dig along under the sand until they're close.
+    const under = world.get(Math.floor(e.pos[0]), Math.floor(e.pos[1] - 0.1), Math.floor(e.pos[2]));
+    const buried = moves === "burrow" && flat > 4 && (DIGGABLE.includes(under) || e.buried && !e.grounded) && !e.stunned && !wall;
+    if (buried !== e.buried) this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xe0c080, 18, 2.6, 0.16, 0.7, true);
+    e.buried = buried;
+    this.fight(e, prey, dx, dy, dz, eyeHeight, dt);
+  }
+
+  // Eels glide through water in every direction, but can't leave it. They zap instead of biting.
+  stepEel(e, prey, dx, dy, dz, dt) {
+    const { world, player } = this, up = dy + 0.5, far = Math.hypot(dx, up, dz) || 1, wet = (x, y, z) => world.get(Math.floor(x), Math.floor(y), Math.floor(z)) === WATER;
+    if (far > 48 && !e.egg) { // left behind: something else will come instead
+      this.enemies.splice(this.enemies.indexOf(e), 1);
+      this.spawned--;
+      return;
+    }
+    if (!e.stunned) {
+      const go = far > 2.4 ? e.speed * 1.15 : 0, ease = Math.min(1, dt * 4);
+      [dx, up, dz].forEach((d, i) => { e.vel[i] += (d / far * go - e.vel[i]) * ease; });
+      if (e.wall) e.vel[1] = 2.5;
+    } else e.vel = e.vel.map(v => v * Math.exp(-dt * 4));
+    const was = [...e.pos];
+    if (wet(e.pos[0], e.pos[1] + e.vel[1] * dt + (e.vel[1] > 0 ? 0.6 : 0), e.pos[2])) moveAxis(world, e, 1, e.vel[1] * dt);
+    e.wall = false;
+    for (const axis of [0, 2]) {
+      const to = [...e.pos];
+      to[axis] += e.vel[axis] * dt;
+      if (!wet(...to) || moveAxis(world, e, axis, e.vel[axis] * dt)) e.wall = true;
+    }
+    e.walked += Math.hypot(...e.pos.map((p, i) => p - was[i])) * 3;
     e.bite = Math.max(0, e.bite - dt);
-    if (length < 1.8 && !world.raycast(eyes, dir, length, true)) {
+    if (far > 4 || e.bite || e.stunned || prey !== player || ![0.3, -0.3].some(h => wet(player.pos[0], player.pos[1] + h, player.pos[2]))) return;
+    e.bite = 2;
+    e.throwing = 0.5;
+    this.hooks.sound?.("zap", e.pos);
+    for (let k = 1; k <= 6; k++) this.hooks.puff?.([e.pos[0] + dx * k / 6, e.pos[1] + 0.4 + up * k / 6, e.pos[2] + dz * k / 6], 0xfff06a, 4, 1.4, 0.08, 0.35);
+    if (!this.hooks.shield?.()) this.damage(this.tools.armor ? 0.5 : 1, "The Shock Eel got you.");
+  }
+
+  // Throwing, hitting, and breaking blocks when there's no other way.
+  fight(e, prey, dx, dy, dz, eyeHeight, dt) {
+    const { world, player } = this, { moves, throws, harm = 1, wait = 1.1, name } = FOE_KINDS[e.kind];
+    // Aim from the enemy's eyes to the player's chest.
+    const ray = [dx, dy + 1.1 - eyeHeight, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
+    const eyes = [e.pos[0], e.pos[1] + eyeHeight, e.pos[2]], clear = !world.raycast(eyes, dir, length, true);
+    e.bite = Math.max(0, e.bite - dt);
+    e.sees = clear && length < 13;
+    if (moves === "swim") return;
+    if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > 2.5) {
+      e.reload = throws[2] + Math.random();
+      e.throwing = 0.6;
+      if (throws[0] === "thorns") {
+        let y = Math.floor(player.pos[1] + 0.2); // on the ground under you
+        while (y > 1 && !world.solid(Math.floor(player.pos[0]), y - 1, Math.floor(player.pos[2])) && player.pos[1] - y < 5) y--;
+        this.thorns.push({ pos: [player.pos[0], y, player.pos[2]], yaw: Math.random() * 6, age: 0, wait: 0 });
+        this.hooks.sound?.("zap", e.pos);
+      } else this.hooks.shoot?.(throws[0], eyes.map((v, i) => v + dir[i] * 0.7), dir, length);
+    }
+    const reach = Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
+    e.close = clear && length < reach;
+    if (e.close) {
       e.dig = null;
       e.stuck = 0;
       if (e.bite === 0 && !e.stunned) {
-        e.bite = 1.1;
+        e.bite = wait;
         if (prey === player && this.hooks.shield?.()) return;
-        if (prey === player) this.damage(this.tools.armor ? 0.5 : 1, "The enemies got you.");
+        if (prey === player) {
+          if (e.kind === PIRATE) this.rob(e);
+          this.damage(this.tools.armor ? harm / 2 : harm, `The ${name} got you.`);
+        }
         else {
           prey.health -= 2;
           prey.flash = 0.15;
@@ -443,6 +594,8 @@ export class Survival {
       }
       return;
     }
+
+    if (moves === "ghost" || moves === "float" && e.sees) return;
 
     // If it hasn't got closer for a moment, it starts breaking what's in the way.
     if (length < e.best - 0.3) { e.best = length; e.stuck = 0; } else e.stuck += dt;
@@ -461,11 +614,23 @@ export class Survival {
     }
   }
 
+  // A pirate takes one block. You get it back by beating the pirate.
+  rob(e) {
+    if (this.practice || e.loot?.length >= 3) return;
+    const blocks = Object.keys(this.items).filter(key => BLOCKS[key] && this.items[key] > 0);
+    if (!blocks.length) return;
+    const block = Number(blocks[Math.floor(Math.random() * blocks.length)]);
+    this.items[block]--;
+    (e.loot ??= []).push(block);
+    this.hooks.say(`Arrr! The pirate stole 1 ${BLOCKS[block].name.toLowerCase()}. Beat it to get it back!`);
+  }
+
   pickDig(e, eyes, dir, dx, dy, dz) {
     const { world } = this, [x, y, z] = e.pos.map(Math.floor);
     const alongX = Math.abs(dx) > Math.abs(dz);
     const fx = x + (alongX ? Math.sign(dx) : 0), fz = z + (alongX ? 0 : Math.sign(dz));
     const level = [[fx, y + 1, fz], [fx, y, fz]];
+    if (e.tall > 1.99) level.unshift([fx, y + 2, fz]);
     const steep = Math.hypot(dx, dz) < 1.2;
     const cells = steep && dy < -1 ? [[x, y - 1, z]] : steep && dy > 1 ? [[x, y + 2, z], ...level] : dy > 1 ? [...level, [x, y + 2, z]] : level;
     const seen = world.raycast(eyes, dir, 1.6);

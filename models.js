@@ -2,6 +2,8 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 
+import { NEW_FOES } from "./foes.js";
+
 const SHADES = [0.75, 0.75, 1, 0.5, 0.88, 0.88];
 // x, y, z is the middle of the box, or the middle of its top when `hang` is set, so limbs swing from there.
 export function box(w, h, d, color, x, y, z, { glow = false, hang = false, clear = false } = {}) {
@@ -65,6 +67,7 @@ const ENEMIES = [
     return group([...legs, ...arms, box(0.5, 0.55, 0.28, dark, 0, 0.97, 0), box(0.46, 0.44, 0.44, skin, 0, 1.46, 0),
       ...[-0.11, 0.11].map(x => box(0.1, 0.07, 0.02, 0xffd23e, x, 1.5, -0.23, glow))], { legs, arms });
   },
+  ...NEW_FOES,
 ];
 export const enemyModel = (kind = 0) => ENEMIES[kind]();
 

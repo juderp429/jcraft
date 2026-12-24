@@ -6,7 +6,7 @@ import { PAD_AREA } from "./things.js";
 import { INSTRUMENTS, OLD_PIANO, OLD_GUITAR, titleOf } from "./instruments.js";
 import { dustShape, HEROES, BUCKETS } from "./gadgets.js";
 import { Redstone, joins } from "./redstone.js";
-import { WEAPONS, Battle } from "./weapons.js";
+import { WEAPONS, Battle, SHOTS } from "./weapons.js";
 import { Cabin, hasCabin } from "./cabin.js";
 import { Effects, modelOf } from "./effects.js";
 import * as ids from "./blocks.js";
@@ -20,6 +20,7 @@ import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcad
 import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
+import { thornsModel } from "./foes.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, merModel, diverModel, heldModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage, partsImage, eggImage } from "./textures.js";
 
@@ -510,7 +511,8 @@ function stepPlayer(dt) {
   const forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
   const swimming = liquidAt(0.4);
   pep = Math.max(0, pep - dt);
-  const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
+  player.slowed = Math.max(0, (player.slowed ?? 0) - dt); // by ice, webs and thorns
+  const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (player.slowed ? 0.4 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const ease = 1 - Math.exp(-dt * (player.grounded ? 14 : 5));
   vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
@@ -1108,7 +1110,9 @@ function bullseye(cell) {
 const effects = new Effects(scene);
 const battleHooks = {
   effects, harm, sound, bullseye, blow: blowUp,
-  foes: () => [...army.enemies, ...animals.list.filter(a => a.wild)],
+  you: () => player,
+  pelted: shot => army.pelted(shot),
+  foes: () => [...army.enemies.filter(e => !e.buried), ...animals.list.filter(a => a.wild)],
   home: () => [player.pos[0], player.pos[1] + 1.1, player.pos[2]],
   vehicles: () => vehicles.filter(v => !v.gone && !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW),
   wreck: (v, damage) => damageVehicle(v, v === riding() ? damage * 0.3 : damage),
@@ -1121,6 +1125,13 @@ const battleHooks = {
   pull(pos) { // the grappling hook takes you to the wall it hit
     if (riding()) return;
     for (const i of [0, 1, 2]) player.vel[i] = (pos[i] - player.pos[i]) * (i === 1 ? 1.4 : 2.2) + (i === 1 ? 7 : 0);
+  },
+};
+const foeHooks = {
+  sound, puff: (...args) => effects.puff(...args),
+  shoot(name, from, dir, far) { // aims a little higher the farther away you are
+    const { speed, gravity } = SHOTS[name], up = gravity * far / (2 * speed * speed);
+    battle.fire(name, from, [dir[0], dir[1] + up, dir[2]]).enemy = true;
   },
 };
 const redstoneHooks = {
@@ -1257,6 +1268,10 @@ function hatch({ species, type, enemy }, cell) {
   if (enemy !== undefined) {
     if (army.enemies.length >= 40) return say("That's plenty of enemies for now!");
     army.arrive(spot, enemy, true);
+    if (blocked(world, army.enemies.at(-1))) {
+      army.enemies.pop();
+      return say(`There's not enough room here for a ${type.name}.`);
+    }
     effects.puff([spot[0], spot[1] + 0.8, spot[2]], 0x9a7ad0, 16, 2.5, 0.14, 0.8);
     return say(`A ${type.name} hatched! ${survival ? "Watch out!" : "It'll chase you, but it can't hurt you in Creative."}`);
   }
@@ -1280,7 +1295,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff][enemy] })) };
 const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
 const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
@@ -1580,7 +1595,7 @@ $("craft-find").addEventListener("input", drawCrafting);
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
+  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...army.thorns, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -1603,11 +1618,24 @@ function drawModels(light) {
     legs[1].rotation.x = -amount;
   };
   for (const e of enemies) {
-    const model = make(e, () => enemyModel(e.kind)), { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
+    const model = make(e, () => enemyModel(e.kind));
+    if (model.userData.animate) {
+      model.userData.animate(e, performance.now() / 1000);
+      e.sunk = (e.sunk ?? 0) + ((e.buried ? 1.75 : 0) - (e.sunk ?? 0)) * 0.2; // only the tip of its tail shows
+      model.position.y -= e.sunk;
+      tint(model, Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
+      continue;
+    }
+    const { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
     walk(model.userData, Math.sin(e.walked) * 0.6);
     arms[0].rotation.x = 1.3 + hit;
     arms[1].rotation.x = 1.3 - hit;
     tint(model, Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
+  }
+  for (const t of army.thorns) {
+    const model = make(t, thornsModel), up = Math.min(1, t.age < 1 ? 0.12 + t.age * 0.2 : 0.32 + (t.age - 1) * 5, Math.max(0.05, (3.2 - t.age) * 3));
+    model.scale.set(1, up, 1);
+    tint(model, Math.max(light, 0.6), false);
   }
   for (const g of guards) {
     const model = make(g, guardModel), { arms } = model.userData, down = g.health <= 0, swing = Math.sin(g.walked) * 0.5;
@@ -1922,8 +1950,8 @@ function loadMode(next) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got }, guards) : null;
-  army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got }, guards);
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, ...foeHooks }, guards) : null;
+  army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
   for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;

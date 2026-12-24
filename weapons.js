@@ -31,6 +31,9 @@ export const SHOTS = {
   zap: { speed: 100, gravity: 0, damage: 7, parts: [[0.08, 1.6, 0.08, 0xfff06a, 0, 0, 0], [0.2, 0.2, 0.2, 0xffffff, 0.08, 0.3, 0], [0.2, 0.2, 0.2, 0xffffff, -0.08, -0.3, 0]], glow: true, splat: 0xfff06a, effect: "stun", sound: "zap" },
   magic: { speed: 26, gravity: 0, damage: 6, parts: [[0.26, 0.26, 0.26, 0xc060ff, 0, 0, 0], [0.14, 0.4, 0.14, 0xf0d0ff, 0, 0, 0]], glow: true, splat: 0xc060ff, sound: "zap" },
   hook: { speed: 30, gravity: 6, damage: 2, parts: [[0.06, 0.3, 0.06, IRON, 0, 0, 0], [0.3, 0.06, 0.06, IRON, 0, 0.12, 0]], effect: "pull", sound: "whoosh", stick: true },
+  // Thrown by enemies
+  iceball: { speed: 17, gravity: 9, damage: 1, slow: 2, parts: [[0.34, 0.34, 0.34, 0xc8ecff, 0, 0, 0], [0.2, 0.46, 0.2, 0x8ad0f8, 0, 0, 0], [0.46, 0.2, 0.2, 0x8ad0f8, 0, 0, 0]], splat: 0xd8f4ff, sound: "whoosh" },
+  web: { speed: 15, gravity: 6, damage: 0, slow: 3.5, parts: [[0.36, 0.05, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.36, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.05, 0.36, 0xf4f4f8, 0, 0, 0], [0.2, 0.2, 0.2, 0xe0e4ec, 0, 0, 0]], splat: 0xf4f4f8, sound: "whoosh" },
   grenade: { speed: 17, gravity: 18, boom: 2.6, fuse: 2.2, bounce: 0.45, parts: [[0.2, 0.26, 0.2, GREEN, 0, 0, 0], [0.1, 0.08, 0.1, IRON, 0, 0.16, 0]], sound: "whoosh" },
   sticky: { speed: 16, gravity: 16, boom: 2.8, fuse: 2.5, glue: true, parts: [[0.24, 0.24, 0.24, 0x7ae04a, 0, 0, 0], [0.08, 0.1, 0.08, RED, 0, 0.16, 0]], sound: "whoosh" },
   dynamite: { speed: 15, gravity: 18, boom: 3.2, fuse: 2.6, bounce: 0.2, parts: [[0.1, 0.4, 0.1, RED, -0.06, 0, 0], [0.1, 0.4, 0.1, RED, 0.06, 0, 0], [0.24, 0.05, 0.13, DARK, 0, 0, 0], [0.03, 0.12, 0.03, 0xffe08a, 0, 0.26, 0]], sound: "fuse" },
@@ -188,9 +191,9 @@ export class Battle {
   }
 
   // The first enemy or animal on a line, as { foe, distance }.
-  hit(pos, dir, reach, wide = 0) {
+  hit(pos, dir, reach, wide = 0, foes = this.hooks.foes()) {
     let best = null;
-    for (const foe of this.hooks.foes()) {
+    for (const foe of foes) {
       let first = 0, last = best?.distance ?? reach;
       for (let i = 0; i < 3; i++) {
         const side = foe.half + 0.1 + wide, low = foe.pos[i] - (i === 1 ? wide : side), high = foe.pos[i] + (i === 1 ? foe.tall + wide : side), d = dir[i] || 1e-9;
@@ -233,7 +236,7 @@ export class Battle {
     }
     vel[1] -= (kind.gravity ?? 0) * dt;
     const speed = length(vel), dir = vel.map(v => v / speed), far = speed * dt;
-    const wall = this.world.raycast(s.pos, dir, far, true), struck = s.big ? null : this.hit(s.pos, dir, wall ? Math.min(far, 99) : far, 0.08);
+    const wall = this.world.raycast(s.pos, dir, far, true), struck = s.big ? null : this.hit(s.pos, dir, wall ? Math.min(far, 99) : far, 0.08, s.enemy ? [this.hooks.you()] : undefined);
     if (struck && !(wall && this.distance(s.pos, dir, wall) < struck.distance) && !(kind.returns && s.age - (s.last ?? -1) < 0.4)) {
       s.last = s.age;
       return this.strike(s, struck.foe, s.pos.map((p, i) => p + dir[i] * struck.distance));
@@ -272,6 +275,11 @@ export class Battle {
   strike(s, foe, pos) {
     const { kind } = s;
     s.pos = pos;
+    if (s.enemy) { // an enemy threw this at you
+      this.hooks.pelted(s);
+      this.splat(s, pos);
+      return this.drop(s);
+    }
     if (kind.glue) { s.stuckTo = foe; return; }
     if (kind.bounce) { s.vel = s.vel.map(v => v * -0.2); s.pos[1] += 0.01; return; }
     if (kind.boom) return this.end(s);

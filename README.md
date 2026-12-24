@@ -34,7 +34,17 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in three kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords) and Shadowlings.
+Survival enemies come in eleven kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+
+- **Frost Golem**: big, slow and strong. Its ice slows you down.
+- **Lava Slime**: bounces at you, and splits in two when hit.
+- **Thorn Witch**: floats, and grows thorns where you stand. Step away quickly.
+- **Skeleton Pirate**: steals your blocks. Beat it to get them back.
+- **Shock Eel**: zaps you in the water. It comes when you're at sea.
+- **Sand Scorpion**: digs under the sand, and has the strongest hit.
+- **Robo-Spider**: climbs walls, and its webs slow you down.
+- **Ghost Knight**: drifts through walls.
+
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 Merfolk and divers swim around the underwater cities, with pet fish, turtles, octopuses and dolphins.
@@ -92,6 +102,7 @@ Each mode has its own world. Your worlds are saved in your browser, on that comp
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
 - `weapons.js`: the list of weapons, and how shots fly and explode
+- `foes.js`: 3D models of the newer enemies
 - `effects.js`: draws sparks, smoke and shots
 - `redstone.js`: how redstone power travels
 - `gadgets.js`: redstone things, figurines, kitchen and bedroom things, and candy
