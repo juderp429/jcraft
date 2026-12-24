@@ -11,8 +11,8 @@ A small 3D block-building game that runs in the browser.
 | X or ↓ | Walk backward |
 | Space | Jump, or swim up |
 | Left click | Break a block |
-| S | Place a block, or reverse a vehicle |
-| K | Pick up the vehicle you're looking at, or put it down |
+| S | Place a block or a vehicle, or reverse a vehicle |
+| K | Pick up the vehicle you're looking at and keep it in your inventory |
 | T | Use or open what you're pointing at, pet an animal, or open a vehicle's storage |
 | 0–9 or wheel | Choose a block |
 | R | Return to the start (Creative) |

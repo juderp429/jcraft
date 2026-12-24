@@ -299,7 +299,11 @@ let army = null;           // looks after the enemies in every mode: the same as
 let redstone = null, battle = null;
 let pep = 0;               // seconds of extra speed left, from coffee
 let vehicles = [], guards = [], driving = null, animals = null, villagers = null;
-let carrying = null, lifting = null; // the vehicle in your hands, and the one you could pick up
+let lifting = null; // the vehicle you could pick up
+// Vehicles you've picked up are in your inventory. On the bar they're "ride:car" and so on.
+const RIDES = Object.fromEntries(Object.entries(KINDS).map(([kind, { name }]) => [`ride:${kind}`, { kind, name: name[0].toUpperCase() + name.slice(1) }]));
+const ridesOf = key => vehicles.filter(v => v.carried && v.kind === RIDES[key].kind);
+const inHand = () => (!driving && RIDES[bar[selected]] && ridesOf(bar[selected])[0]) || null; // the vehicle in the selected slot
 let inside = false; // looking out from the driver's seat
 
 function respawn() {
@@ -359,25 +363,47 @@ function nearbyVehicle() {
   return best;
 }
 function pickUpVehicle() {
-  carrying = lifting;
-  carrying.carried = true;
+  const v = lifting, key = `ride:${v.kind}`;
+  v.carried = true;
+  lifting = null;
   held = null;
   if (survival) survival.mining = null;
-  say(`You picked up the ${KINDS[carrying.kind].name}. Press K to put it down.`);
+  let slot = bar.indexOf(key);
+  if (slot < 0) { // an empty slot, or else the last one with a block in it
+    slot = survival ? bar.findIndex(b => !owned(b)) : -1;
+    if (slot < 0) slot = bar.findLastIndex(b => BLOCKS[b]);
+    if (slot >= 0) {
+      covered.set(slot, bar[slot]);
+      setSlot(slot, key);
+      select(selected);
+      saveBar();
+    }
+  }
+  say(`The ${KINDS[v.kind].name} is in your inventory${slot < 0 ? ". Press B to find it." : `, in slot ${(slot + 1) % 10}. Keep it as long as you like!`}`);
   save();
 }
 function dropVehicle() {
-  if (!putDown(world, carrying, player, vehicles)) {
-    say(`There's no room for the ${KINDS[carrying.kind].name} here.`);
+  const v = inHand(), key = bar[selected];
+  if (!putDown(world, v, player, vehicles)) {
+    say(`There's no room for the ${KINDS[v.kind].name} here.`);
     return false;
   }
-  carrying = null;
+  held = null; // so that holding S doesn't go on to place blocks
+  if (!ridesOf(key).length) { // that was the last one, so its slot gets the old block back
+    bar.forEach((b, i) => {
+      if (b !== key) return;
+      setSlot(i, covered.get(i) ?? PLACEABLE.find(b => !bar.includes(b)));
+      covered.delete(i);
+    });
+    select(selected);
+    saveBar();
+  }
   save();
   return true;
 }
 function useVehicle() {
   if (!driving) {
-    const inHands = carrying;
+    const inHands = inHand();
     if (inHands && !dropVehicle()) return;
     driving = inHands ?? nearbyVehicle();
     if (!driving) return;
@@ -467,7 +493,7 @@ function aim() {
     return;
   }
   const eyes = camera.position.toArray(), dir = look.toArray();
-  lifting = carrying ? null : vehicleAt(world, vehicles, eyes, dir, 5);
+  lifting = vehicleAt(world, vehicles, eyes, dir, 5);
   target = world.raycast(eyes, dir, REACH);
   const armed = weaponInHand();
   foe = army.enemyAt(eyes, dir, Math.max(3.5, armed?.reach ?? 0));
@@ -591,6 +617,7 @@ function useThing() {
 function place() {
   const block = bar[selected];
   if (WEAPONS[block]) return say(`Left click to use the ${WEAPONS[block].name.toLowerCase()}. S places blocks.`);
+  if (RIDES[block]) return inHand() ? void dropVehicle() : say(`You have no ${KINDS[RIDES[block].kind].name}. Look at one and press K to pick it up.`);
   if (!target) return EGGS.has(block) ? say("Point at the ground to put the egg down.") : undefined;
   const cell = target.cell.map((c, i) => c + target.normal[i]);
   if (!world.inside(...cell) || ![0, WATER, LAVA].includes(world.get(...cell))) return;
@@ -609,7 +636,7 @@ function place() {
 let reload = 0, swing = 0; // seconds until the next hit or shot, and how far through a swing your arm is
 // The weapon in your hand, or null.
 function weaponInHand() {
-  const weapon = driving || carrying ? null : WEAPONS[bar[selected]];
+  const weapon = driving ? null : WEAPONS[bar[selected]];
   return weapon && (!survival || survival.count(bar[selected])) ? weapon : null;
 }
 function sound(kind, pos) {
@@ -794,13 +821,17 @@ for (const [key, w] of Object.entries(WEAPONS)) ICONS[key] = partsImage(w.parts,
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e][enemy] })) };
 const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
-const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key);
-const icon = key => (ICONS[key] ??= EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : undefined);
-const owned = key => (EGGS.has(key) ? 1 : survival.count(key)); // eggs never run out
-let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block, weapon or egg in each slot
+const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key];
+const icon = key => (ICONS[key] ??= EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
+const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
+const covered = new Map(); // slot -> what was there before a vehicle
+function saveBar() {
+  try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+}
+let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block, weapon, egg or vehicle in each slot
 try {
   const saved = JSON.parse(localStorage.getItem("jcraft-bar"));
-  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b))) bar = saved;
+  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b) || RIDES[b])) bar = saved;
 } catch { /* use the default */ }
 const counts = [];
 for (let i = 0; i < SLOTS; i++) {
@@ -817,32 +848,32 @@ function setSlot(i, block) {
   img.src = icon(block);
   img.alt = thing(block).name;
 }
-bar.forEach((block, i) => setSlot(i, block));
 
 // The picker: every block, to put in the slot that's selected.
 function drawPicker() {
   const find = $("block-find").value.trim().toLowerCase();
   const kind = $("block-kind").value, wild = PLACEABLE.filter(b => BLOCKS[b].plant), redstones = PLACEABLE.filter(b => b >= DUST && b < HEROES_FROM);
-  const lists = { all: [...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), plants: wild, eggs: [...EGGS.keys()],
+  const rides = Object.keys(RIDES).filter(owned);
+  const lists = { vehicles: rides, all: [...rides, ...PLACEABLE, ...Object.keys(WEAPONS)], weapons: Object.keys(WEAPONS), redstone: redstones, figurines: PLACEABLE.filter(b => b >= HEROES_FROM && b < TRAMPOLINE), plants: wild, eggs: [...EGGS.keys()],
     furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
   let blocks = lists[kind].filter(b => thing(b).name.toLowerCase().includes(find));
   if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
   const more = blocks.length - 200;
   blocks = blocks.slice(0, 200);
-  $("block-more").textContent = more > 0 ? `And ${more.toLocaleString("en")} more. Search to find them.` : blocks.length ? "" : "Nothing with that name.";
+  $("block-more").textContent = more > 0 ? `And ${more.toLocaleString("en")} more. Search to find them.` : blocks.length ? "" : kind === "vehicles" && !find ? "You have no vehicles yet. Look at one and press K to pick it up." : "Nothing with that name.";
   if (survival) blocks = [...blocks.filter(owned), ...blocks.filter(b => !owned(b))]; // yours first
   $("picker").replaceChildren(...blocks.map(block => {
     const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
     img.src = icon(block);
     img.alt = "";
-    name.textContent = thing(block).name + (survival && !EGGS.has(block) ? ` (${survival.count(block)})` : "");
+    name.textContent = thing(block).name + (RIDES[block] || survival && !EGGS.has(block) ? ` (${owned(block)})` : "");
     button.className = "pick";
     button.classList.toggle("none", !!survival && !owned(block));
     button.append(img, name);
     button.addEventListener("click", () => {
       setSlot(selected, block);
       select(selected);
-      try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+      saveBar();
       play();
     });
     return button;
@@ -855,7 +886,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : "");
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : RIDES[bar[selected]] ? " · S to put down" : "");
 }
 select(0);
 
@@ -870,11 +901,11 @@ function say(text) {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function drawHud() {
-  const near = driving ? null : nearbyVehicle();
+  const near = driving ? null : nearbyVehicle(), carrying = inHand();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
   if (near) prompt += " · T storage";
   if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
-  if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · K put it down · F get in · T storage`;
+  if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
   if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
   if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
   if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
@@ -889,13 +920,13 @@ function drawHud() {
     if (survival && burn) prompt += ` · Fuel ${Math.ceil(driving.fuel + survival.count("coal") * burn)} s`;
   }
   setText($("prompt"), prompt);
-  if (!survival) return;
-  const s = survival;
   counts.forEach((el, i) => {
-    const n = owned(bar[i]);
-    setText(el, EGGS.has(bar[i]) ? "" : String(n));
+    const ride = RIDES[bar[i]], n = survival || ride ? owned(bar[i]) : 1;
+    setText(el, EGGS.has(bar[i]) || !survival && !ride ? "" : String(n));
     el.parentElement.classList.toggle("none", n === 0);
   });
+  if (!survival) return;
+  const s = survival;
   $("health").style.width = `${s.health / HITS * 100}%`;
   $("food").style.width = `${s.food / FULL * 100}%`;
   $("mining").style.width = `${(s.mining?.part ?? 0) * 100}%`;
@@ -911,7 +942,7 @@ function drawHud() {
 let cargoOf = null; // the vehicle whose storage is open
 const nameOf = key => ITEMS[key] ?? thing(key)?.name.toLowerCase() ?? key;
 function openCargo() {
-  cargoOf = driving ?? carrying ?? nearbyVehicle();
+  cargoOf = driving ?? inHand() ?? nearbyVehicle();
   if (cargoOf) leaveTo("cargo");
   else say("There's nothing to use here. Point at something like a bed, a phone or an animal, or stand next to a vehicle.");
 }
@@ -952,7 +983,7 @@ function drawCargo() {
   const empty = text => { const li = document.createElement("li"); li.textContent = text; return li; };
   const stored = Object.entries(cargoOf.cargo).map(([key, n]) => row(key, n, [["Take 1", -1], ["Take all", -n]]));
   const yours = survival ? Object.entries(survival.items).filter(([, n]) => n > 0).map(([key, n]) => row(key, n, [["Put 1", 1], ["Put all", n]]))
-    : bar.map(key => row(key, null, [["Put 1", 1], ["Put 10", 10]]));
+    : bar.filter(key => !RIDES[key]).map(key => row(key, null, [["Put 1", 1], ["Put 10", 10]]));
   $("cargo-in").replaceChildren(...(stored.length ? stored : [empty("Nothing yet")]));
   $("cargo-yours").replaceChildren(...(yours.length ? yours : [empty("You aren't carrying anything")]));
 }
@@ -964,28 +995,31 @@ const portraits = new Map(); // type -> picture
 function portrait(type) {
   if (portraits.has(type)) return portraits.get(type);
   studio ??= { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100), target: new THREE.WebGLRenderTarget(THUMB, THUMB, { samples: 4 }) };
-  const model = type.enemy === undefined ? animalModel(type) : enemyModel(type.enemy), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
-  if (type.enemy === undefined) moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
+  const animal = type.enemy === undefined && !type.kind; // or an enemy, or a vehicle
+  const model = type.kind ? vehicleModel(type.kind) : animal ? animalModel(type) : enemyModel(type.enemy), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
+  if (animal) moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
   else tint(model, 1, false);
   model.updateMatrixWorld(true);
   box.setFromObject(model);
-  const middle = box.getCenter(new THREE.Vector3()), far = box.getSize(new THREE.Vector3()).length() * 1.75;
+  const middle = box.getCenter(new THREE.Vector3()), far = box.getSize(new THREE.Vector3()).length() * (type.kind ? 1.55 : 1.75);
   studio.camera.position.copy(middle).add(new THREE.Vector3(-0.7, 0.42, -0.62).normalize().multiplyScalar(far));
   studio.camera.lookAt(middle);
-  studio.scene.background = new THREE.Color(0x3a5344);
+  studio.scene.background = type.kind ? null : new THREE.Color(0x3a5344); // vehicles go on the bar, so they have no background
+  renderer.setClearColor(0, 0);
   studio.scene.add(model);
   animalMaterial.color.set(0xffffff);
   renderer.setRenderTarget(studio.target);
   renderer.render(studio.scene, studio.camera);
   renderer.readRenderTargetPixels(studio.target, 0, 0, THUMB, THUMB, pixels);
   renderer.setRenderTarget(null);
+  renderer.setClearColor(0, 1);
   studio.scene.remove(model);
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
   canvas.width = canvas.height = THUMB;
   const image = ctx.createImageData(THUMB, THUMB);
   for (let y = 0; y < THUMB; y++) for (let x = 0; x < THUMB; x++) for (let c = 0; c < 4; c++) { // it comes out upside down, in linear light
     const v = pixels[((THUMB - 1 - y) * THUMB + x) * 4 + c] / 255;
-    image.data[(y * THUMB + x) * 4 + c] = c === 3 ? 255 : 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    image.data[(y * THUMB + x) * 4 + c] = c === 3 ? 255 * v : 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
   }
   ctx.putImageData(image, 0, 0);
   portraits.set(type, canvas.toDataURL());
@@ -1011,7 +1045,7 @@ function drawGuide() {
       if (species === ENEMIES || $("get-egg").checked) {
         setSlot(selected, `egg:${species.name}/${type.name}`);
         select(selected);
-        try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+        saveBar();
         say(`You got a ${type.name} spawn egg. Point at the ground and press S to hatch it.`);
         return play();
       }
@@ -1057,7 +1091,7 @@ function drawCrafting() {
       if (recipe.weapon && !bar.includes(recipe.weapon)) { // put it in an empty slot, ready to use
         const empty = bar.findIndex(b => !owned(b));
         setSlot(empty < 0 ? selected : empty, recipe.weapon);
-        try { localStorage.setItem("jcraft-bar", JSON.stringify(bar)); } catch { /* the bar just isn't remembered */ }
+        saveBar();
         select(selected);
       }
       drawCrafting();
@@ -1076,7 +1110,7 @@ $("craft-find").addEventListener("input", drawCrafting);
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = army.enemies, close = ({ pos, carried }) => carried || Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
+  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -1372,7 +1406,7 @@ function loadMode(next) {
   redrawAll();
   unhang();
   vehicles = loadVehicles(world);
-  carrying = vehicles.find(v => v.carried) ?? null;
+  covered.clear();
   lifting = null;
   guards = [];
   redstone = new Redstone(world, redstoneHooks);
@@ -1505,9 +1539,9 @@ addEventListener("keydown", e => {
   if (digit) select((Number(digit[1]) || 10) - 1);
   if (e.repeat) return;
   if (e.code === "KeyK") {
-    if (carrying) dropVehicle();
-    else if (lifting) pickUpVehicle();
-    else if (!driving) say("Look at a vehicle to pick it up.");
+    if (lifting) pickUpVehicle();
+    else if (inHand()) dropVehicle();
+    else if (!driving) say(vehicles.some(v => v.carried) ? "Look at a vehicle to pick it up. The ones you have are in your inventory (B)." : "Look at a vehicle to pick it up.");
   }
   if (e.code === "KeyS" && !driving) {
     held = "place";
@@ -1605,6 +1639,7 @@ function step() {
   for (const g of guards) if (near(g)) stepGuard(world, g, army, STEP);
   army.update(STEP, running(), waterAt(EYE) && !(driving && KINDS[driving.kind].dives), blockAt(0.1) === LAVA);
 }
+bar.forEach((block, i) => setSlot(i, block));
 let remembered = null;
 try { remembered = localStorage.getItem("jcraft-mode"); } catch { /* use the default */ }
 loadMode(["survival", "deathcore"].includes(remembered) ? remembered : "creative");
@@ -1683,4 +1718,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return carrying; }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };
+window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };
