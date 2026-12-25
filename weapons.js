@@ -69,6 +69,9 @@ const LOOKS = {
 };
 const { sword, curved, pole, axe, hammer, ball, tip, bow, gun, shot } = LOOKS;
 
+const teeth = (long, x, from) => Array.from({ length: Math.round(long / 0.1) }, (_, i) => b(0.05, 0.045, 0.036, DARK, x + 0.02, from + 0.06 + i * 0.1));
+const sawBlade = (handle, long, wide, metal = IRON) => [b(0.09, 0.24, 0.07, handle, -0.06, 0), b(0.09, 0.24, 0.07, handle, 0.1, 0), b(0.24, 0.07, 0.07, handle, 0.02, 0.12), b(0.24, 0.07, 0.07, handle, 0.02, -0.12), ...[0, 1, 2, 3].map(i => b(wide * (1 - i * 0.17), long / 4 + 0.01, 0.03, metal, wide * i * 0.085, 0.16 + long * (i + 0.5) / 4)), ...teeth(long, wide / 2, 0.14)];
+
 // ---------- The weapons ----------
 // Close ones: harm, reach, wait (seconds between hits). far: which SHOTS it fires. ammo: used up with every shot in Survival.
 // once: the weapon itself is used up. cost: the Survival recipe. push: knocks enemies back harder. side: draw its picture from the side.
@@ -76,6 +79,12 @@ const near = (name, harm, reach, wait, cost, use, parts, more) => ({ name, harm,
 const far = (name, fires, wait, cost, use, parts, more) => ({ name, fires, wait, cost, use, parts, ...more });
 const W = 7, S = 3, R = "redstone"; // planks, stone
 export const WEAPONS = {
+  // Saws. strokes: how many it takes to cut down a tree
+  handsaw: near("Hand saw", 5, 3.4, 0.35, { iron: 2, [W]: 1 }, "Cuts down a whole tree in 5 strokes", sawBlade(WOOD, 0.8, 0.2), { strokes: 5 }),
+  goldsaw: near("Golden saw", 6, 3.4, 0.28, { iron: 4, coal: 2 }, "Shiny! Cuts down a tree in 4 strokes", sawBlade(0x5a3a78, 0.8, 0.2, GOLD), { strokes: 4 }),
+  bigsaw: near("Lumberjack saw", 8, 4, 0.5, { iron: 5, [W]: 2 }, "Long and strong. Cuts down a tree in 3 strokes", [...sawBlade(RED, 1.15, 0.24), b(0.06, 0.26, 0.06, WOOD, 0, 1.38)], { strokes: 3 }),
+  buzzsaw: near("Buzz saw", 11, 3.5, 0.25, { iron: 6, [R]: 3 }, "A round, spinning blade", [b(0.12, 0.3, 0.14, 0xf0b820, 0, 0), b(0.2, 0.2, 0.18, DARK, 0, 0.2), b(0.62, 0.24, 0.03, IRON, 0, 0.56), b(0.24, 0.62, 0.03, IRON, 0, 0.56), b(0.46, 0.46, 0.04, STEEL, 0, 0.56), b(0.1, 0.1, 0.08, RED, 0, 0.56)], { strokes: 2, buzz: true }),
+  chainsaw: near("Chainsaw", 13, 3.8, 0.2, { iron: 8, coal: 4 }, "Vrrrm! Cuts down a tree right away", [b(0.26, 0.34, 0.24, 0xf07020, 0, 0.06), b(0.3, 0.06, 0.06, DARK, 0, -0.14), b(0.06, 0.3, 0.06, DARK, -0.18, 0.08), b(0.18, 0.95, 0.04, IRON, 0, 0.7), b(0.1, 0.85, 0.05, STEEL, 0, 0.68), ...teeth(0.95, 0.09, 0.24), ...teeth(0.95, -0.13, 0.24)], { strokes: 1, buzz: true }),
   // Swords and knives
   knight: near("Knight's sword", 9, 3.6, 0.45, { iron: 5, [W]: 1 }, "A trusty all-round sword", sword(IRON, GOLD)),
   katana: near("Katana", 8, 3.6, 0.3, { iron: 5, coal: 2 }, "Very fast", curved(STEEL, GOLD, 0.85)),

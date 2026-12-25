@@ -69,7 +69,7 @@ And three fly:
 - **Thunder Cloud**: floats over your head. When the ground sparkles, step away before the lightning.
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
-Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.
+There are also 1.8 billion made-up species, each worked out from its own number. Saws cut down whole trees, and a table saw turns wood into planks. Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 Merfolk and divers swim around the underwater cities, with pet fish, turtles, octopuses and dolphins.
 In Survival, prehistoric animals can hurt you. Hunters such as the T. rex chase you on sight. The others attack if you hit them or stand too close.

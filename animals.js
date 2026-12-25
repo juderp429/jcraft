@@ -168,6 +168,38 @@ const BARRELEYE = SPECIES.find(s => s.name === "Barreleye"), BUTTERFLY = SPECIES
 
 // Prehistoric creatures live only in their own lands.
 const ANCIENT = /^(Dinosaur|Prehistoric|Trilobite)/;
+
+// ---------- Made-up species ----------
+// 1.8 billion of them. Each number always makes the same creature, and no two numbers make the same one.
+// None are stored: a creature is worked out from its number when it's needed.
+export const MADE_UP = 1800000000;
+const BODIES = SPECIES.filter(s => !ANCIENT.test(s.name) && !/^(Invasive|Feral|Asian carp|Spotted lanternfly|Lanternfly|Barreleye)/.test(s.name));
+const MARKS = [["Spotted", "spots"], ["Striped", "stripes"], ["Patchy", "patches"], ["Stripe-backed", "back"]], SIZES = [["Little ", 0.7], ["", 1], ["Giant ", 1.5]];
+const SHADES = [["red", 0xd03028], ["orange", 0xe87c28], ["gold", 0xe0b030], ["yellow", 0xf0e050], ["lime", 0xa8d838], ["green", 0x3c9c40], ["mint", 0x98e0b8], ["teal", 0x209890], ["cyan", 0x40d0e0], ["sky blue", 0x80b8f0], ["blue", 0x3060d8], ["navy", 0x203068],
+  ["violet", 0x7048d0], ["purple", 0x903098], ["lilac", 0xc8a0e0], ["pink", 0xf088b8], ["magenta", 0xd82888], ["maroon", 0x702030], ["brown", 0x7a5030], ["tan", 0xc8a070], ["cream", 0xe8dcc0], ["white", 0xe8e8e8], ["grey", 0x888c90], ["black", 0x28282c]];
+const PLAIN = new Set(["spots", "stripes", "patches", "tips", "belly", "back", "head", "wings", "warts", "huge", "small", "tiny"]); // left out, so the new marks show
+const STEP = 1234567891n; // shares no factor with MADE_UP, so this shuffles the numbers without ever repeating one
+function recipe(number) {
+  let left = Number(BigInt(number - 1) * STEP % BigInt(MADE_UP));
+  const take = n => { const part = left % n; left = Math.floor(left / n); return part; };
+  const body = take(BODIES.length), marks = take(MARKS.length), size = take(SIZES.length), main = take(SHADES.length), other = take(SHADES.length - 1);
+  return { body, marks, size, main, second: other + (other >= main), shade: left }; // shade is what's left: under 16 x 16 x 16
+}
+const made = new Map(); // number -> { species, type }, the latest ones
+export function madeUp(number) {
+  if (made.has(number)) return made.get(number);
+  const r = recipe(number), base = BODIES[r.body], tint = [r.shade % 16, Math.floor(r.shade / 16) % 16, Math.floor(r.shade / 256) % 16];
+  const main = tint.reduce((color, t, i) => color + (Math.max(0, Math.min(255, (SHADES[r.main][1] >> 16 - i * 8 & 255) + t * 2 - 15)) << 16 - i * 8), 0);
+  const traits = new Set([...base.types[r.shade % base.types.length].traits].filter(t => !PLAIN.has(t))).add(MARKS[r.marks][1]);
+  const name = `${SIZES[r.size][0]}${MARKS[r.marks][0]} ${SHADES[r.main][0]} and ${SHADES[r.second][0]} ${base.name}`.toLowerCase();
+  const type = { name: `${name[0].toUpperCase()}${name.slice(1)} #${number.toLocaleString("en")}`, main, second: SHADES[r.second][1], traits, size: base.size * SIZES[r.size][1], plan: base.plan, number };
+  const animal = { species: { ...base, name: "Made-up species", types: [type] }, type };
+  if (made.size > 400) made.delete(made.keys().next().value);
+  made.set(number, animal);
+  return animal;
+}
+export const anyNumber = () => 1 + Math.floor(Math.random() * MADE_UP);
+
 // In Survival, hunters come after you when they see you. The others only fight if you hit them or crowd them.
 const HUNTERS = /^(Dinosaur: big hunters|Dinosaur: raptors|Prehistoric (flying reptile|sea reptile|fish|crawler|bug))$/;
 const HUNTING_TYPES = /^(Smilodon|Dire wolf|Cave lion|Cave bear|Andrewsarchus|Entelodont|Hyaenodon|Thylacoleo|Dimetrodon|Sarcosuchus|Deinosuchus|Postosuchus|Megalania|Gorgonops|Koolasuchus|Terror bird|Anomalocaris|Sea scorpion|Cameroceras)$/;
@@ -283,7 +315,13 @@ export class Animals {
     const fits = land ? SPECIES.filter(s => LAND_LIFE[land.name].includes(s.name) && (water ? /[wa]/.test(s.homes) : s.homes !== "w")) : SPECIES.filter(s => !ANCIENT.test(s.name) && (water ? /[wf]/.test(s.homes) || s.homes === "ab" : s.homes.includes(spot.home) || s.homes === "a"));
     if (!fits.length) return;
     // Barreleyes turn up in every sea.
-    const species = water && Math.random() < 0.22 ? BARRELEYE : pickOne(fits), type = pickOne(species.types);
+    let species = water && Math.random() < 0.22 ? BARRELEYE : pickOne(fits), type = pickOne(species.types);
+    if (!land && species !== BARRELEYE && Math.random() < 0.3) for (let tries = 0; tries < 30; tries++) { // a made-up one that can live here
+      const number = anyNumber();
+      if (!fits.includes(BODIES[recipe(number).body])) continue;
+      ({ species, type } = madeUp(number));
+      break;
+    }
     const move = water && species.homes.includes("w") ? "swim" : species.homes.includes("f") ? "float" : species.homes.includes("a") && !type.traits.has("nofly") ? "fly" : "walk";
     const group = species.size < 1.2 ? 1 + Math.floor(Math.random() * 3) : 1;
     for (let i = 0; i < group && this.list.length < MOST; i++) this.add(species, type, move, [x + 0.5 + i * 1.3, spot.y, z + 0.5 + (i % 2)]);

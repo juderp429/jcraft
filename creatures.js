@@ -376,12 +376,19 @@ export function animalBoxes(type) {
   return out;
 }
 
+const madeUps = []; // the made-up species in the cache, oldest first
 export function animalModel(type) {
   let shapes = cache.get(type.name);
   if (!shapes) {
     const { boxes, limbs } = PLANS[type.plan](trait => type.traits.has(trait), type.main, type.second);
     shapes = { body: shapeOf(boxes, type.size), limbs: limbs.map(l => ({ ...l, shape: shapeOf(l.boxes, type.size) })) };
     cache.set(type.name, shapes);
+    if (type.number) madeUps.push(type.name);
+    if (madeUps.length > 200) { // there are far too many to keep
+      const old = madeUps.shift(), { body, limbs } = cache.get(old);
+      cache.delete(old);
+      for (const shape of [body, ...limbs.map(l => l.shape)]) shape.dispose();
+    }
   }
   const model = new THREE.Group();
   model.add(new THREE.Mesh(shapes.body, animalMaterial));

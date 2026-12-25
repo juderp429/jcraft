@@ -16,7 +16,7 @@ import { blocked, moveAxis } from "./physics.js";
 import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
-import { Animals, SPECIES, TYPE_COUNT, INVASIVE } from "./animals.js";
+import { Animals, SPECIES, TYPE_COUNT, INVASIVE, MADE_UP, madeUp, anyNumber } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
 import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcade } from "./fun.js";
 import { Theater, MOVIES } from "./movies.js";
@@ -906,6 +906,7 @@ function useMore(block) {
     say("All ten pins are standing again.");
     return true;
   }
+  if (b.does === "saw") { sawUp(cell); return true; }
   if (b.does === "print") { print(cell, b); return true; }
   if (b.does === "write") {
     writing = { cell, block };
@@ -1173,12 +1174,68 @@ function attack() { // called while the left button is held
   }
   reload = w.wait;
   swing = 1;
-  sound("whoosh", eyes);
+  sound(w.buzz ? "buzz" : "whoosh", eyes);
   const struck = battle.hit(eyes, dir, w.reach);
   if (struck && !world.raycast(eyes, dir, struck.distance, true)) {
     harm(struck.foe, Math.max(w.harm, army.bareHarm), player.pos, w.push ?? 1);
     sound("hit", eyes);
   } else if (target?.block === TARGET) bullseye(target.cell);
+  else if (sawing()) saw(w);
+}
+
+// ---------- Saws ----------
+// The table saw cuts the wood in your hand into planks. In Creative it only makes noise.
+function sawUp(cell) {
+  sound("buzz", cell);
+  effects.puff([cell[0] + 0.5, cell[1] + 0.9, cell[2] + 0.5], 0xe0b878, 14, 2, 0.07, 0.8);
+  if (!survival) return say("Bzzzzz! Sawdust everywhere.");
+  const log = [bar[selected], WOOD, BIRCH].find(b => TRUNKS.has(b) && survival.count(b));
+  if (!log) return say("You need some wood. Saw down a tree first.");
+  survival.items[log]--;
+  survival.give(PLANKS, 6);
+  say("Bzzzzz! You cut 1 wood into 6 planks.");
+}
+const { WOOD, BIRCH, PINE, CHERRY, MAPLE, ASPEN, PLANKS } = ids;
+const TRUNKS = new Set([WOOD, BIRCH]), TREETOPS = new Set([LEAVES, PINE, CHERRY, MAPLE, ASPEN]);
+const sawing = () => !cabin && !driving && WEAPONS[bar[selected]]?.strokes && target && !target.edit && (TRUNKS.has(target.block) || TREETOPS.has(target.block) || target.block === PLANKS);
+let cut = { key: "", strokes: 0 }; // the block being sawn, and how often so far
+function saw(w) {
+  const { cell, block } = target, key = cell.join(), tree = TRUNKS.has(block);
+  if (cut.key !== key) cut = { key, strokes: 0 };
+  if (!w.buzz) sound("saw", cell);
+  effects.puff(cell.map(c => c + 0.5), 0xe0b878, 6, 2, 0.07, 0.6);
+  if (++cut.strokes < (tree ? w.strokes : Math.ceil(w.strokes / 2))) return;
+  cut = { key: "", strokes: 0 };
+  const fallen = tree ? wholeTree(cell) : [], parts = fallen.length ? fallen : [cell];
+  for (const at of parts) {
+    const what = world.get(...at);
+    if (survival) survival.collect(what, world.edits.has(world.index(...at)));
+    if (at[1] % 2 === 0 || !fallen.length) effects.puff(at.map(c => c + 0.5), TRUNKS.has(what) ? 0xb07a44 : 0x5a9a48, 2, 2, 0.12, 0.8);
+    changeBlock(at, 0);
+  }
+  if (survival) got(block);
+  if (!fallen.length) return;
+  sound("timber", cell);
+  say("Timber!");
+}
+// The tree that this piece of trunk holds up. Empty if it isn't a tree that grew by itself, such as a post in a house.
+function wholeTree(start) {
+  const grown = at => !world.edits.has(world.index(...at)), seen = new Set([start.join()]), trunk = [start], top = [];
+  if (!grown(start)) return [];
+  const around = ([x, y, z], visit) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) visit([x + i, y + j, z + k]); };
+  const near = ([x, y, z], wide) => y >= start[1] && Math.abs(x - start[0]) <= wide && Math.abs(z - start[2]) <= wide;
+  const spread = (list, from, kinds, wide, most) => { // `list` grows while it's being read
+    for (let n = 0; n < from.length && list.length < most; n++) around(from[n], at => {
+      const key = at.join();
+      if (seen.has(key) || !near(at, wide) || !world.inside(...at) || !kinds.has(world.get(...at)) || !grown(at)) return;
+      seen.add(key);
+      list.push(at);
+      if (from !== list) from.push(at);
+    });
+  };
+  spread(trunk, trunk, TRUNKS, 3, 80);
+  spread(top, [...trunk], TREETOPS, 4, 260);
+  return top.length >= 4 ? [...trunk, ...top] : [];
 }
 function harm(foe, damage, from, push = 1) {
   if (foe.species) army.wound(animals, foe, damage);
@@ -1385,7 +1442,21 @@ const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.t
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a][enemy] })) };
-const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
+// "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
+class Eggs extends Map {
+  get(key) {
+    const number = this.number(key);
+    if (!number) return super.get(key);
+    const { species, type } = madeUp(number);
+    return { species, type, name: `${type.name} spawn egg` };
+  }
+  has(key) { return !!this.number(key) || super.has(key); }
+  number(key) {
+    const number = Number(/^egg:new\/(\d{1,10})$/.exec(key)?.[1]);
+    return number >= 1 && number <= MADE_UP ? number : 0;
+  }
+}
+const EGGS = new Eggs([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
 const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
 const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
@@ -1608,12 +1679,15 @@ function portrait(type) {
 const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
 $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
 $("species").prepend(new Option(`Invasive species (${INVASIVE.length})`, "All invasive"));
+$("species").prepend(new Option(`Made-up species (${MADE_UP.toLocaleString("en")})`, "Made-up"));
 $("species").prepend(new Option(`Enemies (${FOES.length})`, "Enemies"));
-$("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world.`;
+$("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world, and so do ${MADE_UP.toLocaleString("en")} made-up species. Search for any number up to that to see one.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
-  const kinds = [ENEMIES, ...SPECIES];
-  const shown = find && "invasive species".startsWith(find) && find.length > 4 || !find && $("species").value === "All invasive" ? INVASIVE
+  const kinds = [ENEMIES, ...SPECIES], digits = find.replace(/[#,\s]/g, ""), number = /^\d+$/.test(digits) ? Number(digits) : 0;
+  const numbers = number ? Array.from({ length: 20 }, (_, i) => number + i).filter(n => n <= MADE_UP) : !find && $("species").value === "Made-up" ? Array.from({ length: 19 }, anyNumber) : null;
+  const shown = numbers ? numbers.map(madeUp).map(a => [a.species, a.type])
+    : find && "invasive species".startsWith(find) && find.length > 4 || !find && $("species").value === "All invasive" ? INVASIVE
     : find ? kinds.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
     : kinds.filter(s => s.name === $("species").value).flatMap(s => s.types.map(t => [s, t]));
   $("animal-list").replaceChildren(...shown.map(([species, type]) => {
@@ -1625,7 +1699,7 @@ function drawGuide() {
     button.append(img, name);
     button.addEventListener("click", () => {
       if (species === ENEMIES || $("get-egg").checked) {
-        setSlot(selected, `egg:${species.name}/${type.name}`);
+        setSlot(selected, type.number ? `egg:new/${type.number}` : `egg:${species.name}/${type.name}`);
         select(selected);
         saveBar();
         say(`You got a ${type.name} spawn egg. Point at the ground and press S to hatch it.`);
@@ -1642,6 +1716,13 @@ function drawGuide() {
     });
     return button;
   }));
+  if (numbers && !number) {
+    const more = document.createElement("button");
+    more.className = "pick big";
+    more.textContent = "🎲 Show me more";
+    more.addEventListener("click", drawGuide);
+    $("animal-list").append(more);
+  }
   if (!shown.length) $("animal-list").textContent = "No animal with that name.";
 }
 $("species").addEventListener("change", () => { $("animal-find").value = ""; drawGuide(); });
@@ -2311,7 +2392,7 @@ renderer.setAnimationLoop(now => {
     balls.step(Math.min(dt, 0.05));
     if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();
-      if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET) survival.mine(target, dt);
+      if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET && !sawing()) survival.mine(target, dt);
       else if (survival) survival.mining = null;
     } else if (held === 0 && survival && playing) {
       if (foe) {

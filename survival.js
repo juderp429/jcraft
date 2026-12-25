@@ -236,10 +236,7 @@ export class Survival {
     if (this.mining.part < 1) return;
     this.mining = null;
     if (target.block === CHEST) this.openChest();
-    else {
-      const [item, n] = rule.gives ?? [target.block, 1], placed = !!target.edit || this.world.edits.has(this.world.index(...target.cell));
-      this.give(item, placed ? n : NATURAL[target.block] ?? n);
-    }
+    else this.collect(target.block, !!target.edit || this.world.edits.has(this.world.index(...target.cell)));
     if (target.block === 6 && !target.edit && Math.random() < 0.12) { // not the leaves in a vehicle
       const fruit = FOODS.filter(f => f.tree), pick = fruit[Math.floor(Math.random() * fruit.length)];
       this.give(FOODS_FROM + FOODS.indexOf(pick), 1);
@@ -247,6 +244,12 @@ export class Survival {
     }
     (target.edit ?? this.hooks.changeBlock)(target.cell, 0);
     this.hooks.got?.(target.block);
+  }
+
+  // What a block gives you. placed: a person put it there
+  collect(block, placed) {
+    const [item, n] = RULES[block]?.gives ?? [block, 1];
+    this.give(item, placed ? n : NATURAL[block] ?? n);
   }
 
   openChest() {
