@@ -1384,7 +1384,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a][enemy] })) };
 const EGGS = new Map([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
 const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
@@ -1607,7 +1607,7 @@ function portrait(type) {
 }
 const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
 $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
-$("species").prepend(new Option("Enemies (3)", "Enemies"));
+$("species").prepend(new Option(`Enemies (${FOES.length})`, "Enemies"));
 $("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
