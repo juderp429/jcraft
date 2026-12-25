@@ -57,7 +57,7 @@ function kraken() {
 }
 
 function jelly() {
-  const all = new THREE.Group(), pale = 0xa8d8ff, blue = 0x5a80d8, deep = 0x3a4a98, black = 0x141030, shine = 0x80fff0, violet = 0xb080ff;
+  const all = new THREE.Group(), pale = 0xa8d8ff, blue = 0x5a80d8, deep = 0x3a4a98, black = 0x141030, shine = 0x80fff0, violet = 0xb080ff, claw = 0xf4f8f0;
   const rags = [-0.44, -0.15, 0.15, 0.44].flatMap((a, i) => [-0.54, 0.54].flatMap(b => { const h = 0.16 + i % 2 * 0.1; return [B(0.24, h, 0.07, blue, a, 0.92 - h / 2, b), B(0.07, h, 0.24, blue, b, 0.92 - h / 2, a)]; }));
   // A ghost's face: big dark eyes with a glow in them, and a round mouth
   const pupils = both(i => [lit(0.1, 0.13, 0.04, shine, i * 0.21, 1.18, -0.62)]), mouth = joint(0, 0.98, -0.6, [B(0.18, 0.12, 0.05, black, 0, 0.98, -0.6)]);
@@ -66,7 +66,7 @@ function jelly() {
   const bell = joint(0, 1, 0, [B(1.12, 0.4, 1.12, blue, 0, 1.08, 0), B(0.94, 0.28, 0.94, pale, 0, 1.4, 0), B(0.58, 0.16, 0.58, pale, 0, 1.6, 0), heart, ...rags, ...face]);
   const strings = Array.from({ length: 8 }, (_, i) => {
     const a = (i + 0.5) / 8 * Math.PI * 2, x = Math.cos(a) * 0.38, z = Math.sin(a) * 0.38, long = i % 2 ? 0.8 : 1.15;
-    const tip = joint(x, 0.85 - long / 2, z, [B(0.07, long / 2, 0.07, blue, x, 0.85 - long * 0.75, z), lit(0.11, 0.11, 0.11, shine, x, 0.85 - long, z)]);
+    const tip = joint(x, 0.85 - long / 2, z, [B(0.07, long / 2, 0.07, blue, x, 0.85 - long * 0.75, z), lit(0.11, 0.11, 0.11, shine, x, 0.95 - long, z), tilt(B(0.06, 0.26, 0.06, claw, x + 0.05, 0.85 - long, z), 0, 0, 0.6), tilt(B(0.06, 0.18, 0.06, claw, x - 0.05, 0.87 - long, z), 0, 0, -0.6)]);
     return joint(x, 0.85, z, [B(0.1, long / 2, 0.1, pale, x, 0.85 - long / 4, z), tip]);
   });
   all.add(bell, ...strings);
