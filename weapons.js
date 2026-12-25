@@ -47,6 +47,7 @@ export const SHOTS = {
   missile: { speed: 42, gravity: 0, damage: 6, boom: 3.2, trail: true, parts: [[0.2, 0.9, 0.2, 0xdfe4e8, 0, 0, 0], [0.14, 0.2, 0.14, RED, 0, 0.55, 0], [0.5, 0.2, 0.04, DARK, 0, -0.35, 0], [0.04, 0.2, 0.5, DARK, 0, -0.35, 0]], sound: "rocket" },
   bigbomb: { speed: 1, gravity: 20, damage: 8, boom: 4.4, parts: [[0.4, 0.9, 0.4, GREEN, 0, 0, 0], [0.26, 0.2, 0.26, GREEN, 0, 0.5, 0], [0.7, 0.24, 0.05, DARK, 0, -0.5, 0], [0.05, 0.24, 0.7, DARK, 0, -0.5, 0]], sound: "whistle" },
   boulder: { speed: 25, gravity: 14, damage: 8, boom: 2.2, parts: [[0.6, 0.6, 0.6, STONE, 0, 0, 0], [0.66, 0.3, 0.4, 0x7c8086, 0, 0, 0]], sound: "twang" },
+  nuke: { speed: 26, gravity: 9, damage: 12, boom: 6, nuke: true, trail: true, parts: [[0.26, 0.5, 0.26, GREEN, 0, 0, 0], [0.28, 0.08, 0.28, 0xf8d020, 0, 0.08, 0], [0.16, 0.14, 0.16, 0x5aff50, 0, 0.3, 0, true], [0.42, 0.14, 0.04, DARK, 0, -0.24, 0], [0.04, 0.14, 0.42, DARK, 0, -0.24, 0]], sound: "cannon" },
   firework: { speed: 15, gravity: -4, burst: true, fuse: 1.3, trail: true, parts: [[0.12, 0.4, 0.12, 0x4a6af0, 0, 0, 0], [0.13, 0.08, 0.13, 0xfff0a0, 0, 0.1, 0], [0.09, 0.12, 0.09, RED, 0, 0.25, 0]], sound: "whistle" },
 };
 
@@ -94,6 +95,7 @@ export const WEAPONS = {
   scimitar: near("Scimitar", 8, 3.5, 0.36, { iron: 4, coal: 1 }, "A wide curved blade", curved(STEEL, RED, 0.72, 0.12)),
   golden: near("Golden sword", 10, 3.6, 0.42, { iron: 8, coal: 4 }, "Fit for royalty", sword(0xffd84a, RED)),
   crystal: near("Crystal sword", 12, 3.7, 0.4, { 15: 8, iron: 6 }, "Sharp as ice", sword(0x7ae8ff, 0x3a6ac8, 0.85, 0.11)),
+  uraniumsword: near("Uranium sword", 14, 3.7, 0.38, { iron: 8, [R]: 8 }, "Glows green in the dark", [grip(DARK), b(0.28, 0.06, 0.09, 0xf8d020, 0, 0.12), b(0.11, 0.85, 0.05, 0x5aff50, 0, 0.56, 0, true), b(0.05, 0.12, 0.05, 0xc8ff90, 0, 1.04, 0, true)]),
   energy: near("Energy sword", 13, 3.8, 0.32, { iron: 8, [R]: 6 }, "Hums when you swing it", [b(0.07, 0.3, 0.07, IRON, 0, 0), b(0.075, 0.05, 0.075, DARK, 0, 0.1), b(0.07, 0.95, 0.07, 0x4aff8a, 0, 0.64, 0, true), b(0.035, 0.95, 0.08, 0xe8fff0, 0, 0.64, 0, true)]),
   flameblade: near("Flaming sword", 12, 3.7, 0.42, { iron: 7, coal: 8 }, "Too hot to touch", [grip(), b(0.28, 0.05, 0.08, DARK, 0, 0.12), b(0.1, 0.75, 0.04, 0xff7a1a, 0, 0.52, 0, true), b(0.04, 0.7, 0.05, 0xffe08a, 0, 0.5, 0, true), b(0.06, 0.14, 0.04, 0xffb040, 0.05, 0.94, 0, true)]),
   dagger: near("Dagger", 5, 2.8, 0.2, { iron: 2 }, "Tiny but lightning fast", sword(STEEL, DARK, 0.32, 0.07)),
@@ -166,6 +168,7 @@ export const WEAPONS = {
   lightning: far("Lightning rod", "zap", 0.7, { iron: 6, [R]: 5 }, "Zaps and stuns", [...pole(1.1, DARK), b(0.18, 0.04, 0.18, GOLD, 0, 0.7), b(0.12, 0.04, 0.12, GOLD, 0, 0.8), b(0.14, 0.14, 0.14, 0xfff06a, 0, 0.92, 0, true)]),
   wand: far("Magic wand", "magic", 0.45, { [W]: 2, iron: 2, 15: 2 }, "Abracadabra!", [b(0.04, 0.55, 0.04, DARK, 0, 0.15), b(0.045, 0.08, 0.045, 0xffffff, 0, 0.42), b(0.16, 0.05, 0.05, 0xf0d0ff, 0, 0.5, 0, true), b(0.05, 0.16, 0.05, 0xf0d0ff, 0, 0.5, 0, true)]),
   grapple: far("Grappling hook", "hook", 0.8, { iron: 4 }, "Pulls enemies to you, or you to a wall", gun(IRON, 0.3, DARK, 0.09, LEATHER, [b(0.26, 0.05, 0.05, IRON, 0, 0.42, -0.04), b(0.05, 0.05, 0.26, IRON, 0, 0.42, -0.04)]), { gun: true }),
+  nukelauncher: far("Nuke launcher", "nuke", 3, { iron: 16, coal: 10, [R]: 6 }, "Makes a mushroom cloud. Aim far away", gun(GREEN, 0.8, 0xf8d020, 0.22, DARK, [b(0.26, 0.1, 0.26, 0xf8d020, 0, 0.92, -0.04), b(0.16, 0.16, 0.16, 0x5aff50, 0, 0.98, -0.04, true), b(0.06, 0.14, 0.06, IRON, 0.13, 0.4, -0.16)]), { ammo: "coal", gun: true }),
   bazooka: far("Rocket launcher", "rocket", 1.3, { iron: 10, coal: 6 }, "Boom!", gun(GREEN, 0.95, DARK, 0.17, DARK, [b(0.21, 0.08, 0.21, DARK, 0, 1.02, -0.04), b(0.06, 0.12, 0.06, IRON, 0.1, 0.4, -0.14)]), { ammo: "coal", gun: true }),
   fireworks: far("Firework rockets", "firework", 0.5, { coal: 1, 6: 1 }, "Aim at the sky", shot("firework"), { once: true, makes: 4 }),
   // Bombs. You throw them, so you need one for every throw
@@ -204,6 +207,12 @@ export class Battle {
   light(cell, fuse = 2) {
     this.shots.push({ kind: { gravity: 18, boom: 4.2, bounce: 0.1 }, block: TNT, pos: [cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5], from: [0, 0, 0], vel: [0, 3, 0], harm: 0, parts: [[0.98, 0.98, 0.98, RED, 0, 0, 0], [1, 0.34, 1, 0xf4f0e6, 0, 0, 0]], age: 0, life: 9, fuse, rest: false, spin: 0, big: true });
     this.hooks.sound("fuse", cell);
+  }
+
+  // A nuclear bomb, once it's set off
+  arm(cell, block, fuse = 6) {
+    const size = BLOCKS[block].nuke;
+    this.shots.push({ kind: { gravity: 18, boom: size, nuke: true, bounce: 0.1 }, block, pos: [cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5], from: [0, 0, 0], vel: [0, 2, 0], harm: 0, parts: [[0.6, 0.6, 0.95, 0xc4cad2, 0, 0, 0], [0.62, 0.62, 0.12, RED, 0, 0, -0.1], [0.2, 0.2, 0.2, 0xff3030, 0, 0.36, 0, true]], age: 0, life: 99, fuse, rest: false, spin: 0, big: true });
   }
 
   // The first enemy or animal on a line, as { foe, distance }.
@@ -327,20 +336,23 @@ export class Battle {
       for (const foe of this.hooks.foes()) if (length(foe.pos.map((p, i) => p - s.pos[i])) < s.kind.cloud) foe.stunned = Math.max(foe.stunned ?? 0, 5);
       return sound("whoosh", s.pos);
     }
-    this.explode(s.pos, s.kind.boom);
+    this.explode(s.pos, s.kind.boom, s.kind.nuke);
   }
 
-  explode(pos, size) {
+  explode(pos, size, nuke = false) {
     const { world, hooks } = this, cells = [], r = Math.ceil(size), [x, y, z] = pos.map(Math.floor);
     hooks.effects.blast(pos, size);
+    if (nuke) hooks.effects.mushroom(pos, size);
     hooks.sound("boom", pos);
     for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) for (let e = -r; e <= r; e++) {
       const away = Math.hypot(a, c, e), cell = [x + a, y + c, z + e], block = world.get(...cell);
       if (away > size - Math.random() * 0.9 || !block || block === WATER || block === LAVA || BLOCKS[block].unbreakable) continue;
       if (block === TNT) this.light(cell, 0.25 + Math.random() * 0.4);
+      if (BLOCKS[block].nuke) this.arm(cell, block, 0.6 + Math.random() * 0.6);
       cells.push(cell);
     }
     hooks.blow(cells);
+    if (nuke) hooks.fallout(pos, size);
     const reach = size * 1.8, fade = body => Math.max(0, 1 - length([0, 1, 2].map(i => body.pos[i] + (i === 1 ? body.tall / 2 : 0) - pos[i])) / reach);
     for (const foe of [...hooks.foes()]) { const f = fade(foe); if (f > 0) hooks.harm(foe, size * 7 * f, pos, 1 + f); }
     for (const v of hooks.vehicles()) { const f = fade(v); if (f > 0) hooks.wreck(v, size * 14 * f); }

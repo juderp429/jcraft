@@ -99,6 +99,7 @@ export const RECIPES = [
   { name: "Iron sword", use: "Hits five times as hard", cost: { 7: 2, iron: 4, coal: 2 }, tool: ["sword", 3] },
   { name: "Bucket", use: "Scoops up water or lava", cost: { iron: 3 }, gives: ["bucket", 1], hold: "bucket" },
   { name: "Iron armor", use: "Halves damage from enemies", cost: { iron: 8, coal: 3 }, tool: ["armor", 1] },
+  { name: "Hazmat suit", use: "Radiation can't hurt you", cost: { 6: 10, iron: 4 }, tool: ["suit", 1] },
   ...WEAPON_RECIPES.map(r => ({ ...r, cost: redstone(r.cost), group: "Weapons" })),
   ...[...CIRCUITS, ...HEROES, ...EXTRAS].map(({ name, use, cost, makes = 1 }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: cost && redstone(cost), gives: [DUST + i, makes],
     group: i < CIRCUITS.length ? "Redstone and TNT" : i < CIRCUITS.length + HEROES.length ? "Figurines" : "Furniture" })).filter(r => r.cost),
@@ -106,7 +107,7 @@ export const RECIPES = [
   ...MORE.map(({ name, use, cost, makes = 1, hidden, made, group }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: hidden ? null : made ? { [SPACE_FROM + i - 1]: made } : cost, gives: [SPACE_FROM + i, makes], group })).filter(r => r.cost),
   ...STUFFED.map((_, i) => BLOCKS[STUFFED_FROM + i]).map(({ name, kind, use, cost, group }, i) => ({ name, kind, use, cost, gives: [STUFFED_FROM + i, 1], group })),
 ];
-export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Furniture", "Bags", "Sports", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
+export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Nuclear", "Furniture", "Bags", "Sports", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
 
 // What stores and malls trade.
 const GARDEN = PLANTS.map(({ name, food, meal }, i) => ({ name, food, meal, block: PLANTS_FROM + i })).filter(s => s.food); // fruit and vegetables
@@ -137,7 +138,7 @@ export class Survival {
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
     this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
-    this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 3), armor: number(s.tools?.armor, 0, 1) };
+    this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 3), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them

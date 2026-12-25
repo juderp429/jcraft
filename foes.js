@@ -112,11 +112,12 @@ function spider() {
   const steel = 0xa8b0b8, dark = 0x4a5260;
   const legs = both(i => [0, 1, 2, 3].map(k => { const z = -0.35 + k * 0.32; return joint(i * 0.4, 1.05, z, [tilt(B(0.6, 0.1, 0.1, steel, i * 0.65, 1.2, z), 0, 0, i * 0.55), tilt(B(0.1, 1.3, 0.1, dark, i * 1, 0.68, z), 0, 0, i * 0.15), lit(0.13, 0.13, 0.13, 0xffb020, i * 0.91, 1.34, z)]); }));
   // A spinning saw on top of its antenna, with the green light in the middle
-  const blade = [0, 1, 2, 3].map(i => tilt(B(0.86, 0.16, 0.04, i % 2 ? 0xd8dee6 : steel, 0.2, 1.95, 0.2), 0, 0, i * Math.PI / 4)), plate = [0, 1].map(i => tilt(B(0.56, 0.56, 0.05, i ? 0xc8d0d8 : steel, 0.2, 1.95, 0.2), 0, 0, i * Math.PI / 4));
-  const saw = joint(0.2, 1.95, 0.2, [...blade, ...plate, lit(0.16, 0.16, 0.12, 0x40ff80, 0.2, 1.95, 0.2)]);
+  // It lies flat and spins like a helicopter blade.
+  const blade = [0, 1, 2, 3].map(i => tilt(B(1.05, 0.04, 0.18, i % 2 ? 0xd8dee6 : steel, 0.2, 1.8, 0.2), 0, i * Math.PI / 4)), plate = [0, 1].map(i => tilt(B(0.68, 0.05, 0.68, i ? 0xc8d0d8 : steel, 0.2, 1.8, 0.2), 0, i * Math.PI / 4));
+  const saw = joint(0.2, 1.8, 0.2, [...blade, ...plate, lit(0.16, 0.14, 0.16, 0x40ff80, 0.2, 1.84, 0.2)]);
   return group([...legs, saw, B(0.8, 0.5, 0.8, dark, 0, 0.95, 0.15), B(0.6, 0.14, 0.6, 0x707a8a, 0, 1.26, 0.15), B(0.5, 0.4, 0.4, 0x707a8a, 0, 0.95, -0.42), lit(0.3, 0.3, 0.05, 0xff3040, 0, 0.98, -0.63), lit(0.12, 0.12, 0.06, 0xffd0d0, 0.03, 1.02, -0.65),
-    ...[-0.19, 0.19].map(x => lit(0.07, 0.07, 0.04, 0xff3040, x, 1.12, -0.63)), B(0.05, 0.6, 0.05, steel, 0.2, 1.6, 0.26), ...both(i => [tilt(B(0.08, 0.26, 0.08, 0xe0e4e8, i * 0.12, 0.68, -0.6), 0.3)])],
-  { animate(e, t) { saw.rotation.z = -t * 14; legs.forEach((leg, i) => { const at = e.walked * 1.8 + (i % 2) * Math.PI + (i > 3 ? Math.PI : 0); leg.rotation.y = Math.sin(at) * 0.3; leg.rotation.z = Math.max(0, Math.cos(at)) * 0.15 * (i > 3 ? 1 : -1); }); } });
+    ...[-0.19, 0.19].map(x => lit(0.07, 0.07, 0.04, 0xff3040, x, 1.12, -0.63)), B(0.05, 0.5, 0.05, steel, 0.2, 1.55, 0.2), ...both(i => [tilt(B(0.08, 0.26, 0.08, 0xe0e4e8, i * 0.12, 0.68, -0.6), 0.3)])],
+  { animate(e, t) { saw.rotation.y = t * 14; legs.forEach((leg, i) => { const at = e.walked * 1.8 + (i % 2) * Math.PI + (i > 3 ? Math.PI : 0); leg.rotation.y = Math.sin(at) * 0.3; leg.rotation.z = Math.max(0, Math.cos(at)) * 0.15 * (i > 3 ? 1 : -1); }); } });
 }
 
 function ghost() {

@@ -3,7 +3,7 @@
 // Dust and conductors that touch each other form a wire. A wire is on while anything beside it gives power: a lever,
 // button, pressure plate, torch, blinker or redstone block. Things beside a wire, or beside a source, get its power.
 
-import { DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, BUTTON_ON, PLATE, PLATE_ON, TORCH, TORCH_OFF, RED_LAMP, RED_LAMP_ON, CONDUCTOR, CONDUCTOR_ON,
+import { BLOCKS, DUST, DUST_ON, LEVER, LEVER_ON, BUTTON, BUTTON_ON, PLATE, PLATE_ON, TORCH, TORCH_OFF, RED_LAMP, RED_LAMP_ON, CONDUCTOR, CONDUCTOR_ON,
   GATE, GATE_OPEN, BELL, BELL_ON, LAUNCHER, LAUNCHER_ON, BLINKER, BLINKER_ON, TNT, RED_BLOCK, MINE } from "./blocks.js";
 
 const TICK = 0.1, BLINK = 0.5, PRESS = 1.2, LONGEST = 4000; // seconds, and the most pieces in one wire
@@ -13,7 +13,7 @@ const DUSTS = [DUST, DUST_ON], WIRES = [...DUSTS, CONDUCTOR, CONDUCTOR_ON], LIVE
 const SOURCES = [LEVER_ON, BUTTON_ON, PLATE_ON, RED_BLOCK, BLINKER_ON];
 const PAIRS = [[RED_LAMP, RED_LAMP_ON], [GATE, GATE_OPEN], [BELL, BELL_ON], [LAUNCHER, LAUNCHER_ON]]; // [without power, with power]
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const joins = block => block >= DUST && block <= RED_BLOCK; // what dust reaches out to
+export const joins = block => block >= DUST && block <= RED_BLOCK || !!BLOCKS[block]?.powers; // what dust reaches out to
 
 export class Redstone {
   // hooks: swap(cell, block), event(kind, cell) for "bell", "firework", "tnt" and "mine", occupied(cell)
@@ -69,7 +69,7 @@ export class Redstone {
   // Does the thing at `from` give power to the cell at `to`? A torch doesn't power what it stands on.
   gives(from, to) {
     const block = this.at(from);
-    return SOURCES.includes(block) || (block === TORCH && to[1] >= from[1]);
+    return SOURCES.includes(block) || !!BLOCKS[block]?.powers || (block === TORCH && to[1] >= from[1]);
   }
   powered(cell) {
     return SIDES.some(way => { const next = add(cell, way); return LIVE.includes(this.at(next)) || this.gives(next, cell); });

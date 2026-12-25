@@ -906,6 +906,22 @@ function useMore(block) {
     say("All ten pins are standing again.");
     return true;
   }
+  if (b.does === "nuke") {
+    if (cabin) say("Not in here! Put it outside.");
+    else {
+      changeBlock(cell, 0);
+      battle.arm(cell, block, 7);
+      sound("siren", player.pos);
+      say("WARNING! 7 seconds. RUN!");
+    }
+    return true;
+  }
+  if (b.does === "geiger") {
+    const near = cabin ? Infinity : radiation(12);
+    [0, 1, 2, 3].slice(0, near < 3 ? 4 : near < 7 ? 2 : 1).forEach(i => setTimeout(() => sound("click", player.pos), i * 90));
+    say(near < 3 ? "CLICK CLICK CLICK CLICK! Radiation very close!" : near < 7 ? "Click click. There's radiation nearby." : near < 13 ? "Click. A little radiation, further away." : "Click... All clear. No radiation here.");
+    return true;
+  }
   if (b.does === "saw") { sawUp(cell); return true; }
   if (b.does === "print") { print(cell, b); return true; }
   if (b.does === "write") {
@@ -946,12 +962,44 @@ function useMore(block) {
     }, 2400);
   } else {
     if (b.does === "sparkle") { sound("lullaby", player.pos); puff([middle[0], cell[1] + 1, middle[2]], 0xffe060, 24, 2.5, 0.08, 1.2, true); }
+    if (b.does === "steam") { sound("whoosh", player.pos); puff([middle[0], cell[1] + 3.2, middle[2]], 0xf4f8fa, 60, 3, 0.7, 3); }
+    if (b.does === "beep") sound("beep", player.pos);
+    if (b.does === "hum") sound("engine", player.pos);
     if (b.does === "snow") puff([middle[0], cell[1] + 0.9, middle[2]], 0xffffff, 40, 2.5, 0.07, 1.6);
     if (b.does === "sparks") { sound("fire", player.pos); puff([middle[0], cell[1] + 0.9, middle[2]], 0xffa030, 18, 2, 0.06, 1, true); }
     if (!b.says) return false;
     say(oneOf(b.says));
   }
   return true;
+}
+
+// ---------- Radiation ----------
+// How far away the nearest radioactive block is, up to `most`.
+function radiation(most) {
+  const [x, y, z] = player.pos.map(Math.floor);
+  let near = Infinity;
+  for (let a = -most; a <= most; a++) for (let c = -Math.min(most, 6); c <= Math.min(most, 6); c++) for (let e = -most; e <= most; e++) if (BLOCKS[world.get(x + a, y + c, z + e)]?.radiates) near = Math.min(near, Math.hypot(a, c, e));
+  return near;
+}
+let glowing = 0; // seconds until radiation is felt again
+function feelRadiation(dt) {
+  glowing -= dt;
+  if (glowing > 0) return;
+  glowing = 2;
+  if (!survival || riding() || survival.tools.suit || survival.health <= 0 || radiation(2) > 2.3) return;
+  sound("click", player.pos);
+  say("Radiation! Step back, or make a hazmat suit.");
+  survival.damage(0.5, "Too much radiation.");
+}
+// Green goo on the ground after a nuclear explosion
+const GOO = SPACE_FROM + MORE.findIndex(b => b.name === "Radioactive goo");
+function fallout(pos, size) {
+  for (let i = 0; i < size * 1.6; i++) {
+    const a = Math.random() * 6.3, far = Math.random() * size * 1.2, x = Math.floor(pos[0] + Math.cos(a) * far), z = Math.floor(pos[2] + Math.sin(a) * far);
+    let y = Math.floor(pos[1] + size);
+    while (y > pos[1] - size - 2 && y > 1 && !world.solid(x, y - 1, z)) y--;
+    if (world.inside(x, y, z) && world.solid(x, y - 1, z) && !world.get(x, y, z)) changeBlock([x, y, z], GOO);
+  }
 }
 
 // ---------- Printers ----------
@@ -1254,7 +1302,7 @@ function bullseye(cell) {
 }
 const effects = new Effects(scene);
 const battleHooks = {
-  effects, harm, sound, bullseye, blow: blowUp,
+  effects, harm, sound, bullseye, blow: blowUp, fallout,
   you: () => player,
   pelted: shot => army.pelted(shot),
   foes: () => [...army.enemies.filter(e => !e.buried), ...animals.list.filter(a => a.wild)],
@@ -2387,6 +2435,7 @@ renderer.setAnimationLoop(now => {
     // Dying or opening a screen part-way through stops the clock.
     for (spare += dt; spare >= STEP && playing; spare -= STEP) step();
     reload = Math.max(0, reload - dt);
+    feelRadiation(dt);
     redstone.step(dt, feet);
     battle.step(Math.min(dt, 0.05));
     balls.step(Math.min(dt, 0.05));

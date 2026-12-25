@@ -42,6 +42,19 @@ export class Effects {
     this.flashes.push({ mesh, size, age: 0 });
   }
 
+  // A stem that climbs, then a wide cap on top of it
+  mushroom([x, y, z], size) {
+    const smoke = [0x5a5552, 0x8a7a6a, 0xff8a30, 0xc8b8a8];
+    for (let i = 0; i < 16; i++) setTimeout(() => {
+      const up = i * size * 0.13;
+      if (i < 9) this.puff([x, y + up, z], smoke[i % 3], 14, 1.6, size * 0.16, 3.6);
+      else for (let k = 0; k < 7; k++) {
+        const a = k / 7 * Math.PI * 2 + i, r = size * 0.13 * (16 - i);
+        this.puff([x + Math.cos(a) * r, y + size * 1.15 + (i - 9) * size * 0.06, z + Math.sin(a) * r], smoke[(i + k) % 4], 6, 1.6, size * 0.22, 4.2);
+      }
+    }, i * 90);
+  }
+
   draw(shots, dt) {
     this.bits = this.bits.filter(b => (b.age += dt) < b.life);
     this.bits.forEach((b, i) => {
