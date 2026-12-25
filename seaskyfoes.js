@@ -57,20 +57,45 @@ function kraken() {
 }
 
 function jelly() {
-  const all = new THREE.Group(), pale = 0x9ae8ff, blue = 0x58a8f0, pink = 0xff80d8;
-  const bell = joint(0, 1, 0, [B(1.1, 0.34, 1.1, blue, 0, 1.05, 0), B(0.92, 0.26, 0.92, pale, 0, 1.33, 0), B(0.56, 0.16, 0.56, pale, 0, 1.52, 0), lit(0.46, 0.34, 0.46, pink, 0, 1.12, 0), ...both(i => [B(1.16, 0.1, 0.12, pale, 0, 0.9, i * 0.5), B(0.12, 0.1, 1.16, pale, i * 0.5, 0.9, 0), lit(0.15, 0.2, 0.04, 0xffffff, i * 0.22, 1.08, -0.57), B(0.07, 0.11, 0.04, 0x201040, i * 0.21, 1.06, -0.59)]), B(0.2, 0.07, 0.04, 0x201040, 0, 0.93, -0.58)]);
-  const strings = Array.from({ length: 9 }, (_, i) => {
-    const x = (i % 3 - 1) * 0.34, z = (Math.floor(i / 3) - 1) * 0.34, long = i % 2 ? 0.8 : 1.1;
-    const low = joint(x, 0.9 - long / 2, z, [lit(0.05, long / 2, 0.05, pink, x, 0.9 - long * 0.75, z), lit(0.1, 0.08, 0.1, 0xffffff, x, 0.9 - long, z)]);
-    return joint(x, 0.9, z, [lit(0.06, long / 2, 0.06, pale, x, 0.9 - long / 4, z), low]);
+  const all = new THREE.Group(), pale = 0x6a8ab0, deep = 0x1c2450, bone = 0xe4ecdc, black = 0x05040c, eye = 0xff2038, sick = 0x70ffc8;
+  // Ragged edges hang from the bell, and there's a skull inside it.
+  const rags = [-0.48, -0.24, 0, 0.24, 0.48].flatMap((a, i) => [-0.56, 0.56].flatMap(b => { const h = 0.2 + i * 7 % 5 * 0.06; return [B(0.17, h, 0.06, deep, a, 0.92 - h / 2, b), B(0.06, h, 0.17, deep, b, 0.92 - h / 2, a)]; }));
+  const jaw = joint(0, 0.92, -0.3, [B(0.44, 0.12, 0.2, bone, 0, 0.74, -0.56), ...[-0.17, -0.06, 0.06, 0.17].map(x => B(0.05, 0.13, 0.05, 0xffffff, x, 0.85, -0.64))]);
+  const pupils = both(i => [lit(0.1, 0.1, 0.05, eye, i * 0.18, 1.16, -0.69)]);
+  const skull = [B(0.68, 0.5, 0.34, bone, 0, 1.2, -0.48), B(0.48, 0.14, 0.26, bone, 0, 0.96, -0.54), B(0.36, 0.13, 0.04, black, 0, 0.87, -0.6), ...both(i => [B(0.24, 0.27, 0.05, black, i * 0.18, 1.17, -0.65), tilt(B(0.3, 0.08, 0.09, bone, i * 0.19, 1.34, -0.66), 0, 0, i * 0.45)]), B(0.09, 0.12, 0.05, black, 0, 0.99, -0.67),
+    ...[-0.17, -0.06, 0.06, 0.17].map(x => B(0.05, 0.12, 0.05, 0xffffff, x, 0.87, -0.65)), B(0.03, 0.22, 0.03, black, 0.1, 1.38, -0.64), B(0.12, 0.03, 0.03, black, 0.14, 1.3, -0.64), ...pupils, jaw];
+  const heart = lit(0.3, 0.26, 0.3, eye, 0, 1.14, 0.12);
+  const bell = joint(0, 1, 0, [B(1.14, 0.36, 1.14, deep, 0, 1.06, 0), B(0.96, 0.28, 0.96, pale, 0, 1.36, 0), B(0.6, 0.18, 0.6, pale, 0, 1.58, 0), ...[[-0.3, 0.2], [0.34, 0.1], [0.02, 0.38]].map(([x, z]) => lit(0.08, 0.05, 0.08, sick, x, 1.51, z)), heart, ...rags]);
+  const strings = Array.from({ length: 8 }, (_, i) => {
+    const a = (i + 0.5) / 8 * Math.PI * 2, x = Math.cos(a) * 0.4, z = Math.sin(a) * 0.4, long = i % 2 ? 1 : 1.5, low = 0.85 - long;
+    const tip = joint(x, 0.85 - long / 2, z, [B(0.08, long / 2, 0.08, deep, x, 0.85 - long * 0.75, z), tilt(B(0.06, 0.26, 0.06, bone, x + 0.05, low, z), 0, 0, 0.6), tilt(B(0.06, 0.18, 0.06, bone, x - 0.05, low + 0.02, z), 0, 0, -0.6), lit(0.1, 0.1, 0.1, sick, x, low + 0.1, z)]);
+    return joint(x, 0.85, z, [B(0.11, long / 2, 0.11, pale, x, 0.85 - long / 4, z), tip]);
   });
-  all.add(bell, ...strings);
-  all.traverse(part => { if (part.isMesh) { part.material.transparent = true; part.material.opacity = part.userData.glow ? 0.95 : 0.66; } });
+  all.add(bell, ...skull, ...strings);
+  const ghostly = [], bones = new Set();
+  for (const part of skull) part.traverse(p => bones.add(p));
+  all.traverse(part => {
+    if (!part.isMesh || part.userData.glow) return;
+    part.material.transparent = true;
+    part.material.opacity = bones.has(part) ? 0.96 : 0.62;
+    ghostly.push([part.material, part.material.opacity]);
+  });
   return group([all], { animate(e, t) {
-    const beat = Math.sin(t * 3 + e.phase), sting = e.throwing > 0 ? 1.3 : 1;
-    all.position.y = 0.3 + beat * 0.09;
-    bell.scale.set((1 - beat * 0.09) * sting, 1 + beat * 0.12, (1 - beat * 0.09) * sting);
-    strings.forEach((s, i) => { s.rotation.x = Math.sin(t * 2 + i) * 0.2; s.rotation.z = Math.cos(t * 1.7 + i * 1.3) * 0.2 * sting; s.children.at(-1).rotation.x = Math.sin(t * 2 + i - 0.8) * 0.35; });
+    const beat = Math.sin(t * 3 + e.phase), sting = e.throwing > 0;
+    // It fades until there's not much more than two red eyes, then comes back.
+    const fade = sting || e.flash > 0 ? 1 : 0.62 + Math.sin(t * 0.9 + e.phase) * 0.38;
+    for (const [material, most] of ghostly) material.opacity = most * Math.max(0.16, fade);
+    all.position.set(sting ? Math.sin(t * 50) * 0.04 : 0, 0.5 + beat * 0.09, 0);
+    bell.scale.set((1 - beat * 0.09) * (sting ? 1.25 : 1), 1 + beat * 0.12, (1 - beat * 0.09) * (sting ? 1.25 : 1));
+    bell.position.z = sting ? 0.28 : 0; // so it does not cover the skull
+    heart.scale.setScalar(1 + Math.max(0, Math.sin(t * 6)) * 0.35);
+    jaw.rotation.x = sting ? -0.9 : -0.12 - Math.max(0, Math.sin(t * 1.3)) * 0.3; // the mouth drops wide open
+    for (const pupil of pupils) pupil.scale.setScalar(sting ? 1.8 : Math.sin(t * 11) > 0.96 ? 0.3 : 1); // flickers
+    strings.forEach((s, i) => {
+      const a = (i + 0.5) / 8 * Math.PI * 2, reach = (sting ? 0.9 : 0.15) + Math.sin(t * 1.8 + i * 1.3) * 0.2;
+      s.rotation.set(-Math.sin(a) * reach, 0, Math.cos(a) * reach);
+      s.children.at(-1).rotation.set(Math.sin(t * 2.2 + i) * 0.4, 0, Math.cos(t * 1.9 + i * 0.8) * 0.4);
+    });
   } });
 }
 

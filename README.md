@@ -59,7 +59,7 @@ Four more live only in the sea, and come when you're in the water:
 
 - **Razorjaw**: an armored shark that circles you, then charges.
 - **Ink Kraken**: squirts ink that slows you down, then swims in to grab you.
-- **Ghost Jelly**: slow, but its sting hurts and slows you.
+- **Ghost Jelly**: a skull in a see-through bell. It fades until you only see its red eyes, and its sting hurts and slows you.
 - **Spike Puffer**: swells up, then shoots out its spikes. Swim away, or hit it to let the air out.
 
 And three fly:
