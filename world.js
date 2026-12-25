@@ -550,6 +550,7 @@ export function makeRegion({ core, seed, i, j }) {
 const SOON = 150, NOW = 24, GONE = 420; // how close to a region it gets made in the background, is needed at once, and is let go
 const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets", "schools"];
 
+export const cleanCargo = things => Object.fromEntries(Object.entries(things).filter(([, n]) => Number.isInteger(n) && n > 0));
 export class World {
   constructor(mode) {
     this.mode = mode;
@@ -578,6 +579,7 @@ export class World {
     }
     this.turned = new Map(Array.isArray(save?.turned) ? save.turned.filter(t => Number.isInteger(t?.[0]) && [0, 1, 2, 3].includes(t[1])) : []); // cell index -> which way the furniture there faces
     this.words = new Map(Array.isArray(save?.words) ? save.words.filter(w => Number.isInteger(w?.[0]) && typeof w[1] === "string") : []); // cell index -> what's written on the sign there
+    this.bags = new Map((Array.isArray(save?.bags) ? save.bags : []).filter(b => Number.isInteger(b?.[0]) && b[1] && typeof b[1] === "object").map(([n, things]) => [n, cleanCargo(things)])); // cell index -> what's in the bag there
     // Where the player had built before there were schools, in squares of 4 by 4: see putSchool.
     this.built = new Set(Array.isArray(save?.built) ? save.built : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
     this.regions = new Map(); // number -> region, only the ones near the player
@@ -730,7 +732,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], built: [...this.built], turned: [...this.turned] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

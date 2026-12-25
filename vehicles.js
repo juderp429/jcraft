@@ -35,7 +35,7 @@ export const KINDS = {
 };
 // How many things fit in the storage of each kind.
 const ROOM = { car: 100, bus: 300, truck: 600, plane: 150, helicopter: 100, boat: 60, racecar: 30, motorbike: 20, police: 100, firetruck: 300, ambulance: 200, balloon: 40, submarine: 200, cruise: 2000, tank: 80, buggy: 60, rockettruck: 200, jet: 30, bomber: 200, gunship: 100, battleship: 1500, robot: 60, catapult: 60 };
-export const roomIn = v => ROOM[v.kind] - Object.values(v.cargo).reduce((a, b) => a + b, 0);
+export const roomIn = v => (v.room ?? ROOM[v.kind]) - Object.values(v.cargo).reduce((a, b) => a + b, 0);
 
 const TAKEOFF = 10, CEILING = 70, START_FUEL = 90;
 export const STRONG = 100;    // condition of a vehicle in perfect shape
@@ -58,6 +58,7 @@ export function loadVehicles(world) {
         const changes = Object.entries(v.cabin ?? {}).filter(([n, b]) => Number.isInteger(Number(n)) && (b === 0 || BLOCKS[b]));
         if (changes.length) vehicle.cabin = Object.fromEntries(changes);
         if (v.words && typeof v.words === "object") vehicle.words = v.words; // on signs inside
+        if (v.bags && typeof v.bags === "object") vehicle.bags = Object.fromEntries(Object.entries(v.bags).filter(([, b]) => b && typeof b === "object")); // what's in the bags inside
         if (Array.isArray(v.turned)) vehicle.turned = new Map(v.turned.filter(t => Number.isInteger(t?.[0]) && [0, 1, 2, 3].includes(t[1])));
         list.push(vehicle);
       }
@@ -151,7 +152,7 @@ function openWater(world, x, z, room, { x0, z0 }, wide, others = []) {
   return best;
 }
 
-export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, turned }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, turned: turned && [...turned] }));
+export const packVehicles = list => list.map(({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, bags, turned }) => ({ kind, pos, yaw, fuel, home, condition, gone, cargo, carried, cabin, words, bags, turned: turned && [...turned] }));
 
 export function damageVehicle(v, amount) {
   v.condition = Math.max(0, v.condition - amount / (KINDS[v.kind].armor ?? 1));

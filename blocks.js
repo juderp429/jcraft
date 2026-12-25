@@ -11,9 +11,13 @@ import { GEMS, MINERALS } from "./gems.js";
 import { FOODS } from "./foods.js";
 import { SCHOOL } from "./school.js";
 import { CURTAINS } from "./curtains.js";
+import { BAGS } from "./bags.js";
+import { SPORTS } from "./sports.js";
+import { PRINTERS } from "./printers.js";
+import { OFFICE } from "./office.js";
 
 // The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
-export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS];
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS, ...BAGS, ...SPORTS, ...PRINTERS, ...OFFICE];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [

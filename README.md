@@ -32,6 +32,12 @@ The map is 8,000 blocks wide, with the border 4,000 blocks from where you start.
 It is built from areas 320 blocks wide. Each has a grassland, snow, desert and underwater city, and four villages between them, plus sandy beaches along the sea. You start in the middle. Cities also have a mall, store, arcade, theater, hospital and nurse's office, and villages have a store and a nurse.
 There are 14 kinds of curtains, short and long. Hang them in front of a window and press T to open or shut them.
 
+Bags and purses hold things: put one down and press T to open it. Taking it down gives everything back.
+
+Sports: put down a ball and press T to kick, throw, shoot or roll it the way you're looking. Hoops, soccer goals, golf holes and bowling pins keep score.
+
+Printers make pictures when you press T, and the 3D printer makes toys. You can write on clipboards, like on paper.
+
 Every city has a school, with classrooms, a lunch room and a library. There are pencils, paper you can write on (press T), desks, lockers and other school things.
 
 There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press T to eat one). In Survival, beds skip quiet nights, ovens open crafting and phones warn you about attacks.

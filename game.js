@@ -9,6 +9,8 @@ import { Redstone, joins } from "./redstone.js";
 import { WEAPONS, Battle, SHOTS } from "./weapons.js";
 import { Cabin, hasCabin } from "./cabin.js";
 import { Effects, modelOf } from "./effects.js";
+import { Balls } from "./balls.js";
+import { PAGE_NAMES } from "./printers.js";
 import * as ids from "./blocks.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
@@ -314,9 +316,19 @@ function otherParts(place, [x, y, z], old, block) {
   if (was?.pad && !now?.pad) PAD_AREA.forEach(([i, j], n) => list.push([[x + i - was.pad[0], y, z + j - was.pad[1]], b => b === HELIPAD - 12 + n]));
   return list.filter(([cell, fits]) => fits(place.get(...cell))).map(([cell]) => cell);
 }
+// A bag that's taken down gives back whatever was in it. v: the vehicle that the bag is in
+function emptyBag(old, n, v) {
+  const things = v ? v.bags?.[n] : world.bags.get(n);
+  if (!things) return;
+  if (v) delete v.bags[n]; else world.bags.delete(n);
+  if (!BLOCKS[old]?.bag || !Object.keys(things).length || !survival) return;
+  for (const [key, count] of Object.entries(things)) survival.give(key, count);
+  say("You got back everything that was in the bag.");
+}
 function changeBlock([x, y, z], block, dry = false) { // dry: water next to it doesn't flow in
   const old = world.get(x, y, z);
   world.set(x, y, z, block, dry);
+  if (block !== old) emptyBag(old, world.index(x, y, z));
   for (const cell of otherParts(world, [x, y, z], old, block)) changeBlock(cell, 0);
   if (BLOCKS[block]?.sign) signs.add(world.index(x, y, z));
   wordsDirty = true;
@@ -409,6 +421,7 @@ function edit(cell, block) {
   if (!cabin) return changeBlock(cell, block);
   const old = cabin.get(...cell);
   if (!cabin.set(cell, block)) return;
+  if (block !== old) emptyBag(old, cabin.index(...cell), cabin.v);
   for (const part of otherParts(cabin, cell, old, block)) edit(part, 0);
   wordsDirty = true;
   drawCabin();
@@ -722,7 +735,9 @@ MORE.forEach((b, i) => {
   const [, verb] = /^Press T to ([^.]+)/.exec(b.use) ?? [];
   if (b.door) USES[SPACE_FROM + i] = b.door === 1 ? "open the door" : "shut the door";
   else if (b.space) USES[SPACE_FROM + i] = "learn about it";
-  else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", curtain: b.shut ? "open the curtains" : "shut the curtains", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
+  else if (b.bag) USES[SPACE_FROM + i] = `open the ${b.name.toLowerCase()}`;
+  else if (b.kick) USES[SPACE_FROM + i] = b.verb ?? "kick it";
+  else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", curtain: b.shut ? "open the curtains" : "shut the curtains", pins: "stand them up again", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
 });
 Object.assign(USES, { [LEVER]: "flip the lever", [LEVER_ON]: "flip the lever", [BUTTON]: "press the button", [TNT]: "light it. Then run", [DISHWASHER]: "wash the dishes", [COFFEE]: "make a coffee", [MICROWAVE]: "heat something up" });
 HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
@@ -876,6 +891,22 @@ function useMore(block) {
     say(b.shut ? "Swish! Good morning, sunshine." : "Swish! Nice and cozy.");
     return true;
   }
+  if (b.bag) { openBag(cell, b); return true; }
+  if (b.kick) {
+    const far = Math.hypot(look.x, look.z) || 1;
+    if (cabin) say("Not in here! You'd break something. Try it outside.");
+    else {
+      balls.kick(cell, block, [look.x / far, look.z / far]);
+      sound("hit", player.pos);
+    }
+    return true;
+  }
+  if (b.does === "pins") {
+    edit(cell, block - 1);
+    say("All ten pins are standing again.");
+    return true;
+  }
+  if (b.does === "print") { print(cell, b); return true; }
   if (b.does === "write") {
     writing = { cell, block };
     $("sign-text").value = signText(cell, block);
@@ -921,6 +952,49 @@ function useMore(block) {
   }
   return true;
 }
+
+// ---------- Printers ----------
+// A page or a toy comes out in front of the printer if there's a place for it there, or else on top.
+const PAGES = Object.fromEntries([["color", "Color"], ["gray", "Gray"]].map(([key, kind]) => [key, SPACE_FROM + MORE.findIndex(b => b.name === `${kind} page: ${PAGE_NAMES[0]}`)]));
+const isPage = b => Object.values(PAGES).some(from => b >= from && b < from + PAGE_NAMES.length);
+const MODELS = [...STUFFED.map((_, i) => STUFFED_FROM + i), ...MORE.flatMap((b, i) => (b.space && b.thin && !b.hidden ? [SPACE_FROM + i] : []))]; // for the 3D printer
+function print(cell, b) {
+  const place = cabin ?? world, way = turnAt(place, ...cell), [a, c] = TURNS[way], [x, y, z] = cell;
+  const free = spot => (cabin ? cabin.can(spot) : true) && (!place.get(...spot) || isPage(place.get(...spot))), front = [x - a, y, z - c], top = [x, y + 1, z];
+  const spot = free(front) && place.solid(x - a, y - 1, z - c) ? front : free(top) ? top : null;
+  if (!spot) return say("Beep! There's no room for it to come out. Clear the space in front of the printer.");
+  const which = Math.floor(Math.random() * PAGE_NAMES.length), what = b.prints === "toy" ? oneOf(MODELS) : PAGES[b.prints] + which;
+  (place.turned ?? (place.v.turned ??= new Map())).set(place.index(...spot), way);
+  edit(spot, what);
+  sound("click", player.pos);
+  if (!cabin) effects.puff([spot[0] + 0.5, spot[1] + 0.2, spot[2] + 0.5], 0xffffff, 10, 1.2, 0.05, 0.6);
+  say(b.prints === "toy" ? `Bzzzzt, whirrr... It made you a toy: ${BLOCKS[what].name}!` : `Whirr, bzzt, whirr... It printed a picture: ${PAGE_NAMES[which]}!`);
+}
+
+// ---------- Balls ----------
+const ballHooks = {
+  put: (cell, block) => changeBlock(cell, block),
+  show(block) {
+    const { shape, size } = BLOCKS[block], pivot = new THREE.Group(), axis = new THREE.Vector3();
+    pivot.add(modelOf(shape.map(([a, b, c, d, e, f, , color, glows]) => [(d - a) / 16, (e - b) / 16, (f - c) / 16, color, (a + d) / 32 - 0.5, (b + e) / 32 - size, (c + f) / 32 - 0.5, glows])));
+    pivot.userData.roll = (x, z, angle) => pivot.rotateOnWorldAxis(axis.set(x, 0, z), angle);
+    scene.add(pivot);
+    return pivot;
+  },
+  hide(model) { scene.remove(model); dispose(model); },
+  score(text, [x, y, z]) {
+    say(text);
+    sound("cheer", player.pos);
+    effects.puff([x + 0.5, y + 1.6, z + 0.5], 0xffd84a, 30, 3.5, 0.1, 1.1, true);
+  },
+  bounce: pos => sound("pop", pos),
+  place([x, y, z], box) {
+    const [a, b, c, d, e, f] = TURNS[turnAt(world, x, y, z)][2]([...box, 0]);
+    return [x + a / 16, y + b / 16, z + c / 16, x + d / 16, y + e / 16, z + f / 16];
+  },
+  lost: block => survival?.give(block, 1),
+};
+let balls = null;
 
 // ---------- Writing on signs ----------
 let writing = null; // the sign you're writing on
@@ -1444,6 +1518,13 @@ function openCargo() {
   if (cargoOf) leaveTo("cargo");
   else say("There's nothing to use here. Point at something like a bed, a phone or an animal, or stand next to a vehicle.");
 }
+// A bag's storage works the same way.
+function openBag(cell, { bag, name }) {
+  const n = (cabin ?? world).index(...cell), v = cabin?.v;
+  if (!v && !world.bags.has(n)) world.bags.set(n, {});
+  cargoOf = { room: bag, name, cargo: v ? (v.bags ??= {})[n] ??= {} : world.bags.get(n) };
+  leaveTo("cargo");
+}
 function moveCargo(key, n) { // more than 0 goes into the vehicle
   const v = cargoOf, stored = v.cargo[key] ?? 0;
   n = n > 0 ? Math.min(n, roomIn(v), survival ? survival.count(key) : n) : -Math.min(-n, stored);
@@ -1460,7 +1541,8 @@ function moveCargo(key, n) { // more than 0 goes into the vehicle
   save();
 }
 function drawCargo() {
-  const { name } = KINDS[cargoOf.kind], room = roomIn(cargoOf);
+  const name = cargoOf.name ?? KINDS[cargoOf.kind].name, room = roomIn(cargoOf);
+  $("cargo-where").textContent = cargoOf.name ? "In the bag" : "In the vehicle";
   $("cargo-title").textContent = `Storage: ${name}`;
   $("cargo-room").textContent = `${room} more thing${room === 1 ? "" : "s"} will fit.`;
   const row = (key, n, buttons) => {
@@ -1931,12 +2013,13 @@ function saveNow() {
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page.";
 }
 function save() { saveTimer ??= setTimeout(saveNow, 1000); }
-addEventListener("pagehide", saveNow);
+addEventListener("pagehide", () => { balls?.landAll(); saveNow(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 
 // ---------- Modes ----------
 function loadMode(next) {
   mode = next;
+  balls?.landAll();
   world?.close();
   world = new World(mode);
   Object.assign(player, { vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false });
@@ -1956,6 +2039,7 @@ function loadMode(next) {
   guards = [];
   redstone = new Redstone(world, redstoneHooks);
   battle = new Battle(world, battleHooks);
+  balls = new Balls(world, ballHooks);
   effects.clear();
   pep = reload = 0;
   animals = new Animals(world);
@@ -2031,6 +2115,7 @@ if (!canvas.requestPointerLock || matchMedia("(hover: none) and (pointer: coarse
 
 for (const button of document.querySelectorAll(".play")) button.addEventListener("click", play);
 for (const radio of document.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => {
+  balls?.landAll();
   saveNow();
   loadMode(radio.value);
 });
@@ -2220,6 +2305,7 @@ renderer.setAnimationLoop(now => {
     reload = Math.max(0, reload - dt);
     redstone.step(dt, feet);
     battle.step(Math.min(dt, 0.05));
+    balls.step(Math.min(dt, 0.05));
     if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();
       if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET) survival.mine(target, dt);
