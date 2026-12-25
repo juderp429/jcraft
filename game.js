@@ -16,7 +16,7 @@ import { blocked, moveAxis } from "./physics.js";
 import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
-import { Animals, SPECIES, TYPE_COUNT } from "./animals.js";
+import { Animals, SPECIES, TYPE_COUNT, INVASIVE } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
 import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcade } from "./fun.js";
 import { Theater, MOVIES } from "./movies.js";
@@ -1607,12 +1607,14 @@ function portrait(type) {
 }
 const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
 $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
+$("species").prepend(new Option(`Invasive species (${INVASIVE.length})`, "All invasive"));
 $("species").prepend(new Option(`Enemies (${FOES.length})`, "Enemies"));
 $("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
   const kinds = [ENEMIES, ...SPECIES];
-  const shown = find ? kinds.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
+  const shown = find && "invasive species".startsWith(find) && find.length > 4 || !find && $("species").value === "All invasive" ? INVASIVE
+    : find ? kinds.flatMap(s => s.types.filter(t => `${t.name} ${s.name}`.toLowerCase().includes(find)).map(t => [s, t])).slice(0, 60)
     : kinds.filter(s => s.name === $("species").value).flatMap(s => s.types.map(t => [s, t]));
   $("animal-list").replaceChildren(...shown.map(([species, type]) => {
     const button = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
@@ -1787,7 +1789,7 @@ function drawAnimals(light) {
     }
     model.position.set(...a.pos);
     if (a.happy > 0) model.position.y += Math.abs(Math.sin(a.happy * 7)) * 0.15;
-    model.rotation.y = a.yaw;
+    model.rotation.set(a.lean ?? 0, a.yaw, 0, "YXZ"); // lean: a fish jumping out of the water
     if (a.lunge > 0) for (const [i, way] of [[0, -Math.sin(a.yaw)], [2, -Math.cos(a.yaw)]]) model.position.setComponent(i, a.pos[i] + way * Math.sin(a.lunge / 0.3 * Math.PI) * 0.5);
     model.scale.setScalar(a.flash > 0 ? 1.12 : 1);
     const moving = a.speed > 0.1 || a.move !== "walk";
@@ -2043,6 +2045,7 @@ function loadMode(next) {
   effects.clear();
   pep = reload = 0;
   animals = new Animals(world);
+  animals.splash = pos => { effects.puff(pos, 0xc8e8ff, 18, 2.6, 0.1, 0.7); if (Math.hypot(pos[0] - player.pos[0], pos[2] - player.pos[2]) < 16) sound("splash", pos); };
   villagers = new Villagers(world);
   findSigns();
   meetRegions();

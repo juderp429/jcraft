@@ -89,7 +89,7 @@ Turtle|flop|gb|0.4|shell|Box turtle 6a5a2c d8a838;Painted turtle 2e4434 d84a34;S
 Sea turtle|flop|w|0.8|shell|Green sea turtle 7a9a5a 4a6a38;Loggerhead turtle c89a58 8a4a28;Leatherback turtle 2a3440 1c2430 huge;Hawksbill turtle d8b060 7a4a1c;Olive ridley turtle 8a9a70 6a7250
 Frog|flop|gb|0.2|hop eyes|Red-eyed tree frog 4cc83c e8402c tips;American bullfrog 5a7a34 c8c878;Leopard frog 6a9a40 2a3a1c spots;Glass frog a8e890 e0f8d0;Goliath frog 5a6a38 c8b860 huge wide;Tomato frog e04820 f07a38 wide;White's tree frog 58c0a0 90e0c0 wide;Wood frog 9a6a44 2a1e16;Pacman frog 7ab848 8a4a28 patches wide;Spring peeper b08a5c 7a5a38;African clawed frog 7a7a5c c8c8a4
 Poison dart frog|flop|g|0.16|hop eyes|Blue poison dart frog 2a5ce0 16162a spots;Golden poison frog f8c820 f0b010;Strawberry poison frog e03428 2848b8 tips;Green-and-black dart frog 30c880 141a16 patches;Yellow-banded dart frog f8d820 16161a stripes
-Toad|flop|g|0.22|hop eyes wide|Common toad 86704e 5e4e36 spots;Cane toad a08050 6a5434 spots huge;Fire-bellied toad 4ab850 1a1a1a spots;American toad 9a7050 c89a70 spots;Spadefoot toad a8a070 6a6244 patches
+Toad|flop|g|0.22|hop eyes wide|Common toad 86704e 5e4e36 spots;Cane toad a08050 6a5434 spots huge warts;Fire-bellied toad 4ab850 1a1a1a spots;American toad 9a7050 c89a70 spots;Spadefoot toad a8a070 6a6244 patches
 Salamander|flop|gb|0.22|longtail|Fire salamander 1a1a1e f8d020 spots;Tiger salamander 2a2a22 d8c040 stripes;Red salamander e04828 401810 spots;Eastern newt e86a28 c02818 spots;Great crested newt 2a2824 f08020 belly
 Axolotl|flop|w|0.35|longtail|Pink axolotl f6b4c0 e86a8a tips;Wild axolotl 5a5844 3a3a2c spots;Golden axolotl f8d880 f0a8a0 tips;Black axolotl 26262c 4a3a50 tips
 Spider|crab|gd|0.22|spider|Mexican red-knee tarantula 2a2020 e8682a tips;Goliath birdeater 5a3a28 7a5238 huge;Black widow 121214 d82020 belly;Brown recluse a8784c 7a5030;Jumping spider 4a4a50 40c8a0 tips;Peacock spider 2888e0 f05028 stripes small;Garden orb-weaver f0d030 1c1c1e stripes;Wolf spider 7a6a5a 3a3028 stripes;Huntsman spider a08a6c 6a583e wide;Crab spider f8f0a0 f0a0b8;Daddy longlegs b09a78 8a7450 small;Cobalt blue tarantula 2848d8 1a2a78 tips;Trapdoor spider 3a2a20 5a4030
@@ -125,6 +125,24 @@ Prehistoric mammal|quad|gs|1.1|round|Smilodon c8985c 8a5a30 tusk spots;Steppe ma
 Prehistoric reptile and amphibian|flop|gb|0.8|longtail|Dimetrodon 8a6a3c e06030 sail stripes;Edaphosaurus 6a8a50 f0b048 sail wide;Sarcosuchus 5a5e3c 3a3e28 stripes jaws huge;Deinosuchus 4a5038 2c3222 jaws huge wide;Postosuchus 8a5a38 4a2e1c stripes jaws;Eryops 5a6a44 2e3a26 spots wide;Diplocaulus 7a6a80 d8a8b8 spots;Megalania 6a5e48 a08c6a jaws huge;Lystrosaurus 9a7a5c c8a888 wide tusk;Gorgonops 7a4a34 c89068 tusk;Hylonomus 6a9a50 c8d890 small stripes;Koolasuchus 4a5a48 7a8a70 wide jaws;Meiolania 7a7048 5a5234 shell wide
 Prehistoric bird|bird|g|0.8||Dodo 8a8c90 e8e0d0 tips wide bigbeak;Terror bird 7a4a2c e8c890 belly longlegs bigbeak huge;Giant moa 6a4a34 9a7a5c longneck longlegs huge;Elephant bird 4a4038 7a6a5c longneck longlegs huge wide;Archaeopteryx 2a4a68 e0a840 wings tail;Great auk 1c1e22 fafafa belly upright;Hesperornis 4a5a68 e8e8e0 belly longneck;Confuciusornis 5a7a9a e86848 tail;Passenger pigeon 6a88a8 e08868 belly small;Carolina parakeet 48b040 f8b830 head small;Gastornis 3a5a78 f0c060 longlegs bigbeak wide
 Prehistoric bug|bug|a|0.4|long|Meganeura 6a4a8a c8b0e0 huge;Meganeuropsis 3a7a58 b8e0a8 huge;Protodonata 8a5a34 e0c080
+Spotted lanternfly|bug|ag|0.34|lantern|Spotted lanternfly b8a898 d83028
+Lanternfly nymph|crab|g|0.2|bug|Young lanternfly 1c1a1c fafafa spots;Red lanternfly nymph d83028 1c1a1c spots
+Asian carp|fish|w|0.9||Silver carp b8c4cc f0f4f6 belly leaps;Bighead carp 6a7060 c8c8a8 patches wide leaps;Grass carp 8a8a50 d8d0a0 belly;Black carp 2c3034 5a6068 belly
+Invasive fish|fish|w|0.6||Northern snakehead 6a5234 2e2214 patches long;Round goby 8a7a60 3a3024 spots small;Sea lamprey 5a5444 a89c78 eel belly;Nile perch 8a98a0 e8ecec belly huge;Walking catfish 4a4a4c 8a8a88 spots;Armored catfish 4a3a24 c8a868 stripes;Red lionfish c83828 f8f0e4 stripes bigtail;Mosquitofish a0a090 d0d0c0 small;Ruffe 8a8458 4a4830 spots small
+Invasive flying insect|bug|ag|0.16|bee|Asian tiger mosquito 18181c fafafa stripes small;Yellow-legged hornet 2a1c14 f0b020 stripes;Africanized bee c88a28 2a1c10 stripes;Spotted-wing fruit fly c8823a d83020 small;Asian needle wasp 2a2a30 c8a030 stripes
+Invasive beetle|crab|g|0.18|bug|Emerald ash borer 18a050 60e090 back;Asian longhorned beetle 16161a f4f4f4 spots jaws;Asian lady beetle e87020 16161a spots head round;Marmorated stink bug 8a7458 4a3c2c patches;Red palm weevil c84a20 1c1614 spots jaws;Coconut rhinoceros beetle 2a1a14 4a3024 bighorn
+Invasive ant|crab|gd|0.11|bug long|Argentine ant 7a4a28 9a6438;Yellow crazy ant d8b040 a87c28;Asian needle ant 1e1a1c c8842a tips
+Invasive reptile|flop|gb|0.5|longtail jaws|Argentine tegu 26262a f0ece0 stripes huge;Nile monitor 3a3a2c d8c050 spots huge;Brown anole 7a5a3c c89a68 small;Veiled tree dragon 6aa848 3a7030 stripes
+Invasive snake|snake|gd|0.45||Brown tree snake 8a6a40 c8a870 stripes;California kingsnake 1c1a1a f4ecd8 stripes;Florida python 5a4428 c8a068 patches wide huge
+Invasive frog|flop|gb|0.24|hop eyes|Cuban tree frog a09468 6a6040 patches;Coqui frog 9a6a3a c8965a small;Asian painted frog 5a3424 d88a50 back wide
+Invasive mammal|quad|gb|0.42|round|Nutria 7a5030 e88028 low thintail;Raccoon dog 7a6a58 1e1c1c tips fluffy;Small Indian mongoose 8a7048 b89c70 low long;American mink 2c1e18 f4f0e8 low long;Muskrat 5a3c28 8a6444 low thintail;Black rat 26242a d0a0a0 low thintail small;Stoat a8683c f4ecd8 low long small;Brushtail possum 8a8a8c e8e4dc bushy pointed
+Feral animal|quad|gt|0.8|flop|Feral hog 3a322e 6a5a4c snout wide fluffy tusk;Feral goat 4a3a30 e8e0d4 patches horns;Feral donkey 8a8278 d8d0c4 long tail
+Invasive bird|bird|agt|0.32||Common myna 4a3024 f0c020 head;Rose-ringed parakeet 58c040 e84860 tail;Red-whiskered bulbul 5a4a40 f4f0ea belly crest;Javan myna 2a2c32 f0a020 crest;House crow 1a1a1e 7a7a80 head
+Invasive crab|crab|bw|0.3||European green crab 4a6a34 a8b060 spots;Chinese mitten crab 7a7048 4a3020 tips;Signal crayfish 6a3a28 3a78b0 tips long;Asian shore crab 7a3a4a c8a090 stripes small
+Invasive snail and slug|worm|g|0.24|slow|Golden apple snail c8b070 e0b030 shell;Rosy wolfsnail b88a78 d89088 shell;Spanish slug c85a28 8a3a18;Mud snail 5a5044 2e2822 shell small
+Invasive worm|worm|g|0.22||Asian jumping worm 8a5a50 e8d0c8 back;Hammerhead worm c8a050 4a3018 head stripes;New Zealand flatworm 5a3a40 d8b8a8 belly
+Invasive sea creature|starfish|bw|0.34||Northern Pacific sea star f0b040 9a50b0 tips;Purple sea star 8a4ab0 d0a0e8 spots
+Invasive jelly|tentacle|w|0.35|jelly|Warty comb jelly d8f0f8 c0a0f0;Australian spotted jellyfish 88b0e0 ffffff spots huge
 `;
 
 export const SPECIES = LIST.trim().split("\n").map(line => {
@@ -140,6 +158,11 @@ export const SPECIES = LIST.trim().split("\n").map(line => {
   };
 });
 export const TYPE_COUNT = SPECIES.reduce((n, s) => n + s.types.length, 0);
+
+// Animals that people took to new places, where they cause trouble. These, and the ones in the species with Invasive in the name.
+const INVADERS = ["Cane toad", "African clawed frog", "Egyptian goose", "American bullfrog", "Burmese python", "Green iguana", "Red-eared slider", "Common carp", "Lionfish", "Wild boar", "Brown rat", "House mouse", "Grey squirrel", "House sparrow", "Common starling", "Rock dove", "Quaker parrot", "Giant African snail", "Fire ant", "Japanese beetle", "Colorado potato beetle", "Gypsy moth", "Giant hornet", "Cabbage white", "Red crayfish"];
+export const INVASIVE = SPECIES.flatMap(s => s.types.filter(t => /^(Invasive|Feral|Asian carp|Spotted lanternfly|Lanternfly)/.test(s.name) || INVADERS.includes(t.name)).map(t => [s, t]));
+const PESTS = new Set(INVASIVE.map(([, type]) => type)), NIP = 0.5; // in Survival, each bite or sting takes half a heart
 
 const BARRELEYE = SPECIES.find(s => s.name === "Barreleye"), BUTTERFLY = SPECIES.find(s => s.name === "Butterfly");
 
@@ -192,6 +215,7 @@ export class Animals {
   update(player, dt, fight = null) {
     this.player = player;
     this.fight = fight;
+    this.nipped = Math.max(0, (this.nipped ?? 0) - dt);
     this.list = this.list.filter(a => Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) < FAR + 12 && this.world.loaded(a.pos[0], a.pos[2]));
     this.clock -= dt;
     if (this.clock <= 0) {
@@ -284,6 +308,10 @@ export class Animals {
       wild: true, hunts: HUNTERS.test(species.name) && !GENTLE_TYPES.test(type.name) || HUNTING_TYPES.test(type.name), land: !!this.world.landAt(x, z),
       health: Math.round(6 + Math.min(4, type.size) * 9), mad: false, rest: 0, look: Math.random(), lost: 0, bite: 0,
     }, { full: Math.round(6 + Math.min(4, type.size) * 9) });
+    if (PESTS.has(type)) { // these only come after you if you hit them, but they nip if you get too close
+      const health = Math.round(2 + Math.min(3, type.size) * 6);
+      Object.assign(a, { wild: true, pest: true, hunts: false, land: false, health, full: health, mad: false, rest: 1, look: Math.random(), lost: 0, bite: 0 });
+    }
     if (move === "swim") {
       const bed = this.bed(Math.floor(x), Math.floor(z)), room = WATER_TOP + 1 - bed - tall;
       if (room < 0.4) return null; // too shallow for this one
@@ -329,6 +357,10 @@ export class Animals {
   temper(a, dt) {
     a.rest = Math.max(0, a.rest - dt);
     if (!this.fight) return a.mad && this.calm(a, 0);
+    if (a.pest && !a.mad && !a.rest && !this.nipped) {
+      const { flat, up, clear } = this.view(a);
+      if (flat < a.half + 0.95 && up < 1 && clear()) { a.rest = 3; a.lunge = 0.3; this.nip(a); }
+    }
     a.look -= dt;
     if (a.look > 0) return;
     a.look = 0.3;
@@ -338,7 +370,7 @@ export class Animals {
       if (fled || flat > 30 || a.lost > 6) this.calm(a);
       return;
     }
-    if (a.rest || fled || this.list.filter(o => o.mad).length >= CROWD) return;
+    if (a.pest || a.rest || fled || this.list.filter(o => o.mad && !o.pest).length >= CROWD) return;
     const near = a.hunts ? 16 + a.type.size * 2 : a.half + 1.8;
     if (flat < near && up < 9 && (a.hunts || Math.random() < 0.25) && clear()) this.anger(a);
   }
@@ -353,7 +385,14 @@ export class Animals {
     if (!close || up > 1.2 || a.bite || !clear()) return;
     a.bite = 1.5;
     a.lunge = 0.3;
+    if (a.pest) return this.nip(a);
     this.fight.bite(a, a.type.size < 0.7 ? 1 : a.type.size < 2 ? 2 : 3);
+  }
+  // Half a heart, and never from a whole swarm at once.
+  nip(a) {
+    if (this.nipped) return;
+    this.nipped = 1.5;
+    this.fight.bite(a, NIP);
   }
   // The player hits one. Returns true if that beat it.
   strike(a, damage) {
@@ -362,6 +401,40 @@ export class Animals {
     this.anger(a);
     if (a.health > 0) return false;
     this.list.splice(this.list.indexOf(a), 1);
+    return true;
+  }
+
+  // Some carp jump right out of the water. Returns true while one is on its way up, or in the air.
+  leap(a, dx, dz, dt) {
+    const { world } = this, top = WATER_TOP + 0.95 - a.tall, { pos } = this.player;
+    if (!a.jump) {
+      if (Math.random() > dt * 0.16 || Math.hypot(pos[0] - a.pos[0], pos[2] - a.pos[2]) > 34) return false;
+      a.jump = "up";
+      a.wait = 3;
+    }
+    if (a.jump === "up") { // to the surface first
+      const to = [a.pos[0] + dx * dt, Math.min(top, a.pos[1] + 5 * dt), a.pos[2] + dz * dt];
+      if (!this.wet(a, to)) { a.jump = null; return false; }
+      a.pos = to;
+      a.lean = 0.8;
+      if (to[1] < top) return true;
+      a.jump = "air";
+      a.fall = 7 + Math.random() * 2;
+      this.splash?.([a.pos[0], WATER_TOP + 1, a.pos[2]]);
+    }
+    const to = [a.pos[0] - Math.sin(a.yaw) * 2.6 * dt, a.pos[1] + a.fall * dt, a.pos[2] - Math.cos(a.yaw) * 2.6 * dt], r = Math.max(a.half, a.type.size * 0.5);
+    // Only over water, with nothing in the way
+    if ([[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([i, k]) => world.get(...cellOf([to[0] + i, WATER_TOP, to[2] + k])) !== WATER || world.solid(...cellOf([to[0] + i, Math.max(to[1], WATER_TOP + 1), to[2] + k])))) { to[0] = a.pos[0]; to[2] = a.pos[2]; a.yaw += 3 * dt; }
+    if (a.fall > 0 && world.solid(...cellOf([to[0], to[1] + a.tall, to[2]]))) { a.fall = 0; to[1] = a.pos[1]; }
+    a.pos = to;
+    a.fall -= 15 * dt;
+    a.lean = Math.max(-1, Math.min(0.9, a.fall * 0.13));
+    if (a.pos[1] > top - 0.15 || a.fall > 0) return true;
+    a.jump = null;
+    a.lean = 0;
+    a.rise = -0.4;
+    a.pos[1] = top - 0.15;
+    this.splash?.([a.pos[0], WATER_TOP + 1, a.pos[2]]);
     return true;
   }
 
@@ -391,6 +464,7 @@ export class Animals {
     const dx = -Math.sin(a.yaw) * a.speed, dz = -Math.cos(a.yaw) * a.speed;
     a.walked += (a.move === "fly" ? 9 : a.speed * 2.4 / Math.sqrt(a.type.size)) * dt;
 
+    if (traits.has("leaps") && a.move === "swim" && this.leap(a, dx, dz, dt)) return;
     if (a.move === "swim" || a.move === "float") {
       const to = [a.pos[0] + dx * dt, a.pos[1] + (a.move === "swim" ? a.rise * dt : 0), a.pos[2] + dz * dt];
       if (this.wet(a, to)) a.pos = to;

@@ -159,6 +159,11 @@ const PLANS = {
     if (has("jaws")) boxes.push([-0.1, hy - 0.1, front - 0.24, 0.1, hy + 0.02, front, main], [-0.09, hy - 0.05, front - 0.246, 0.09, hy - 0.025, front - 0.02, BONE]);
     if (has("sail")) for (const [a, h] of [[0, 0.2], [1, 0.4], [2, 0.48], [3, 0.38], [4, 0.18]]) boxes.push([-0.02, y1, -L + a * L * 0.4, 0.02, y1 + h, -L + (a + 1) * L * 0.4, a % 2 ? main : second]);
     if (has("eyes")) boxes.push(...both(0.05, hy + 0.1, front + 0.03, 0.14, hy + 0.2, front + 0.13, has("tips") ? second : 0xf0d040), ...both(0.075, hy + 0.13, front + 0.02, 0.115, hy + 0.18, front + 0.04, DARK));
+    if (has("warts")) { // cane toads: bumps, a pale belly, grumpy brows, and big poison glands behind the eyes
+      boxes.push([-hw - 0.03, y0, -L + 0.02, hw + 0.03, y1 - 0.09, L + 0.02, main], [-hw * 0.85, y0 - 0.01, -L - 0.02, hw * 0.85, y0 + 0.08, L, 0xe0d0a0], [-0.15, hy - 0.12, front - 0.01, 0.15, hy - 0.05, -L, 0xe0d0a0], [-0.142, hy - 0.045, front - 0.012, 0.142, hy - 0.03, front + 0.05, DARK],
+        ...both(0.09, y1 - 0.03, -L - 0.01, 0.23, y1 + 0.06, -L + 0.2, 0xb8945c), ...both(0.04, hy + 0.19, front + 0.01, 0.15, hy + 0.22, front + 0.14, second));
+      for (const [x, z] of [[-0.12, 0.02], [0.02, -0.06], [0.13, 0.06], [-0.03, 0.12], [0.08, 0.2], [-0.14, 0.19]]) boxes.push([x - 0.025, y1, z - 0.025, x + 0.025, y1 + 0.03, z + 0.025, second]);
+    }
     if (has("longtail")) boxes.push([-0.12, 0.1, L, 0.12, 0.27, L + 0.3, main], [-0.06, 0.1, L + 0.3, 0.06, 0.2, L + 0.62, has("stripes") ? second : main]);
     if (has("shell")) {
       const shell = [-hw - 0.06, 0.14, -L + 0.05, hw + 0.06, 0.42, L + 0.02, second];
@@ -319,6 +324,19 @@ const PLANS = {
   },
 
   bug(has, main, second) { // flying insects
+    if (has("lantern")) { // spotted lanternfly: grey spotted front wings, red back wings, and a yellow striped body
+      const y = 0.3, yellow = 0xf0c030, limbs = [];
+      const boxes = [[-0.08, y, -0.2, 0.08, y + 0.15, 0.02, DARK], ...[0, 1, 2, 3].flatMap(i => [[-0.09 + i * 0.012, y, 0.02 + i * 0.08, 0.09 - i * 0.012, y + 0.14 - i * 0.015, 0.07 + i * 0.08, yellow], [-0.08 + i * 0.012, y + 0.01, 0.07 + i * 0.08, 0.08 - i * 0.012, y + 0.13 - i * 0.015, 0.1 + i * 0.08, DARK]]),
+        [-0.07, y + 0.01, -0.3, 0.07, y + 0.13, -0.2, 0x3a3634], ...both(0.06, y + 0.05, -0.29, 0.085, y + 0.1, -0.24, 0xc83020), ...both(0.07, y + 0.02, -0.27, 0.1, y + 0.04, -0.25, 0xf07828), ...both(0.07, y - 0.13, -0.16, 0.09, y + 0.02, -0.14, DARK), ...both(0.08, y - 0.13, -0.04, 0.1, y + 0.02, -0.02, DARK)];
+      for (const side of [1, -1]) {
+        const out = (a, b, z0, z1, c, k = 0) => [side > 0 ? a : -b, -0.01 - k, z0, side > 0 ? b : -a, 0.01 + k, z1, c];
+        limbs.push({ at: [side * 0.06, y + 0.14, 0], axis: "wing", way: side, boxes: [
+          out(0, 0.42, -0.26, 0.02, main), out(0.42, 0.62, -0.24, 0.06, 0x6a6460), ...[-0.18, -0.09, 0].map(z => out(0.43, 0.61, z, z + 0.02, main, 0.003)),
+          ...[[0.07, -0.2], [0.18, -0.12], [0.28, -0.22], [0.1, -0.07], [0.33, -0.08], [0.23, -0.03]].map(([x, z]) => out(x, x + 0.05, z, z + 0.05, DARK, 0.004)),
+          out(0, 0.24, 0.03, 0.34, second), out(0.24, 0.31, 0.03, 0.32, 0xf4f0e8), out(0.31, 0.44, 0.04, 0.28, DARK), ...[[0.05, 0.1], [0.14, 0.18], [0.06, 0.25]].map(([x, z]) => out(x, x + 0.05, z, z + 0.05, DARK, 0.004))] });
+      }
+      return { boxes, limbs };
+    }
     const small = has("bee"), long = has("long"), limbs = [], y = 0.3, L = long ? 0.5 : small ? 0.22 : 0.28, hw = small ? 0.14 : 0.05, body = [-hw, y, -L, hw, y + hw * 1.8, L, small || long ? main : DARK];
     const boxes = [body, ...mark(body, t => (small || long) && has(t), second), [-hw * 0.8, y + 0.01, -L - 0.12, hw * 0.8, y + hw * 1.6, -L, small || long ? second : DARK], ...both(hw * 0.3, y + hw * 1.5, -L - 0.26, hw * 0.3 + 0.015, y + hw * 1.5 + 0.1, -L - 0.08, DARK)];
     if (has("butterfly")) { // big rounded wings with dark edges and bright spots
