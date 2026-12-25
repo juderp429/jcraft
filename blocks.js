@@ -10,9 +10,10 @@ import { THINGS } from "./things.js";
 import { GEMS, MINERALS } from "./gems.js";
 import { FOODS } from "./foods.js";
 import { SCHOOL } from "./school.js";
+import { CURTAINS } from "./curtains.js";
 
 // The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
-export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL];
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [

@@ -722,7 +722,7 @@ MORE.forEach((b, i) => {
   const [, verb] = /^Press T to ([^.]+)/.exec(b.use) ?? [];
   if (b.door) USES[SPACE_FROM + i] = b.door === 1 ? "open the door" : "shut the door";
   else if (b.space) USES[SPACE_FROM + i] = "learn about it";
-  else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
+  else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", curtain: b.shut ? "open the curtains" : "shut the curtains", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
 });
 Object.assign(USES, { [LEVER]: "flip the lever", [LEVER_ON]: "flip the lever", [BUTTON]: "press the button", [TNT]: "light it. Then run", [DISHWASHER]: "wash the dishes", [COFFEE]: "make a coffee", [MICROWAVE]: "heat something up" });
 HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
@@ -868,6 +868,12 @@ function useMore(block) {
   if (b.space) {
     sound("beep", player.pos);
     say(b.says);
+    return true;
+  }
+  if (b.does === "curtain") {
+    edit(cell, block + (b.shut ? -1 : 1));
+    sound("whoosh", player.pos);
+    say(b.shut ? "Swish! Good morning, sunshine." : "Swish! Nice and cozy.");
     return true;
   }
   if (b.does === "write") {
