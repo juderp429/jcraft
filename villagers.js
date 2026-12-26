@@ -1,7 +1,8 @@
 // The people who live in the cities and villages. Each one picks something to do, walks there, does it for a while,
 // then picks something else. Many of them have a pet that follows them around.
 
-import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
+import { HAIRDOS } from "./hairdos.js";
+import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, cozyThing, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
 import { SPECIES } from "./animals.js";
 import { H } from "./world.js";
 
@@ -33,6 +34,11 @@ const AT_BLOCK = {
   [BED]: { name: "sleep", doing: "taking a nap", often: 0.6, pose: "sleep", lines: ["Zzz... five more minutes...", "Zzz... no, Mr. Whiskers... that's my sandwich..."] },
   ...Object.fromEntries([TOY_BLOCKS, TOY_CAR, BALL, TEDDY].map(b => [b, { name: "toys", doing: "playing with toys", often: 1.5, pose: "type", floor: true, lines: ["Vroom! Beep beep!"] }])),
 };
+const BARBER_CHAIR = cozyThing("Barber chair"), BACKS = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // which side the back is on, for each way it can be turned
+const HAIRCUT = AT_BLOCK[BARBER_CHAIR] = { name: "haircut", doing: "getting a new hairdo", often: 6, pose: "still", lines: ["Not too short!", "I asked for a surprise. I'm a little nervous.", "I come here for the free magazines."] };
+const CUTTING = { name: "barber", doing: "cutting hair", pose: "snip", with: "scissors", lines: ["Snip snip! Hold still, please.", "This one is going to look amazing.", "Oops. I mean... perfect! That's how I wanted it."] };
+const TIDYING = { name: "barber", doing: "sweeping up the hair", pose: "sweep", with: "broom", lines: ["Take a seat! I'll make you look fabulous.", "So much hair on this floor. I could knit a llama."] };
+const HAIR_COLORS = [...HAIRS, 0xf070a8, 0x3a80e0, 0x48c060, 0x8a50d0, 0xe03838, 0x30c8c0, 0xf0d040], JACKETS = [0x2c2826, 0x4a78b0, 0xc83038, 0xf0b820, 0x3a8a4a, 0x7a48b8, 0xe878a8, 0x6a4a34];
 const AT_MOVIES = { name: "movies", doing: "watching a movie", often: 6, pose: "still", with: "popcorn", lines: ["Did you see that?!", "Shh! No spoilers.", "Want some popcorn?"] };
 const PET_CARE = [
   { doing: "feeding", pose: "kneel", with: "bowl", lines: ["$P eats more than I do!"] },
@@ -98,7 +104,10 @@ export class Villagers {
       if (!act) continue;
       const here = [a, y, b], floors = [y, y - 1]; // things on tables are one block up
       if (act.name === "sleep") for (const stand of beside(a, y, b)) spots.push({ act, block: here, stand, seat: [a + 0.5, y, b + 0.5], look: null });
-      else {
+      else if (act === HAIRCUT) {
+        const [i, k] = BACKS[world.turned.get(world.index(a, y, b)) ?? 0];
+        for (const stand of beside(a, y, b)) if (stand[0] !== a + i || stand[2] !== b + k) spots.push({ act, block: here, stand, seat: [a + 0.5, y - 0.1, b + 0.5], look: [a - i, y, b - k], behind: [a + i, y, b + k] });
+      } else {
         if (act.seats) for (const f of floors) for (const [i, k] of sides) for (const far of [1, 2, 3]) {
           const seat = [a + i * far, f, b + k * far], kind = world.get(...seat);
           if (!act.seats.includes(kind) || far > 1 && act.name !== "watch") continue;
@@ -129,13 +138,43 @@ export class Villagers {
       const owner = i % 5 !== 4, kind = pick(Object.keys(PETS)), breed = pick(PETS[kind]);
       const v = {
         name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
-        looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: Math.random() < 0.2 ? pick(SHIRTS) : null },
+        looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: Math.random() < 0.2 ? pick(SHIRTS) : null, jacket: Math.random() < (town.biome === "snow" ? 0.85 : 0.25) ? pick(JACKETS) : undefined, style: Math.random() < 0.3 ? pick(HAIRDOS) : undefined },
         pet: owner ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n))), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
       };
       // The first few are always busy with these, so there's plenty to see when you arrive.
       const first = ["watch", "pet", "movies", "garden", "pet", "cook", "arcade", "watch"][i];
       if (this.appear(v, first)) home.people.push(v);
     }
+    this.openBarber(home);
+  }
+
+  // A barber for each barber chair, and somebody in it to begin with.
+  openBarber(home) {
+    const chairs = new Map(home.spots.filter(s => s.act === HAIRCUT).map(s => [s.block.join(), s]));
+    for (const { block, behind } of [...chairs.values()].slice(0, 4)) {
+      if (!this.free(...behind)) continue;
+      const looks = { shirt: 0x24262c, trousers: 0x24262c, skin: pick(SKINS), hair: pick(HAIRS), long: false, hat: null, style: pick(HAIRDOS.filter(s => s !== "afro" && s !== "beehive")), apron: true, moustache: Math.random() < 0.6 };
+      home.people.push({ name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, pos: [behind[0] + 0.5, behind[1], behind[2] + 0.5], yaw: Math.atan2(behind[0] - block[0], behind[2] - block[2]), walked: 0, path: [], left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8, looks, pet: null,
+        act: TIDYING, line: pick(TIDYING.lines), goal: { act: TIDYING, block: null, stand: behind, look: block }, job: block });
+      const next = home.people.find(p => !p.job && p.act?.name !== "haircut");
+      if (next) this.appear(next, "haircut");
+    }
+  }
+  // Barbers stay behind their chair: cutting when someone's in it, and sweeping when not.
+  barber(v) {
+    if (this.world.get(...v.job) !== BARBER_CHAIR || !this.free(...v.goal.stand)) { v.job = null; v.left = 0; return; } // the shop has been taken apart
+    const sits = v.home.people.find(p => p.act === HAIRCUT && p.goal.block?.every((n, i) => n === v.job[i])), act = sits ? CUTTING : TIDYING;
+    v.customer = sits ?? null;
+    if (v.act === act) return;
+    v.act = act;
+    v.line = pick(act.lines);
+  }
+  // A new hairdo, always a different one. Returns its name.
+  restyle(v, same = false) {
+    const style = pick(HAIRDOS.filter(s => s !== v.looks.style));
+    const looks = { hat: null, style, hair: pick(HAIR_COLORS.filter(c => c !== v.looks.hair)) };
+    if (same) Object.assign(v.looks, looks); else v.looks = { ...v.looks, ...looks }; // a new object, so that game.js draws them again
+    return style;
   }
 
   settleSea(home) {
@@ -313,11 +352,13 @@ export class Villagers {
       for (const v of home.people) {
         this.list.push(v);
         v.clock += dt;
+        if (v.job) { this.barber(v); if (v.job) continue; }
         if (v.act) {
           v.left -= dt;
           if (night && v.act.name === "sleep") v.left = Math.max(v.left, 1);
           if (!planned && (v.left <= 0 || !this.free(...v.goal.stand, v.swims) || v.goal.block && AT_BLOCK[this.world.get(...v.goal.block)] !== v.act)) {
             planned = true;
+            if (v.act === HAIRCUT && v.left <= 0) this.restyle(v);
             if (v.goal.seat) v.pos = v.goal.stand.map((n, i) => i === 1 ? n : n + 0.5); // get up first
             this.choose(v, night);
           }

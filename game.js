@@ -12,6 +12,7 @@ import { Effects, modelOf } from "./effects.js";
 import { Balls } from "./balls.js";
 import { PAGE_NAMES } from "./printers.js";
 import * as ids from "./blocks.js";
+import { HAIRDOS } from "./hairdos.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
@@ -329,6 +330,7 @@ function changeBlock([x, y, z], block, dry = false) { // dry: water next to it d
   const old = world.get(x, y, z);
   world.set(x, y, z, block, dry);
   if (block !== old) emptyBag(old, world.index(x, y, z));
+  if (!block && BLOCKS[old]?.pops) pop([x, y, z], BLOCKS[old].pops);
   for (const cell of otherParts(world, [x, y, z], old, block)) changeBlock(cell, 0);
   if (BLOCKS[block]?.sign) signs.add(world.index(x, y, z));
   wordsDirty = true;
@@ -336,6 +338,11 @@ function changeBlock([x, y, z], block, dry = false) { // dry: water next to it d
   // Neighbouring columns share faces and corner shadows at their borders.
   for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) redraw(Math.floor((x + dx) / CHUNK), Math.floor((z + dz) / CHUNK));
   save();
+}
+
+function pop(cell, color) {
+  sound("pop", player.pos);
+  effects.puff([cell[0] + 0.5, cell[1] + 1, cell[2] + 0.5], color, 16, 4, 0.09, 0.6, true);
 }
 
 // ---------- Inside vehicles ----------
@@ -422,6 +429,7 @@ function edit(cell, block) {
   const old = cabin.get(...cell);
   if (!cabin.set(cell, block)) return;
   if (block !== old) emptyBag(old, cabin.index(...cell), cabin.v);
+  if (!block && BLOCKS[old]?.pops) sound("pop", player.pos);
   for (const part of otherParts(cabin, cell, old, block)) edit(part, 0);
   wordsDirty = true;
   drawCabin();
@@ -543,6 +551,11 @@ function stepPlayer(dt) {
     if (keys.has("Space") && player.grounded) vel[1] = JUMP;
     vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
   }
+  if (floating && (flying || swimming)) floating = 0;
+  if (floating) { // holding on to a bunch of balloons
+    floating = Math.max(0.01, floating - dt);
+    vel[1] = floating > 1 ? 4.5 : Math.max(vel[1], -2.6);
+  }
   player.grounded = false;
   const down = -vel[1];
   moveAxis(world, player, 1, vel[1] * dt);
@@ -552,6 +565,7 @@ function stepPlayer(dt) {
     player.grounded = false;
     sound("boing", player.pos);
   }
+  if (player.grounded && floating < 1) floating = 0;
   if (player.grounded && !swimming) survival?.fall(down, GRAVITY);
   const hitX = moveAxis(world, player, 0, vel[0] * dt), hitZ = moveAxis(world, player, 2, vel[2] * dt);
   player.wall = hitX || hitZ;
@@ -744,6 +758,7 @@ HEROES.forEach((_, i) => { USES[HEROES_FROM + i] = "hear them talk"; });
 const CRIB = extra("Crib"), MUSIC_BOX = extra("Music box"), ALARM = extra("Alarm clock"), HORSE = extra("Rocking horse"), WARDROBE = extra("Wardrobe"), BEDROOM_FROM = extra("Blue bed");
 Object.assign(USES, { [CRIB]: "rock the crib", [MUSIC_BOX]: "play a lullaby", [ALARM]: "see the time", [HORSE]: "ride", [WARDROBE]: "look inside" });
 for (const b of BEDS) USES[b] = "sleep";
+USES[ids.MIRROR] = "look at yourself";
 for (const [b, thing] of BLOCKS.entries()) if (/pillow$/i.test(thing?.name)) USES[b] = "fluff it up";
 let rocking = 0; // seconds left on a rocking chair
 let spinning = 0; // seconds left on a spinning chair
@@ -756,6 +771,10 @@ function use(block) {
   held = null;
   if (BEDS.includes(block)) block = BED;
   if (block === ALARM) block = CLOCK;
+  if (block === ids.MIRROR) {
+    say(myLooks.wearing ? `Hello, you! Nice ${myLooks.wearing.toLowerCase()}.` : "Hello, you!");
+    return showMe();
+  }
   if (block === SCREEN) {
     theater.start(theater.movie + 1);
     return say(`Now showing: ${theater.name}`);
@@ -923,6 +942,34 @@ function useMore(block) {
     return true;
   }
   if (b.does === "saw") { sawUp(cell); return true; }
+  if (b.does === "bop") {
+    sound("whoosh", player.pos);
+    puff([middle[0], cell[1] + 1.2, middle[2]], b.pops, 6, 1.2, 0.06, 0.8);
+    say(oneOf(["Boop!", "Bop! It wobbles about on its string.", "Squeak! Careful, don't pop it.", "Boing, boing, boing."]));
+    return true;
+  }
+  if (b.does === "lift") {
+    if (cabin) say("You'd bump your head! Try it outside.");
+    else {
+      floating = 4;
+      sound("whoosh", player.pos);
+      say("Hold on tight! Up, up and away! They'll let you down gently.");
+    }
+    return true;
+  }
+  if (b.does === "wear") {
+    const off = myLooks.wearing === b.name;
+    Object.assign(myLooks, { wearing: off ? null : b.name, jacket: off ? undefined : b.wears });
+    sound("whoosh", player.pos);
+    say(off ? `You hang up the ${b.name.toLowerCase()}.` : `You put on the ${b.name.toLowerCase()}. Looking good!`);
+    showMe();
+    return true;
+  }
+  if (b.does === "haircut") {
+    const barber = cabin ? null : villagers.list.find(v => v.job?.every((n, i) => n === cell[i]));
+    myHaircut(barber);
+    return true;
+  }
   if (b.does === "print") { print(cell, b); return true; }
   if (b.does === "write") {
     writing = { cell, block };
@@ -972,6 +1019,51 @@ function useMore(block) {
   }
   return true;
 }
+
+// ---------- What you look like ----------
+// A little picture of you, for when you try on a jacket, get a haircut or look in a mirror.
+const myLooks = { shirt: 0x3a80e0, trousers: 0x3a4a6a, skin: 0xd8a070, hair: 0x4a2c18, long: false, hat: null };
+try {
+  const { style, hair, jacket, wearing } = JSON.parse(localStorage.getItem("jcraft-looks")) ?? {};
+  if (HAIRDOS.includes(style)) myLooks.style = style;
+  if (Number.isInteger(hair)) myLooks.hair = hair;
+  if (Number.isInteger(jacket) && wearing) Object.assign(myLooks, { jacket, wearing });
+} catch { /* the looks you start with */ }
+const selfie = { left: 0, model: null, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(32, 0.8, 0.1, 10) };
+selfie.scene.background = new THREE.Color(0xbfe3f5);
+selfie.camera.position.set(0, 1.5, -3.1);
+selfie.camera.lookAt(0, 1.32, 0);
+let floating = 0; // seconds that a bunch of balloons keeps lifting you
+function showMe() {
+  if (selfie.model) { selfie.scene.remove(selfie.model); dispose(selfie.model); }
+  selfie.model = villagerModel(myLooks);
+  selfie.scene.add(selfie.model);
+  selfie.left = 7;
+  try { localStorage.setItem("jcraft-looks", JSON.stringify(myLooks)); } catch { /* the looks just aren't remembered */ }
+}
+function drawSelfie(dt) {
+  if (selfie.left <= 0) return;
+  selfie.left -= dt;
+  selfie.model.rotation.y = Math.sin(selfie.left * 1.3) * 1.1; // turns, to show the sides
+  const w = Math.min(200, innerWidth * 0.3), h = w * 1.25, x = 16, y = (innerHeight - h) / 2;
+  renderer.setScissorTest(true);
+  renderer.setScissor(x, y, w, h);
+  renderer.setViewport(x, y, w, h);
+  renderer.render(selfie.scene, selfie.camera);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+}
+function myHaircut(barber) {
+  if (barber?.customer) {
+    barber.customer.left = Math.min(barber.customer.left, 3); // they hurry up
+    return say(`${barber.name}: "Nearly done with ${barber.customer.name}! You're next."`);
+  }
+  const style = villagers.restyle({ looks: myLooks }, true);
+  sound("snip", player.pos);
+  say(barber ? `${barber.name}: "Snip, snip, snip... Ta-da! ${hairdo(style)}"` : `Snip, snip! You did it yourself. ${hairdo(style)}`);
+  showMe();
+}
+const hairdo = style => (style === "shiny bald head" ? "A shiny bald head! Oops." : /s$/.test(style) ? `You have ${style} now!` : `You have ${/^[aeiou]/.test(style) ? "an" : "a"} ${style} now!`);
 
 // ---------- Radiation ----------
 // How far away the nearest radioactive block is, up to `most`.
@@ -1124,6 +1216,7 @@ function useThing() {
   if (driving) return openCargo();
   if (cabin && target && cabin.isSeat(target.cell)) return driveFromCabin();
   if (cabin && target && cabin.isDoor(target.cell)) return leaveCabin();
+  if (person?.person.job) return myHaircut(person.person);
   if (person) return say(villagers.talk(person.person));
   if (pet) {
     const { species, type } = pet.animal;
@@ -1591,7 +1684,7 @@ function drawHud() {
   if (near) prompt += `${hasCabin(near.kind) ? " · G go inside" : ""} · T storage`;
   if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
-  if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to talk`;
+  if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to ${person.person.job ? "get a hairdo" : "talk"}`;
   if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
   if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
   if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
@@ -1965,8 +2058,16 @@ function drawVillagers(light) {
   }
   for (const v of villagers.list) {
     let look = people.get(v);
+    if (look && look.looks !== v.looks) { // they've had a haircut
+      scene.remove(look.model);
+      dispose(look.model);
+      look.model = villagerModel(v.looks);
+      scene.add(look.model);
+      Object.assign(look, { looks: v.looks, act: undefined, held: null });
+    }
     if (!look) {
       look = { model: v.swims ? (v.looks.tail ? merModel : diverModel)(v.looks) : villagerModel(v.looks), pet: v.pet && animalModel(v.pet.type), act: undefined, held: null, screen: new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.64), new THREE.MeshBasicMaterial({ map: theater.picture })) };
+      look.looks = v.looks;
       people.set(v, look);
       scene.add(look.model, look.screen);
       if (look.pet) scene.add(look.pet);
@@ -2003,6 +2104,7 @@ function drawVillagers(light) {
     else if (pose === "reach") right = Math.max(0, Math.sin(t * 1.4)) * 1.6;
     else if (pose === "call") { right = 2.6; head.rotation.z = -0.12; head.rotation.x = Math.sin(t * 2.4) * 0.08; }
     else if (pose === "pour") { right = 1.15 + Math.sin(t * 1.6) * 0.2; }
+    else if (pose === "snip") { left = 1.5; right = 1.65 + Math.sin(t * 9) * 0.12; arms[1].rotation.z = -0.2 + Math.sin(t * 1.7) * 0.25; arms[0].rotation.z = 0.15; head.rotation.x = -0.2; }
     else if (pose === "brush") { right = 1.2 + Math.sin(t * 4) * 0.35; left = 0.6; head.rotation.x = -0.3; }
     else if (pose === "kneel") { right = 0.9; left = 0.9; head.rotation.x = -0.4; }
     else if (pose === "throw") right = 0.4 + Math.max(0, Math.sin(t * 2)) * 2.3;
@@ -2490,6 +2592,7 @@ renderer.setAnimationLoop(now => {
   drawHud();
   renderer.render(scene, camera);
   if (cabin) renderCabin(light);
+  drawSelfie(dt);
 });
 
 // Handy in the browser console, and used for testing.

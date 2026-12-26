@@ -107,7 +107,7 @@ export const RECIPES = [
   ...MORE.map(({ name, use, cost, makes = 1, hidden, made, group }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: hidden ? null : made ? { [SPACE_FROM + i - 1]: made } : cost, gives: [SPACE_FROM + i, makes], group })).filter(r => r.cost),
   ...STUFFED.map((_, i) => BLOCKS[STUFFED_FROM + i]).map(({ name, kind, use, cost, group }, i) => ({ name, kind, use, cost, gives: [STUFFED_FROM + i, 1], group })),
 ];
-export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Nuclear", "Furniture", "Bags", "Sports", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
+export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Nuclear", "Furniture", "Paintings", "Balloons", "Jackets", "Barber shop", "Bags", "Sports", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
 
 // What stores and malls trade.
 const GARDEN = PLANTS.map(({ name, food, meal }, i) => ({ name, food, meal, block: PLANTS_FROM + i })).filter(s => s.food); // fruit and vegetables

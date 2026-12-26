@@ -582,6 +582,8 @@ export class World {
     this.bags = new Map((Array.isArray(save?.bags) ? save.bags : []).filter(b => Number.isInteger(b?.[0]) && b[1] && typeof b[1] === "object").map(([n, things]) => [n, cleanCargo(things)])); // cell index -> what's in the bag there
     // Where the player had built before there were schools, in squares of 4 by 4: see putSchool.
     this.built = new Set(Array.isArray(save?.built) ? save.built : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
+    // The same for barber shops, which came later still.
+    this.builtLater = new Set(Array.isArray(save?.builtLater) ? save.builtLater : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
     this.regions = new Map(); // number -> region, only the ones near the player
     this.asked = new Set();   // being made in the background
     this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
@@ -618,8 +620,9 @@ export class World {
     this.changed(region, false);
   }
   // Schools came later than the other buildings, so one is left out if the player had already built something there.
-  putSchool(region, { x, y, z, wide, deep, cells, turned, signs }) {
-    for (let a = x >> 2; a <= x + wide - 1 >> 2; a++) for (let b = z >> 2; b <= z + deep - 1 >> 2; b++) if (this.built.has(a + b * this.w)) return false;
+  putSchool(region, { x, y, z, wide, deep, cells, turned, signs, barber }) {
+    const built = barber ? this.builtLater : this.built;
+    for (let a = x >> 2; a <= x + wide - 1 >> 2; a++) for (let b = z >> 2; b <= z + deep - 1 >> 2; b++) if (built.has(a + b * this.w)) return false;
     const inside = o => o.x >= x && o.x < x + wide && o.z >= z - 1 && o.z < z + deep;
     const passage = new Set(region.secrets.flatMap(s => s.path.slice(0, 3).map(([a, , b]) => `${a},${b}`))); // keep the way down free
     for (const [a, up, b, block] of cells) {
@@ -732,7 +735,7 @@ export class World {
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], turned: [...this.turned] }));
+      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

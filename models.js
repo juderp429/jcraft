@@ -74,17 +74,35 @@ const ENEMIES = [
 export const enemyModel = (kind = 0) => ENEMIES[kind]();
 
 // Someone from town. `looks` says what they wear, and userData.hand is where the thing they're holding goes.
-export function villagerModel({ shirt, trousers, skin, hair, long, hat }) {
+// style: one of HAIRDOS. jacket: its color, worn open over the shirt. apron: for barbers. Heads face -z and are 0.44 wide.
+const cap = (c, h = 0.1) => box(0.47, h, 0.45, c, 0, 0.42 + h / 2, 0.01);
+const STYLES = {
+  mohawk: c => [cap(c, 0.03), box(0.1, 0.32, 0.46, c, 0, 0.58, 0), box(0.1, 0.42, 0.12, c, 0, 0.32, 0.26)],
+  afro: c => [box(0.74, 0.34, 0.6, c, 0, 0.56, 0.08), box(0.58, 0.44, 0.66, c, 0, 0.61, 0.09), box(0.7, 0.5, 0.3, c, 0, 0.3, 0.22)],
+  ponytail: c => [cap(c, 0.12), box(0.48, 0.28, 0.1, c, 0, 0.3, 0.21), box(0.14, 0.14, 0.12, 0xf070a8, 0, 0.42, 0.3), box(0.16, 0.56, 0.14, c, 0, 0.14, 0.36)],
+  "space buns": c => [cap(c, 0.12), box(0.48, 0.28, 0.1, c, 0, 0.3, 0.21), ...[-0.2, 0.2].map(x => box(0.22, 0.22, 0.22, c, x, 0.62, 0.04))],
+  spikes: c => [cap(c, 0.1), box(0.48, 0.24, 0.1, c, 0, 0.32, 0.21), ...[[-0.17, -0.14], [0, -0.16], [0.17, -0.14], [-0.17, 0.04], [0, 0.04], [0.17, 0.04], [-0.1, 0.18], [0.1, 0.18]].map(([x, z]) => box(0.09, 0.2, 0.09, c, x, 0.6, z))],
+  curls: c => [cap(c, 0.12), ...[-0.24, 0.24].flatMap(x => [0.36, 0.2, 0.04].map((y, i) => box(0.15, 0.15, 0.2, c, x, y, 0.02 + (i % 2) * 0.08))), ...[-0.15, 0, 0.15].flatMap(x => [0.4, 0.22, 0.04].map(y => box(0.15, 0.17, 0.14, c, x, y, 0.24))), ...[-0.13, 0.08].map(x => box(0.18, 0.12, 0.18, c, x, 0.58, -0.08))],
+  pigtails: c => [cap(c, 0.12), box(0.48, 0.24, 0.1, c, 0, 0.32, 0.21), ...[-0.3, 0.3].flatMap(x => [box(0.12, 0.1, 0.12, 0xf8d030, x, 0.36, 0.06), box(0.14, 0.42, 0.14, c, x * 1.1, 0.12, 0.06)])],
+  beehive: c => [cap(c, 0.14), box(0.48, 0.3, 0.12, c, 0, 0.3, 0.21), box(0.42, 0.2, 0.42, c, 0, 0.64, 0.04), box(0.32, 0.2, 0.32, c, 0, 0.82, 0.05), box(0.18, 0.12, 0.18, c, 0, 0.96, 0.05)],
+  "long braid": c => [cap(c, 0.12), box(0.48, 0.26, 0.1, c, 0, 0.31, 0.21), ...[0.24, 0.06, -0.12, -0.3].map((y, i) => box(i % 2 ? 0.12 : 0.17, 0.18, 0.13, c, 0, y, 0.29)), box(0.12, 0.07, 0.1, 0xd03038, 0, -0.43, 0.29)],
+  "flat top": c => [box(0.48, 0.26, 0.46, c, 0, 0.54, 0.01), box(0.48, 0.2, 0.08, c, 0, 0.34, 0.2)],
+  "super curly bangs": c => [cap(c, 0.14), box(0.48, 0.34, 0.1, c, 0, 0.27, 0.21), ...[-0.17, 0, 0.17].map(x => box(0.15, 0.16, 0.12, c, x, 0.42, -0.24))],
+  "shiny bald head": () => [box(0.12, 0.012, 0.1, 0xffffff, -0.1, 0.425, -0.1)],
+};
+export function villagerModel({ shirt, trousers, skin, hair, long, hat, style, jacket, apron, moustache }) {
+  const sleeve = jacket ?? shirt, top = STYLES[style] && !hat ? STYLES[style](hair) : [box(0.48, 0.15, 0.46, hat ?? hair, 0, 0.44, 0.01), box(0.48, long ? 0.5 : 0.26, 0.1, hair, 0, long ? 0.16 : 0.28, 0.2)];
+  const over = [...(jacket !== undefined ? [box(0.55, 0.64, 0.12, jacket, 0, 1, 0.12), ...[-0.2, 0.2].map(x => box(0.16, 0.64, 0.34, jacket, x, 1, -0.01)), box(0.4, 0.09, 0.32, jacket, 0, 1.3, 0.03)] : []), ...(apron ? [box(0.42, 0.7, 0.04, 0xf8f6f0, 0, 0.86, -0.16), box(0.2, 0.12, 0.03, 0xd03038, 0, 0.8, -0.19)] : [])];
   const hang = { hang: true };
   const legs = [-0.12, 0.12].map(x => { const leg = box(0.2, 0.72, 0.22, trousers, x, 0.72, 0, hang); leg.add(box(0.21, 0.12, 0.27, 0x2a2420, 0, -0.66, -0.03)); return leg; });
-  const arms = [-0.34, 0.34].map(x => { const arm = box(0.15, 0.6, 0.18, shirt, x, 1.28, 0, hang); arm.add(box(0.14, 0.14, 0.17, skin, 0, -0.62, 0)); return arm; });
-  const head = group([box(0.44, 0.42, 0.42, skin, 0, 0.21, 0), box(0.48, 0.15, 0.46, hat ?? hair, 0, 0.44, 0.01), box(0.48, long ? 0.5 : 0.26, 0.1, hair, 0, long ? 0.16 : 0.28, 0.2),
+  const arms = [-0.34, 0.34].map(x => { const arm = box(0.15, 0.6, 0.18, sleeve, x, 1.28, 0, hang); arm.add(box(0.14, 0.14, 0.17, skin, 0, -0.62, 0)); return arm; });
+  const head = group([box(0.44, 0.42, 0.42, skin, 0, 0.21, 0), ...top, ...(moustache ? [box(0.26, 0.05, 0.03, hair, 0, 0.15, -0.225)] : []),
     ...[-0.1, 0.1].map(x => box(0.07, 0.09, 0.02, 0x18181c, x, 0.24, -0.22)), box(0.16, 0.04, 0.02, 0x8a3a30, 0, 0.1, -0.22), ...(hat ? [box(0.5, 0.04, 0.2, hat, 0, 0.38, -0.3)] : [])]);
   head.position.y = 1.31;
   const hand = new THREE.Group();
   hand.position.set(0, -0.64, 0);
   arms[1].add(hand);
-  return group([...legs, ...arms, box(0.5, 0.6, 0.28, shirt, 0, 1, 0), head], { legs, arms, head, hand });
+  return group([...legs, ...arms, box(0.5, 0.6, 0.28, shirt, 0, 1, 0), ...over, head], { legs, arms, head, hand });
 }
 // The people of the sea: merfolk with a tail, and divers with a mask, an air tank and fins.
 function swimmer({ skin, hair, long }, top, lower, extra, face, moving) {
@@ -114,6 +132,7 @@ export function diverModel(looks) {
   return swimmer(looks, [box(0.5, 0.6, 0.28, suit, 0, 1, 0), box(0.52, 0.12, 0.3, shirt, 0, 1.1, 0), box(0.26, 0.56, 0.2, 0xf0b429, 0, 1.02, 0.24), box(0.1, 0.1, 0.1, 0xa8b0b8, 0, 1.35, 0.24)], legs, { sleeve: suit }, face, { legs });
 }
 const HELD = {
+  scissors: () => [box(0.03, 0.03, 0.26, 0xdfe6ee, -0.03, 0, -0.2), box(0.03, 0.03, 0.26, 0xdfe6ee, 0.03, 0, -0.2), box(0.08, 0.04, 0.08, 0xd03038, -0.05, 0, -0.04), box(0.08, 0.04, 0.08, 0xd03038, 0.05, 0, -0.04)],
   shell: () => [box(0.24, 0.1, 0.2, 0xf8b8c8, 0, -0.05, -0.08), box(0.16, 0.08, 0.12, 0xfde8ec, 0, 0.02, -0.08)],
   spade: () => [box(0.05, 0.6, 0.05, 0x9a7040, 0, -0.2, 0), box(0.2, 0.26, 0.04, 0xa8b0b8, 0, -0.6, 0)],
   camera: () => [box(0.26, 0.18, 0.14, 0x303238, -0.1, 0, -0.08), box(0.1, 0.1, 0.08, 0x8fd0f0, -0.1, 0, -0.18)],

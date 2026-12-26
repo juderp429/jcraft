@@ -109,6 +109,8 @@ export class Music {
     if (kind === "fuse") this.rumble(at, 0.7, 0.1, 5500);
     if (kind === "pop") this.slide("sine", 300, 900, at, 0.07, 0.3, 4000);
     if (kind === "hit") { this.rumble(at, 0.08, 0.5, 1400); this.slide("square", 260, 90, at, 0.09, 0.2, 1500); }
+    if (kind === "pop") { this.slide("square", 900, 120, at, 0.05, 0.3, 5000); this.rumble(at, 0.06, 0.3, 5200); }
+    if (kind === "snip") [0, 0.16, 0.32, 0.55, 0.71].forEach(t => this.slide("square", 3200, 2100, at + t, 0.04, 0.07, 7000));
     if (kind === "boing") this.slide("sine", 180, 620, at, 0.28, 0.4, 3000);
     if (kind === "splash") for (const wait of [0, 0.2, 0.4]) this.rumble(at + wait, 0.3, 0.2, 3000);
     if (kind === "click") this.slide("square", 1200, 700, at, 0.04, 0.16, 5000);
