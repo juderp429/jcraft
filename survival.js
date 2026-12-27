@@ -38,6 +38,7 @@ const FOE_KINDS = [
   { name: "Doom Bat", half: 0.4, tall: 1, strong: 0.6, fast: 1.3, moves: "fly" },
   { name: "Ember Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly" },
   { name: "Thunder Cloud", half: 0.45, tall: 1.1, strong: 0.8, fast: 0.85, harm: 2, moves: "fly" },
+  { name: "Panda King", half: 0.45, tall: 2.5, strong: 1.9, fast: 0.75, harm: 2, wait: 1.5, throws: ["bamboo", 14, 4] },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17;
@@ -107,7 +108,7 @@ export const RECIPES = [
   ...MORE.map(({ name, use, cost, makes = 1, hidden, made, group }, i) => ({ name: makes > 1 ? `${makes} × ${name}` : name, use, cost: hidden ? null : made ? { [SPACE_FROM + i - 1]: made } : cost, gives: [SPACE_FROM + i, makes], group })).filter(r => r.cost),
   ...STUFFED.map((_, i) => BLOCKS[STUFFED_FROM + i]).map(({ name, kind, use, cost, group }, i) => ({ name, kind, use, cost, gives: [STUFFED_FROM + i, 1], group })),
 ];
-export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Nuclear", "Furniture", "Paintings", "Balloons", "Jackets", "Barber shop", "Bags", "Sports", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
+export const GROUPS = ["Tools and basics", "Weapons", "Redstone and TNT", "Nuclear", "Furniture", "Paintings", "Balloons", "Clothes", "Jackets", "Barber shop", "Bags", "Sports", "Flags", "School", "Doors", "Instruments", "Figurines", "Stuffed animals", "Gems and metals"];
 
 // What stores and malls trade.
 const GARDEN = PLANTS.map(({ name, food, meal }, i) => ({ name, food, meal, block: PLANTS_FROM + i })).filter(s => s.food); // fruit and vegetables

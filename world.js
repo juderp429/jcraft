@@ -4,6 +4,7 @@
 // The map is a grid of square regions. A Region works in its own coordinates, from 0 to REGION, and is made when
 // somebody comes near it. World joins the regions together and remembers what the player changed.
 
+import { planFields } from "./fields.js";
 import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG, ORES } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
 
@@ -507,7 +508,7 @@ function hideGems(cells, seed) {
   }
 }
 
-const moveSchool = ({ x, z, cells, turned, boards, signs, ...s }, dx, dz) => ({ ...s, x: x + dx, z: z + dz,
+const moveSchool = ({ x, z, cells, turned, boards, signs, till, ...s }, dx, dz) => ({ ...s, x: x + dx, z: z + dz, ...(till && { till: [till[0] + dx, till[1], till[2] + dz] }),
   cells: cells.map(([a, y, b, block]) => [a + dx, y, b + dz, block]), turned: turned.map(([a, y, b, way]) => [a + dx, y, b + dz, way]),
   boards: boards.map(([a, y, b]) => [a + dx, y, b + dz]), signs: signs.map(o => ({ ...o, x: o.x + dx, z: o.z + dz })) });
 
@@ -540,12 +541,13 @@ export function makeRegion({ core, seed, i, j }) {
     plans.clear(); // it's big, and quick to plan again
   }
   hideGems(region.cells, region.seed + 5000);
+  const fields = planFields(region, REGION);
   const place = ({ x, z, ...rest }) => ({ ...rest, x: x + x0, z: z + z0 }), at = ([x, y, z]) => [x + x0, y, z + z0];
   return {
     i, j, x0, z0, cells: region.cells, zone: region.zone,
     settlements: region.settlements.map(({ cellars, ...s }) => place(s)), signs: region.signs.map(place), screens: region.screens.map(place),
     anchors: region.anchors.map(place), lakes: region.lakes.map(l => ({ ...place(l), mouth: at(l.mouth) })), secrets: region.secrets.map(s => ({ path: s.path.map(at) })),
-    schools: (region.schools ?? []).map(s => moveSchool(s, x0, z0)),
+    schools: [...(region.schools ?? []).map(s => moveSchool(s, x0, z0)), ...fields.map(({ town, pitch, ...f }) => ({ ...moveSchool(f, x0, z0), town: [town[0] + x0, town[1] + z0], pitch: [pitch[0] + x0, pitch[1] + z0, pitch[2], pitch[3]] }))],
   };
 }
 
@@ -588,6 +590,18 @@ export class World {
     this.built = new Set(Array.isArray(save?.built) ? save.built : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
     // The same for barber shops, which came later still.
     this.builtLater = new Set(Array.isArray(save?.builtLater) ? save.builtLater : [...this.edits].filter(([, block]) => block).map(([n]) => (n % this.w >> 2) + (Math.floor(n / this.w) % this.d >> 2) * this.w));
+    // And for clothing shops and sports fields, the newest. Vehicles count too, so that none ends up under the ground. The piles
+    // of materials and food that Survival leaves about don't: those make way.
+    const square = (x, z) => (x >> 2) + (z >> 2) * this.w, piles = Array.isArray(save?.progress?.piles) ? save.progress.piles : [];
+    if (Array.isArray(save?.builtNow)) {
+      this.builtNow = new Set(save.builtNow);
+      this.piled = new Set(Array.isArray(save.piled) ? save.piled : []);
+    } else {
+      const heaps = new Set(piles.filter(p => Array.isArray(p)).flatMap(([x, z]) => [0, 1].flatMap(a => [0, 1].map(b => x + a + (z + b) * this.w))));
+      const placed = [...this.edits].filter(([, block]) => block).map(([n]) => n), spots = [this.player, ...(this.savedVehicles ?? []).flatMap(v => [!v?.carried && v?.pos, v?.home?.pos])].filter(p => p && Number.isFinite(p[0]) && Number.isFinite(p[2]));
+      this.piled = new Set(placed.filter(n => heaps.has(n % (this.w * this.d))));
+      this.builtNow = new Set([...placed.filter(n => !this.piled.has(n)).map(n => square(n % this.w, Math.floor(n / this.w) % this.d)), ...spots.flatMap(([x, , z]) => [-4, 0, 4].flatMap(a => [-4, 0, 4].map(b => square(Math.floor(x) + a, Math.floor(z) + b))))]);
+    }
     this.regions = new Map(); // number -> region, only the ones near the player
     this.asked = new Set();   // being made in the background
     this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
@@ -624,8 +638,8 @@ export class World {
     this.changed(region, false);
   }
   // Schools came later than the other buildings, so one is left out if the player had already built something there.
-  putSchool(region, { x, y, z, wide, deep, cells, turned, signs, barber }) {
-    const built = barber ? this.builtLater : this.built;
+  putSchool(region, { x, y, z, wide, deep, cells, turned, signs, barber, newest, changes }) {
+    const built = newest ? this.builtNow : barber ? this.builtLater : this.built;
     for (let a = x >> 2; a <= x + wide - 1 >> 2; a++) for (let b = z >> 2; b <= z + deep - 1 >> 2; b++) if (built.has(a + b * this.w)) return false;
     const inside = o => o.x >= x && o.x < x + wide && o.z >= z - 1 && o.z < z + deep;
     const passage = new Set(region.secrets.flatMap(s => s.path.slice(0, 3).map(([a, , b]) => `${a},${b}`))); // keep the way down free
@@ -633,6 +647,11 @@ export class World {
       const hidden = up <= y + 2 && passage.has(`${a},${b}`);
       if (!hidden || up > y) region.cells[a - region.x0 + REGION * (b - region.z0 + REGION * up)] = hidden ? 0 : block;
     }
+    if (newest) for (const n of this.piled) {
+      const a = n % this.w, b = Math.floor(n / this.w) % this.d;
+      if (a >= x && b >= z && a < x + wide && b < z + deep) { this.edits.delete(n); this.piled.delete(n); }
+    }
+    if (changes) for (let i = 0; i < changes.length; i += 2) region.cells[changes[i]] = changes[i + 1];
     for (const [a, up, b, way] of turned) if (!this.edits.has(this.index(a, up, b))) this.turned.set(this.index(a, up, b), way);
     region.signs = [...region.signs.filter(o => !inside(o)), ...signs]; // it may have taken a shop's place
     region.screens = region.screens.filter(o => !inside(o));
@@ -700,6 +719,7 @@ export class World {
     if (block === 0 || block === WATER) this.turned.delete(this.index(x, y, z));
     if (!BLOCKS[block]?.sign) this.words.delete(this.index(x, y, z));
     this.edits.set(this.index(x, y, z), block);
+    this.piled.delete(this.index(x, y, z));
   }
   // Lowest standing height at a column that is above every block in it.
   surface(x, z) {
@@ -740,7 +760,7 @@ export class World {
   save(player, progress, vehicles) {
     if (!this.key) return true;
     try {
-      localStorage.setItem(this.key, JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], turned: [...this.turned] }));
+      localStorage.setItem(this.key, JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], builtNow: [...this.builtNow], piled: [...this.piled], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

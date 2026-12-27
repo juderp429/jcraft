@@ -35,6 +35,7 @@ export const SHOTS = {
   // Thrown by enemies
   iceball: { by: "Frost Golem", speed: 17, gravity: 9, damage: 1, slow: 2, parts: [[0.34, 0.34, 0.34, 0xc8ecff, 0, 0, 0], [0.2, 0.46, 0.2, 0x8ad0f8, 0, 0, 0], [0.46, 0.2, 0.2, 0x8ad0f8, 0, 0, 0]], splat: 0xd8f4ff, sound: "whoosh" },
   web: { by: "Robo-Spider", speed: 15, gravity: 6, damage: 0, slow: 3.5, parts: [[0.36, 0.05, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.36, 0.05, 0xf4f4f8, 0, 0, 0], [0.05, 0.05, 0.36, 0xf4f4f8, 0, 0, 0], [0.2, 0.2, 0.2, 0xe0e4ec, 0, 0, 0]], splat: 0xf4f4f8, sound: "whoosh" },
+  bamboo: { by: "Panda King", speed: 17, gravity: 8, damage: 1.5, parts: [[0.12, 0.7, 0.12, 0x86c850, 0, 0, 0], [0.16, 0.05, 0.16, 0x4a8a30, 0, 0.15, 0], [0.16, 0.05, 0.16, 0x4a8a30, 0, -0.15, 0]], splat: 0x86c850, sound: "whoosh" },
   ink: { by: "Ink Kraken", speed: 11, gravity: 0, damage: 1, slow: 2.5, life: 2, parts: [[0.34, 0.34, 0.34, 0x1c1030, 0, 0, 0], [0.2, 0.5, 0.2, 0x3a2060, 0, 0, 0], [0.5, 0.2, 0.2, 0x3a2060, 0, 0, 0]], splat: 0x241440, sound: "splash" },
   ember: { by: "Ember Dragon", speed: 14, gravity: 3, damage: 1.5, trail: true, parts: [[0.34, 0.34, 0.34, 0xff7a18, 0, 0, 0], [0.2, 0.52, 0.2, 0xffd040, 0, 0, 0], [0.52, 0.2, 0.2, 0xffa020, 0, 0, 0]], glow: true, splat: 0xff9a30, sound: "fire" },
   grenade: { speed: 17, gravity: 18, boom: 2.6, fuse: 2.2, bounce: 0.45, parts: [[0.2, 0.26, 0.2, GREEN, 0, 0, 0], [0.1, 0.08, 0.1, IRON, 0, 0.16, 0]], sound: "whoosh" },

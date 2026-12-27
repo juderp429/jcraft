@@ -2,7 +2,7 @@
 // then picks something else. Many of them have a pet that follows them around.
 
 import { HAIRDOS } from "./hairdos.js";
-import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, cozyThing, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
+import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, cozyThing, named, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
 import { SPECIES } from "./animals.js";
 import { H } from "./world.js";
 
@@ -38,6 +38,21 @@ const BARBER_CHAIR = cozyThing("Barber chair"), BACKS = [[0, 1], [0, -1], [1, 0]
 const HAIRCUT = AT_BLOCK[BARBER_CHAIR] = { name: "haircut", doing: "getting a new hairdo", often: 6, pose: "still", lines: ["Not too short!", "I asked for a surprise. I'm a little nervous.", "I come here for the free magazines."] };
 const CUTTING = { name: "barber", doing: "cutting hair", pose: "snip", with: "scissors", lines: ["Snip snip! Hold still, please.", "This one is going to look amazing.", "Oops. I mean... perfect! That's how I wanted it."] };
 const TIDYING = { name: "barber", doing: "sweeping up the hair", pose: "sweep", with: "broom", lines: ["Take a seat! I'll make you look fabulous.", "So much hair on this floor. I could knit a llama."] };
+// Buying clothes: they leave in something new.
+const TRYING_ON = { name: "clothes", doing: "trying on clothes", often: 4, pose: "reach", with: "hanger", lines: ["Does this make me look like a penguin? Good.", "I need something with BIG pockets.", "Pink or blue? Pink or blue? Both!", "It fits! It fits!"] };
+for (const name of ["Clothes rack", "Dress rack", "Hat rack", "Shoe shelf", "Folded shirts"]) AT_BLOCK[named(name)] = TRYING_ON;
+const TILL = named("Clothes counter");
+const SELLING = { name: "seller", doing: "running the clothing shop", pose: "chat", lines: ["Welcome! The changing room picks an outfit for you.", "Everything is free today. It's free every day!", "Hats are at the back. So are the bunny ears."] };
+const SHOP_HATS = ["top hat", "cowboy hat", "beanie", "party hat", "sun hat", "cap", "bunny ears"];
+// What the players on each sports field do
+const GAMES = {
+  soccer: ["soccer", "kick", undefined, "Pass it! Pass it!", "I'm the best goalkeeper in town. I'm also the only one."], football: ["football", "throw", undefined, "Go long! Longer! Too long!", "Touchdown! I think. What's a touchdown?"],
+  hockey: ["ice hockey", "swing", "stick", "Slippery! Slippery!", "The puck went that way. Or that way."], baseball: ["baseball", "swing", "bat", "Batter up!", "I'm going to hit it all the way to the ocean."],
+  basketball: ["basketball", "shoot", undefined, "Nothing but net!", "I can almost touch the hoop. Almost."], tennis: ["tennis", "swing", "racket", "Fifteen - love! Tennis is very friendly.", "Out! It was out!"],
+  volleyball: ["beach volleyball", "shoot", undefined, "I've got it! I don't got it!", "There's sand in my everything."], golf: ["golf", "swing", "club", "Fore! ...Five! ...Six!", "Shh! I'm concentrating."],
+};
+const PLAYING = Object.fromEntries(Object.entries(GAMES).map(([sport, [name, pose, held, ...lines]]) => [sport, { name: "play", doing: `playing ${name}`, pose, with: held, lines }]));
+const CHEERING = { name: "play", doing: "cheering", pose: "cheer", lines: ["Woohoo! Go team!", "We're winning! Who are we?"] };
 const HAIR_COLORS = [...HAIRS, 0xf070a8, 0x3a80e0, 0x48c060, 0x8a50d0, 0xe03838, 0x30c8c0, 0xf0d040], JACKETS = [0x2c2826, 0x4a78b0, 0xc83038, 0xf0b820, 0x3a8a4a, 0x7a48b8, 0xe878a8, 0x6a4a34];
 const AT_MOVIES = { name: "movies", doing: "watching a movie", often: 6, pose: "still", with: "popcorn", lines: ["Did you see that?!", "Shh! No spoilers.", "Want some popcorn?"] };
 const PET_CARE = [
@@ -146,6 +161,51 @@ export class Villagers {
       if (this.appear(v, first)) home.people.push(v);
     }
     this.openBarber(home);
+    this.openShop(home);
+    this.openField(home);
+  }
+
+  // Somebody new, who stays in one place or on one field.
+  worker(home, cell, looks, more) {
+    return { name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))) ?? pick(NAMES), home, pos: [cell[0] + 0.5, cell[1], cell[2] + 0.5], yaw: Math.random() * 6, walked: 0, path: [], left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8, pet: null,
+      looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: null, ...looks }, ...more };
+  }
+  // An assistant behind the counter of the clothing shop
+  openShop(home) {
+    const { x, z, half } = home.town;
+    for (const { till } of this.world.schools) {
+      if (!till || Math.abs(till[0] - x) > half || Math.abs(till[2] - z) > half) continue;
+      const stand = [till[0] + 1, till[1], till[2]];
+      if (this.world.get(...till) !== TILL || !this.free(...stand)) continue;
+      home.people.push(this.worker(home, stand, { shirt: 0xd6408a, trim: 0xf8f6f0, trousers: 0x24262c, glasses: Math.random() < 0.4 ? 0x24262c : undefined }, { act: SELLING, line: pick(SELLING.lines), yaw: Math.PI / 2, sells: till, goal: { act: SELLING, block: null, stand, look: till } }));
+    }
+  }
+  // Two teams on the sports field
+  openField(home) {
+    const { x, z } = home.town;
+    for (const { field, town, pitch, y } of this.world.schools) {
+      if (!field || town[0] !== x || town[1] !== z) continue;
+      const cells = [], [px, pz, wide, long] = pitch;
+      for (let a = 1; a < wide - 1; a++) for (let b = 1; b < long - 1; b++) if (this.free(px + a, y + 1, pz + b) && !this.world.get(px + a, y + 1, pz + b)) cells.push([px + a, y + 1, pz + b]);
+      if (cells.length < 20) continue;
+      const count = field === "golf" || field === "tennis" ? 4 : 6, colors = [0xd03038, 0x3a70d0];
+      for (let i = 0; i < count; i++) {
+        const v = this.worker(home, pick(cells), { shirt: colors[i % 2], trim: 0xf8f6f0, trousers: 0xf4f2ea, shoes: 0xf8f6f0, topper: field === "baseball" ? "cap" : field === "golf" && i % 2 ? "sun hat" : undefined }, { plays: { act: PLAYING[field], cells, half: i % 2, middle: pz + long / 2 } });
+        home.people.push(v);
+        this.play(v, false);
+      }
+    }
+  }
+  // On to another place on the field, mostly on their team's side of it
+  play(v, walk = true) {
+    const { act, cells, half, middle } = v.plays, all = v.plays.keys ??= new Set(cells.map(c => c.join())), at = [Math.floor(v.pos[0]), Math.floor(v.pos[1] + 0.3), Math.floor(v.pos[2])];
+    const land = walk && this.free(...at) ? this.reach(at, c => all.has(c.join())) : null;
+    const open = (land ? land.cells : cells).filter(c => this.free(...c) && !this.taken(v.home, c, v)), own = open.filter(c => (c[2] > middle) === !!half);
+    const stand = pick(own.length && Math.random() < 0.8 ? own : open);
+    if (!stand) { v.plays = null; return this.appear(v); } // there's no field any more
+    v.goal = { act: Math.random() < 0.15 ? CHEERING : act, block: null, stand, look: [cells[cells.length >> 1][0], stand[1], half ? middle - 40 : middle + 40] };
+    if (land) { v.path = land.to(stand).slice(1); v.act = null; } else { v.path = []; v.pos = [stand[0] + 0.5, stand[1], stand[2] + 0.5]; }
+    if (!v.path.length) this.begin(v);
   }
 
   // A barber for each barber chair, and somebody in it to begin with.
@@ -172,9 +232,15 @@ export class Villagers {
   // A new hairdo, always a different one. Returns its name.
   restyle(v, same = false) {
     const style = pick(HAIRDOS.filter(s => s !== v.looks.style));
-    const looks = { hat: null, style, hair: pick(HAIR_COLORS.filter(c => c !== v.looks.hair)) };
+    const looks = { hat: null, topper: undefined, style, hair: pick(HAIR_COLORS.filter(c => c !== v.looks.hair)) };
     if (same) Object.assign(v.looks, looks); else v.looks = { ...v.looks, ...looks }; // a new object, so that game.js draws them again
     return style;
+  }
+
+  redress(v) {
+    const dress = Math.random() < 0.3, color = () => pick(SHIRTS.filter(c => c !== v.looks.shirt));
+    v.looks = { ...v.looks, shirt: color(), trim: Math.random() < 0.4 ? color() : undefined, trousers: pick(TROUSERS), shoes: pick([...SHIRTS, 0x2a2420]), dress: dress ? color() : undefined, dressTrim: dress ? color() : undefined,
+      hat: null, topper: Math.random() < 0.5 ? pick(SHOP_HATS) : undefined, glasses: Math.random() < 0.2 ? 0x24262c : undefined, jacket: undefined };
   }
 
   settleSea(home) {
@@ -243,13 +309,13 @@ export class Villagers {
   }
 
   // Works out every place that can be walked to, and the way there.
-  reach(start) {
+  reach(start, inside = null) {
     const key = c => c.join(), from = new Map([[key(start), null]]), queue = [start];
     for (let i = 0; i < queue.length && i < STEPS; i++) {
       const [x, y, z] = queue[i];
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const up of [0, 1, -1]) {
         const next = [x + a, y + up, z + b];
-        if (from.has(key(next)) || !this.free(...next)) continue;
+        if (from.has(key(next)) || inside && !inside(next) || !this.free(...next)) continue;
         if (up === 1 && this.world.solid(x, y + 2, z) || up === -1 && this.world.solid(x + a, y + 1, z + b)) continue; // mind your head
         from.set(key(next), queue[i]);
         queue.push(next);
@@ -289,6 +355,7 @@ export class Villagers {
   }
 
   choose(v, night) {
+    if (v.plays) return this.play(v);
     const { home } = v, at = [Math.floor(v.pos[0]), Math.floor(v.pos[1] + 0.3), Math.floor(v.pos[2])];
     if (v.swims) return this.free(...at, true) ? this.chooseSea(v, at) : this.appear(v);
     if (!this.free(...at)) return this.appear(v);
@@ -322,7 +389,7 @@ export class Villagers {
   begin(v) {
     const { goal } = v, { stand, seat, look, friend } = goal;
     v.act = goal.act;
-    v.left = 14 + Math.random() * 26;
+    v.left = v.plays ? 3 + Math.random() * 5 : 14 + Math.random() * 26;
     v.line = pick(v.act.lines);
     if (seat) v.pos = [...seat];
     const aim = look ? [look[0] + 0.5, look[2] + 0.5] : null;
@@ -353,12 +420,14 @@ export class Villagers {
         this.list.push(v);
         v.clock += dt;
         if (v.job) { this.barber(v); if (v.job) continue; }
+        if (v.sells) { if (this.world.get(...v.sells) === TILL && this.free(...v.goal.stand)) continue; v.sells = null; v.left = 0; }
         if (v.act) {
           v.left -= dt;
           if (night && v.act.name === "sleep") v.left = Math.max(v.left, 1);
           if (!planned && (v.left <= 0 || !this.free(...v.goal.stand, v.swims) || v.goal.block && AT_BLOCK[this.world.get(...v.goal.block)] !== v.act)) {
             planned = true;
             if (v.act === HAIRCUT && v.left <= 0) this.restyle(v);
+            if (v.act === TRYING_ON && v.left <= 0) this.redress(v);
             if (v.goal.seat) v.pos = v.goal.stand.map((n, i) => i === 1 ? n : n + 0.5); // get up first
             this.choose(v, night);
           }

@@ -4,7 +4,7 @@ import { hash, WATER_TOP } from "./world.js";
 import { GRASS, SAND, WOOD, PLANKS, BRICK, STONE, DIRT, BUSH, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, ARCADE, FIRST_AID, COUNTER, SCREEN, RED, PURPLE,
   FRIDGE, OVEN, SINK, LANTERN, CHANDELIER, DRAWERS, BED, PHONE, TABLE, CHAIR, SOFA, TV, COMPUTER, BOOKSHELF, TOILET, PLANT,
   SPIN_CHAIR, TEDDY, TOY_CAR, BALL, TOY_BLOCKS, FLOWER, CACTUS, COOKING_POT, CLAY_POT, FLOOR_LAMP, RADIO, BATHTUB, CLOCK, WASHER, MICROWAVE, BIN,
-  SALTINES, PUFFS, NACHOS, RIDGED, CORN, POTATO, PRETZELS, POPCORN, COOKIES, ROCKING_CHAIR, SHOWER, CONSOLE, MIRROR, BLOCKS, schoolThing, cozyThing } from "./blocks.js";
+  SALTINES, PUFFS, NACHOS, RIDGED, CORN, POTATO, PRETZELS, POPCORN, COOKIES, ROCKING_CHAIR, SHOWER, CONSOLE, MIRROR, BLOCKS, schoolThing, named } from "./blocks.js";
 
 const PITCH = 13, LOTS = 4;            // a city is 4x4 lots, each 10 wide with a 3 wide road beside it
 const CITY_HALF = (PITCH * LOTS + 3) >> 1, VILLAGE_HALF = 17;
@@ -95,34 +95,48 @@ function planSchool(world, { x0, z0, level, sea, roof }, tallest, special) {
   } }, x, level, z, { sea, roof });
   school.cells = [...cells.values()];
   world.schools.push(school);
-  planBarber(world, { x0, z0, level, sea, roof }, tallest, special, best);
+  planShops(world, { x0, z0, level, sea, roof }, tallest, special, best);
 }
 
-// ---------- Barber shops ----------
-// One in each city, on an ordinary lot. Like the schools, they came later: see putSchool in world.js.
-function planBarber(world, { x0, z0, level, sea, roof }, tallest, special, school) {
+// ---------- Barber shops and clothing shops ----------
+// One of each in every city, on ordinary lots. Like the schools, they came later: see putSchool in world.js.
+// used: the lots that are taken already, as "i,j". Returns the lot for a new shop.
+function freeLot(world, { x0, z0 }, tallest, used, salt) {
   let best = null;
   for (let i = 0; i < LOTS; i++) for (let j = 0; j < LOTS; j++) {
-    if (special.has(`${i},${j}`) || j === school.j && (i === school.i || i === school.i + 1)) continue;
+    if (used.has(`${i},${j}`)) continue;
     if ((i === 1 || i === 2) && (j === 1 || j === 2) && (i - 1) * 2 + j - 1 === tallest) continue;
-    const cost = hash(x0 + i, z0 + j, world.seed + 71) + (j === 2 ? 2 : 0); // buses park on the middle road
+    const cost = hash(x0 + i, z0 + j, world.seed + salt) + (j === 2 ? 2 : 0); // buses park on the middle road
     if (!best || cost < best.cost) best = { i, j, cost };
   }
-  if (!best) return;
-  const x = x0 + best.i * PITCH + 4, z = z0 + best.j * PITCH + 4, cells = new Map(), shop = { barber: true, x, y: level, z, wide: 8, deep: 8, cells, turned: [], boards: [], signs: [{ x: x + 4, y: level + 4.5, z, text: "BARBER", color: "#c92a2a" }] };
+  if (best) used.add(`${best.i},${best.j}`);
+  return best;
+}
+// An empty shop: the walls, a checkered floor, big windows and a door. Returns the shop and a way to put things in it.
+function openShop(world, { x0, z0, level, sea, roof }, lot, { wall, text, color, ...kind }) {
+  const x = x0 + lot.i * PITCH + 4, z = z0 + lot.j * PITCH + 4, cells = new Map(), shop = { ...kind, x, y: level, z, wide: 8, deep: 8, cells, turned: [], boards: [], signs: [{ x: x + 4, y: level + 4.5, z, text, color }] };
   const put = (a, up, b, block, way) => {
-    cells.set([a, up, b].join(), [x + a, level + up, z + b, typeof block === "string" ? cozyThing(block) : block]);
+    cells.set([a, up, b].join(), [x + a, level + up, z + b, typeof block === "string" ? named(block) : block]);
     if (way) shop.turned.push([x + a, level + up, z + b, way]);
   };
   for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
     const edge = a === 0 || a === 7 || b === 0 || b === 7;
     for (let up = 5; up < 26; up++) put(a, up, b, sea && level + up <= WATER_TOP ? WATER : 0); // whatever stood here
-    put(a, 0, b, edge ? BRICK : (a + b) % 2 ? SNOW : CONCRETE); // a checkered floor
-    for (let up = 1; up < 4; up++) put(a, up, b, !edge ? 0 : up > 1 && (b === 0 && a !== 0 && a !== 7 || b === 7 && a > 1 && a < 6 && up < 3) ? GLASS : BRICK);
-    put(a, 4, b, edge ? BRICK : roof);
+    put(a, 0, b, edge ? wall : (a + b) % 2 ? SNOW : CONCRETE); // a checkered floor
+    for (let up = 1; up < 4; up++) put(a, up, b, !edge ? 0 : up > 1 && (b === 0 && a !== 0 && a !== 7 || b === 7 && a > 1 && a < 6 && up < 3) ? GLASS : wall);
+    put(a, 4, b, edge ? wall : roof);
   }
   for (const a of [3, 4]) { put(a, 1, 0, 0); put(a, 2, 0, 0); put(a, 3, 0, LAMP); put(a, 0, 0, CONCRETE); }
   put(2, 4, 3, LAMP); put(5, 4, 4, LAMP);
+  return { shop, put, done: () => { shop.cells = [...cells.values()]; world.schools.push(shop); } };
+}
+function planShops(world, place, tallest, special, school) {
+  const used = new Set([...special.keys(), `${school.i},${school.j}`, `${school.i + 1},${school.j}`]);
+  const barber = freeLot(world, place, tallest, used, 71), clothes = barber && freeLot(world, place, tallest, used, 91);
+  if (barber) furnishBarber(openShop(world, place, barber, { barber: true, wall: BRICK, text: "BARBER", color: "#c92a2a" }));
+  if (clothes) furnishClothes(openShop(world, place, clothes, { clothes: true, newest: true, wall: PURPLE, text: "CLOTHES", color: "#d6408a" }));
+}
+function furnishBarber({ put, done }) {
   // Two chairs, each in front of a mirror. The barbers stand behind them.
   for (const [wall, chair, b, way] of [[1, 2, 3, 2], [6, 5, 4, 3]]) {
     put(wall, 1, b, "Barber counter");
@@ -134,8 +148,16 @@ function planBarber(world, { x0, z0, level, sea, roof }, tallest, special, schoo
   put(6, 1, 6, "Hair dryer chair", 0); put(6, 1, 1, COUNTER); put(6, 2, 1, "Wig stand"); put(1, 1, 1, PLANT); put(4, 1, 6, "Shelves");
   put(1, 2, 1, 0);
   for (const a of [1, 6]) put(a, 1, -1, "Barber pole");
-  shop.cells = [...cells.values()];
-  world.schools.push(shop);
+  done();
+}
+function furnishClothes({ shop, put, done }) {
+  put(1, 1, 1, "Mannequin"); put(2, 1, 1, "Mannequin in a dress"); put(6, 1, 1, "Mannequin in a suit"); // in the window
+  ["Clothes rack", "Dress rack", "Changing room", "Mirror closet", "Hat rack", "Shoe shelf"].forEach((name, i) => put(i + 1, 1, 6, name));
+  put(1, 1, 5, "Clothes rack", 3); put(1, 1, 4, "Striped shirt", 3); put(1, 1, 3, "Blue ball gown", 3); put(1, 1, 2, "Denim jacket", 3);
+  put(6, 1, 5, "Top hat", 2); put(6, 1, 4, "Red sneakers", 2); put(3, 1, 4, "Folded shirts");
+  put(5, 1, 2, "Clothes counter", 2); shop.till = [shop.x + 5, shop.y + 1, shop.z + 2]; // the assistant stands behind it
+  put(5, 1, -1, "Sale sign");
+  done();
 }
 
 function buildSchool(world, x, y, z, { sea, roof }) {

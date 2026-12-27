@@ -2,7 +2,7 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 
-import { NEW_FOES } from "./foes.js";
+import { NEW_FOES, panda } from "./foes.js";
 import { SEA_SKY_FOES } from "./seaskyfoes.js";
 
 const SHADES = [0.75, 0.75, 1, 0.5, 0.88, 0.88];
@@ -70,10 +70,12 @@ const ENEMIES = [
   },
   ...NEW_FOES,
   ...SEA_SKY_FOES,
+  () => panda(),
 ];
 export const enemyModel = (kind = 0) => ENEMIES[kind]();
 
 // Someone from town. `looks` says what they wear, and userData.hand is where the thing they're holding goes.
+// topper: one of TOPPERS. dress, shoes and glasses are colors, trim and dressTrim second colors.
 // style: one of HAIRDOS. jacket: its color, worn open over the shirt. apron: for barbers. Heads face -z and are 0.44 wide.
 const cap = (c, h = 0.1) => box(0.47, h, 0.45, c, 0, 0.42 + h / 2, 0.01);
 const STYLES = {
@@ -90,13 +92,27 @@ const STYLES = {
   "super curly bangs": c => [cap(c, 0.14), box(0.48, 0.34, 0.1, c, 0, 0.27, 0.21), ...[-0.17, 0, 0.17].map(x => box(0.15, 0.16, 0.12, c, x, 0.42, -0.24))],
   "shiny bald head": () => [box(0.12, 0.012, 0.1, 0xffffff, -0.1, 0.425, -0.1)],
 };
-export function villagerModel({ shirt, trousers, skin, hair, long, hat, style, jacket, apron, moustache }) {
+const TOPPERS = {
+  "top hat": () => [box(0.7, 0.05, 0.66, 0x24262c, 0, 0.45, 0), box(0.46, 0.4, 0.44, 0x24262c, 0, 0.66, 0), box(0.47, 0.09, 0.45, 0xd03038, 0, 0.52, 0)],
+  "cowboy hat": () => [box(0.86, 0.05, 0.66, 0x9a6a3a, 0, 0.45, 0), ...[-0.42, 0.42].map(x => box(0.06, 0.12, 0.56, 0x9a6a3a, x, 0.51, 0)), box(0.46, 0.24, 0.44, 0x9a6a3a, 0, 0.58, 0), box(0.47, 0.06, 0.45, 0x5a3a1c, 0, 0.5, 0)],
+  beanie: () => [box(0.5, 0.1, 0.48, 0xf8f6f0, 0, 0.42, 0), box(0.46, 0.18, 0.44, 0xd03038, 0, 0.55, 0), box(0.15, 0.15, 0.15, 0xf8f6f0, 0, 0.7, 0)],
+  crown: () => [box(0.48, 0.12, 0.46, 0xf0c030, 0, 0.48, 0), ...[-0.19, 0, 0.19].flatMap(x => [-0.2, 0.2].map(z => box(0.09, 0.14, 0.05, 0xf0c030, x, 0.6, z))), box(0.09, 0.09, 0.03, 0xe03050, 0, 0.49, -0.24)],
+  "party hat": () => [box(0.38, 0.14, 0.38, 0xf08ab8, 0, 0.49, 0), box(0.27, 0.15, 0.27, 0xf8d030, 0, 0.63, 0), box(0.16, 0.15, 0.16, 0x7ac8f0, 0, 0.78, 0), box(0.1, 0.1, 0.1, 0xf8f6f0, 0, 0.9, 0)],
+  "sun hat": () => [box(0.98, 0.05, 0.94, 0xf0dca0, 0, 0.45, 0), box(0.46, 0.18, 0.44, 0xf0dca0, 0, 0.55, 0), box(0.47, 0.07, 0.45, 0xf08ab8, 0, 0.5, 0)],
+  cap: () => [box(0.47, 0.17, 0.45, 0x3a70d0, 0, 0.5, 0), box(0.42, 0.04, 0.24, 0xf8f6f0, 0, 0.44, -0.33)],
+  "bunny ears": () => [box(0.48, 0.05, 0.1, 0xf8f6f0, 0, 0.51, 0), ...[-0.13, 0.13].flatMap(x => [box(0.12, 0.42, 0.08, 0xf8f6f0, x, 0.73, 0), box(0.06, 0.32, 0.02, 0xf08ab8, x, 0.72, -0.045)])],
+};
+export function villagerModel({ shirt, trim, trousers, skin, hair, long, hat, style, jacket, apron, moustache, dress, dressTrim, shoes = 0x2a2420, topper, glasses }) {
+  if (dress !== undefined) { shirt = dress; trim = dressTrim; }
+  if (topper) style = null; // the hair goes under the hat
   const sleeve = jacket ?? shirt, top = STYLES[style] && !hat ? STYLES[style](hair) : [box(0.48, 0.15, 0.46, hat ?? hair, 0, 0.44, 0.01), box(0.48, long ? 0.5 : 0.26, 0.1, hair, 0, long ? 0.16 : 0.28, 0.2)];
   const over = [...(jacket !== undefined ? [box(0.55, 0.64, 0.12, jacket, 0, 1, 0.12), ...[-0.2, 0.2].map(x => box(0.16, 0.64, 0.34, jacket, x, 1, -0.01)), box(0.4, 0.09, 0.32, jacket, 0, 1.3, 0.03)] : []), ...(apron ? [box(0.42, 0.7, 0.04, 0xf8f6f0, 0, 0.86, -0.16), box(0.2, 0.12, 0.03, 0xd03038, 0, 0.8, -0.19)] : [])];
+  if (dress !== undefined) over.push(box(0.6, 0.18, 0.42, dress, 0, 0.66, 0), box(0.7, 0.18, 0.52, dress, 0, 0.5, 0), box(0.8, 0.14, 0.6, dress, 0, 0.36, 0), box(0.81, 0.05, 0.61, dressTrim ?? dress, 0, 0.3, 0));
+  if (trim !== undefined) over.push(box(0.51, 0.12, 0.29, trim, 0, dress !== undefined ? 0.8 : 1.05, 0));
   const hang = { hang: true };
-  const legs = [-0.12, 0.12].map(x => { const leg = box(0.2, 0.72, 0.22, trousers, x, 0.72, 0, hang); leg.add(box(0.21, 0.12, 0.27, 0x2a2420, 0, -0.66, -0.03)); return leg; });
+  const legs = [-0.12, 0.12].map(x => { const leg = box(0.2, 0.72, 0.22, trousers, x, 0.72, 0, hang); leg.add(box(0.21, 0.12, 0.27, shoes, 0, -0.66, -0.03)); return leg; });
   const arms = [-0.34, 0.34].map(x => { const arm = box(0.15, 0.6, 0.18, sleeve, x, 1.28, 0, hang); arm.add(box(0.14, 0.14, 0.17, skin, 0, -0.62, 0)); return arm; });
-  const head = group([box(0.44, 0.42, 0.42, skin, 0, 0.21, 0), ...top, ...(moustache ? [box(0.26, 0.05, 0.03, hair, 0, 0.15, -0.225)] : []),
+  const head = group([box(0.44, 0.42, 0.42, skin, 0, 0.21, 0), ...top, ...(topper ? TOPPERS[topper]?.() ?? [] : []), ...(glasses !== undefined ? [box(0.4, 0.03, 0.03, glasses, 0, 0.29, -0.235), ...[-0.1, 0.1].map(x => box(0.15, 0.11, 0.03, glasses, x, 0.24, -0.24)), ...[-0.23, 0.23].map(x => box(0.02, 0.03, 0.26, glasses, x, 0.28, -0.1))] : []), ...(moustache ? [box(0.26, 0.05, 0.03, hair, 0, 0.15, -0.225)] : []),
     ...[-0.1, 0.1].map(x => box(0.07, 0.09, 0.02, 0x18181c, x, 0.24, -0.22)), box(0.16, 0.04, 0.02, 0x8a3a30, 0, 0.1, -0.22), ...(hat ? [box(0.5, 0.04, 0.2, hat, 0, 0.38, -0.3)] : [])]);
   head.position.y = 1.31;
   const hand = new THREE.Group();
@@ -132,6 +148,11 @@ export function diverModel(looks) {
   return swimmer(looks, [box(0.5, 0.6, 0.28, suit, 0, 1, 0), box(0.52, 0.12, 0.3, shirt, 0, 1.1, 0), box(0.26, 0.56, 0.2, 0xf0b429, 0, 1.02, 0.24), box(0.1, 0.1, 0.1, 0xa8b0b8, 0, 1.35, 0.24)], legs, { sleeve: suit }, face, { legs });
 }
 const HELD = {
+  hanger: () => [box(0.3, 0.03, 0.03, 0x6a4524, -0.05, 0.02, -0.08), box(0.3, 0.34, 0.06, 0xf08ab8, -0.05, -0.16, -0.08)],
+  bat: () => [box(0.05, 0.26, 0.05, 0x6a4524, 0, 0.06, 0), box(0.09, 0.5, 0.09, 0xc08a48, 0, 0.42, 0)],
+  racket: () => [box(0.05, 0.3, 0.05, 0x24262c, 0, 0.06, 0), box(0.3, 0.36, 0.03, 0xd03038, 0, 0.38, 0), box(0.23, 0.29, 0.04, 0xf8f6f0, 0, 0.38, 0)],
+  club: () => [box(0.03, 0.75, 0.03, 0xc4cad2, 0, -0.3, 0), box(0.07, 0.08, 0.2, 0x4a5058, 0, -0.66, -0.06)],
+  stick: () => [box(0.05, 0.8, 0.05, 0xc08a48, 0, -0.26, 0), box(0.05, 0.08, 0.28, 0x24262c, 0, -0.65, -0.12)],
   scissors: () => [box(0.03, 0.03, 0.26, 0xdfe6ee, -0.03, 0, -0.2), box(0.03, 0.03, 0.26, 0xdfe6ee, 0.03, 0, -0.2), box(0.08, 0.04, 0.08, 0xd03038, -0.05, 0, -0.04), box(0.08, 0.04, 0.08, 0xd03038, 0.05, 0, -0.04)],
   shell: () => [box(0.24, 0.1, 0.2, 0xf8b8c8, 0, -0.05, -0.08), box(0.16, 0.08, 0.12, 0xfde8ec, 0, 0.02, -0.08)],
   spade: () => [box(0.05, 0.6, 0.05, 0x9a7040, 0, -0.2, 0), box(0.2, 0.26, 0.04, 0xa8b0b8, 0, -0.6, 0)],

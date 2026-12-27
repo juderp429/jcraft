@@ -135,6 +135,27 @@ function ghost() {
   } });
 }
 
+// The Panda King: a grumpy giant panda with a golden crown, a red cape and a bamboo staff
+export function panda() {
+  const white = 0xf4f2ea, black = 0x1c1c22, gold = 0xf0c030, red = 0xb8202c;
+  const claws = (x, y, z) => [-0.11, 0, 0.11].map(a => B(0.05, 0.05, 0.16, 0xe8e0c8, x + a, y, z));
+  const legs = both(i => [joint(i * 0.27, 0.7, 0, [B(0.4, 0.7, 0.44, black, i * 0.27, 0.36, 0), B(0.42, 0.18, 0.58, black, i * 0.27, 0.09, -0.06), ...claws(i * 0.27, 0.05, -0.4)])]);
+  const arm = (i, more = []) => joint(i * 0.56, 1.62, 0, [tilt(B(0.34, 0.95, 0.38, black, i * 0.64, 1.22, -0.06), 0, 0, i * 0.12), ...claws(i * 0.7, 0.74, -0.27), ...more]);
+  const bamboo = [0, 1, 2, 3, 4].flatMap(k => [B(0.11, 0.36, 0.11, k % 2 ? 0x6ab040 : 0x86c850, 0.72, 0.36 + k * 0.4, -0.38), B(0.15, 0.05, 0.15, 0x4a8a30, 0.72, 0.56 + k * 0.4, -0.38)]);
+  const arms = [arm(-1), arm(1, [...bamboo, tilt(B(0.36, 0.04, 0.12, 0x4aa038, 0.9, 2.2, -0.38), 0, 0, 0.5), tilt(B(0.36, 0.04, 0.12, 0x4aa038, 0.54, 2.06, -0.38), 0, 0, -0.5)])];
+  const cape = joint(0, 1.7, 0.42, [B(0.98, 1.3, 0.06, red, 0, 1.06, 0.45), B(0.98, 0.1, 0.08, gold, 0, 0.44, 0.45)]);
+  const crown = [B(0.62, 0.14, 0.58, gold, 0, 2.5, -0.1), ...[-0.25, 0, 0.25].flatMap(x => [-0.35, 0.15].map(z => B(0.11, x ? 0.18 : 0.26, 0.08, gold, x, x ? 2.65 : 2.69, z))), ...both(i => [B(0.08, 0.18, 0.11, gold, i * 0.27, 2.65, -0.1)]), lit(0.11, 0.11, 0.04, 0xff3050, 0, 2.52, -0.4), ...both(i => [lit(0.08, 0.08, 0.04, 0x40c8ff, i * 0.2, 2.5, -0.4)])];
+  const head = joint(0, 1.75, -0.05, [B(0.78, 0.66, 0.64, white, 0, 2.1, -0.1), ...both(i => [B(0.24, 0.24, 0.14, black, i * 0.38, 2.45, 0.02), tilt(B(0.24, 0.24, 0.04, black, i * 0.19, 2.16, -0.43), 0, 0, i * 0.5), lit(0.09, 0.09, 0.04, 0xff3a2a, i * 0.17, 2.16, -0.46), tilt(B(0.24, 0.06, 0.05, black, i * 0.18, 2.32, -0.44), 0, 0, i * 0.35), B(0.05, 0.1, 0.04, 0xffffff, i * 0.1, 1.86, -0.57)]),
+    B(0.36, 0.24, 0.16, white, 0, 1.96, -0.48), B(0.14, 0.09, 0.06, black, 0, 2.04, -0.57), B(0.26, 0.05, 0.04, 0x6a2028, 0, 1.91, -0.565), ...crown]);
+  return group([...legs, ...arms, cape, head, B(1, 1.05, 0.76, white, 0, 1.16, 0), B(1.02, 0.36, 0.78, black, 0, 1.54, 0), B(1.06, 0.12, 0.84, gold, 0, 1.74, 0), B(0.16, 0.16, 0.06, 0xff3050, 0, 1.72, -0.43)], { animate(e, t) {
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.2 + i * Math.PI) * 0.5; });
+    arms[0].rotation.x = e.bite > 0.6 ? 1.6 : Math.sin(e.walked * 1.2) * 0.4;
+    arms[1].rotation.x = e.throwing > 0 ? 1.9 : 0.15 + Math.sin(t * 2) * 0.06;
+    cape.rotation.x = -0.08 - Math.abs(Math.sin(e.walked * 0.8 + t)) * 0.14;
+    head.rotation.z = Math.sin(t * 1.7) * 0.05;
+  } });
+}
+
 export const NEW_FOES = [golem, slime, witch, pirate, eel, scorpion, spider, ghost];
 
 // The thorny vines that a Thorn Witch grows. They come up slowly, so there's time to step away.

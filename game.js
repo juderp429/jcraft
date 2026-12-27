@@ -773,7 +773,8 @@ function use(block) {
   if (BEDS.includes(block)) block = BED;
   if (block === ALARM) block = CLOCK;
   if (block === ids.MIRROR) {
-    say(myLooks.wearing ? `Hello, you! Nice ${myLooks.wearing.toLowerCase()}.` : "Hello, you!");
+    const best = oneOf(Object.values(worn));
+    say(best ? `Hello, you! Nice ${best.toLowerCase()}.` : "Hello, you!");
     return showMe();
   }
   if (block === SCREEN) {
@@ -959,10 +960,23 @@ function useMore(block) {
     return true;
   }
   if (b.does === "wear") {
-    const off = myLooks.wearing === b.name;
-    Object.assign(myLooks, { wearing: off ? null : b.name, jacket: off ? undefined : b.wears });
+    const off = worn[slotOf(b)] === b.name;
+    if (off) takeOff(slotOf(b)); else putOn(b);
     sound("whoosh", player.pos);
-    say(off ? `You hang up the ${b.name.toLowerCase()}.` : `You put on the ${b.name.toLowerCase()}. Looking good!`);
+    say(off ? `You take off the ${b.name.toLowerCase()}.` : `You put on the ${b.name.toLowerCase()}. Looking good!`);
+    showMe();
+    return true;
+  }
+  if (b.does === "outfit") {
+    for (const slot of Object.keys(worn)) takeOff(slot);
+    const some = slot => putOn(oneOf(WEARABLE.filter(w => slotOf(w) === slot)));
+    if (Math.random() < 0.35) some("dress"); else { some("shirt"); some("trousers"); }
+    some("shoes");
+    if (Math.random() < 0.7) some("topper");
+    if (Math.random() < 0.3) some("glasses");
+    if (!worn.dress && Math.random() < 0.3) some("jacket");
+    sound("whoosh", player.pos);
+    say(`Ta-da! You're wearing: ${Object.values(worn).join(", ").toLowerCase()}. Press T again for another outfit.`);
     showMe();
     return true;
   }
@@ -1013,6 +1027,7 @@ function useMore(block) {
     if (b.does === "steam") { sound("whoosh", player.pos); puff([middle[0], cell[1] + 3.2, middle[2]], 0xf4f8fa, 60, 3, 0.7, 3); }
     if (b.does === "beep") sound("beep", player.pos);
     if (b.does === "hum") sound("engine", player.pos);
+    if (b.does === "flag") sound("whoosh", player.pos);
     if (b.does === "snow") puff([middle[0], cell[1] + 0.9, middle[2]], 0xffffff, 40, 2.5, 0.07, 1.6);
     if (b.does === "sparks") { sound("fire", player.pos); puff([middle[0], cell[1] + 0.9, middle[2]], 0xffa030, 18, 2, 0.06, 1, true); }
     if (!b.says) return false;
@@ -1023,12 +1038,29 @@ function useMore(block) {
 
 // ---------- What you look like ----------
 // A little picture of you, for when you try on a jacket, get a haircut or look in a mirror.
-const myLooks = { shirt: 0x3a80e0, trousers: 0x3a4a6a, skin: 0xd8a070, hair: 0x4a2c18, long: false, hat: null };
+const MY_OWN = { shirt: 0x3a80e0, trousers: 0x3a4a6a, skin: 0xd8a070, hair: 0x4a2c18, long: false, hat: null };
+const myLooks = { ...MY_OWN }, worn = {}; // worn: slot -> the name of what's on there. See clothes.js
+const WEARABLE = MORE.filter(b => b.does === "wear"), slotOf = b => b.slot ?? "jacket";
+function takeOff(slot) {
+  delete worn[slot];
+  myLooks[slot] = MY_OWN[slot];
+  if (slot === "shirt") myLooks.trim = undefined;
+  if (slot === "dress") myLooks.dressTrim = undefined;
+}
+function putOn(b) {
+  const slot = slotOf(b);
+  if (slot === "dress") { takeOff("shirt"); takeOff("trousers"); }
+  if (slot === "shirt" || slot === "trousers") takeOff("dress");
+  worn[slot] = b.name;
+  myLooks[slot] = b.wears;
+  if (slot === "shirt") myLooks.trim = b.trim;
+  if (slot === "dress") myLooks.dressTrim = b.trim;
+}
 try {
-  const { style, hair, jacket, wearing } = JSON.parse(localStorage.getItem("jcraft-looks")) ?? {};
+  const { style, hair, worn: names, wearing } = JSON.parse(localStorage.getItem("jcraft-looks")) ?? {};
   if (HAIRDOS.includes(style)) myLooks.style = style;
   if (Number.isInteger(hair)) myLooks.hair = hair;
-  if (Number.isInteger(jacket) && wearing) Object.assign(myLooks, { jacket, wearing });
+  for (const name of Object.values(names ?? { jacket: wearing })) { const b = WEARABLE.find(w => w.name === name); if (b) putOn(b); }
 } catch { /* the looks you start with */ }
 const selfie = { left: 0, model: null, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(32, 0.8, 0.1, 10) };
 selfie.scene.background = new THREE.Color(0xbfe3f5);
@@ -1040,7 +1072,7 @@ function showMe() {
   selfie.model = villagerModel(myLooks);
   selfie.scene.add(selfie.model);
   selfie.left = 7;
-  try { localStorage.setItem("jcraft-looks", JSON.stringify(myLooks)); } catch { /* the looks just aren't remembered */ }
+  try { localStorage.setItem("jcraft-looks", JSON.stringify({ style: myLooks.style, hair: myLooks.hair, worn })); } catch { /* the looks just aren't remembered */ }
 }
 function drawSelfie(dt) {
   if (selfie.left <= 0) return;
@@ -1059,6 +1091,7 @@ function myHaircut(barber) {
     barber.customer.left = Math.min(barber.customer.left, 3); // they hurry up
     return say(`${barber.name}: "Nearly done with ${barber.customer.name}! You're next."`);
   }
+  takeOff("topper"); // so that the new hairdo shows
   const style = villagers.restyle({ looks: myLooks }, true);
   sound("snip", player.pos);
   say(barber ? `${barber.name}: "Snip, snip, snip... Ta-da! ${hairdo(style)}"` : `Snip, snip! You did it yourself. ${hairdo(style)}`);
@@ -1583,7 +1616,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22][enemy] })) };
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {
@@ -2110,6 +2143,10 @@ function drawVillagers(light) {
     else if (pose === "kneel") { right = 0.9; left = 0.9; head.rotation.x = -0.4; }
     else if (pose === "throw") right = 0.4 + Math.max(0, Math.sin(t * 2)) * 2.3;
     else if (pose === "point") right = 1.2 + Math.max(0, Math.sin(t * 2.2)) * 0.8;
+    else if (pose === "swing") { left = right = 1.3 + Math.sin(t * 2.4) * 0.2; model.rotation.y += Math.max(-0.5, Math.sin(t * 2.4)) * 1.1; }
+    else if (pose === "shoot") { const up = Math.max(0, Math.sin(t * 2.6)); left = right = 0.8 + up * 1.8; model.position.y += up * 0.3; }
+    else if (pose === "kick") { const go = Math.sin(t * 3.4); step = go > 0 ? go * 1.2 : go * 0.5; left = -go * 0.7; right = go * 0.7; }
+    else if (pose === "cheer") { left = right = 2.7 + Math.sin(t * 9) * 0.25; model.position.y += Math.abs(Math.sin(t * 5)) * 0.18; }
     else if (pose === "sweep") { left = right = 0.7 + Math.sin(t * 3) * 0.25; model.rotation.y += Math.sin(t * 3) * 0.2; }
     else if (pose === "dance") { left = 1.6 + Math.sin(t * 7) * 1.3; right = 1.6 - Math.sin(t * 7) * 1.3; step = Math.sin(t * 7) * 0.5; model.position.y += Math.abs(Math.sin(t * 7)) * 0.16; model.rotation.y += Math.sin(t * 1.7) * 1.2; }
     else if (pose === "stretch") { const up = (1 + Math.sin(t * 5)) / 2; for (const [i, arm] of arms.entries()) arm.rotation.z = (i ? 1 : -1) * (0.2 + up * 2.5); model.position.y += up * 0.18; }

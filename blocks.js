@@ -18,9 +18,11 @@ import { OFFICE } from "./office.js";
 import { SAWS } from "./saws.js";
 import { NUCLEAR } from "./nuclear.js";
 import { COZY } from "./cozy.js";
+import { CLOTHES } from "./clothes.js";
+import { GROUNDS } from "./grounds.js";
 
 // The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
-export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS, ...BAGS, ...SPORTS, ...PRINTERS, ...OFFICE, ...SAWS, ...NUCLEAR, ...COZY];
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS, ...BAGS, ...SPORTS, ...PRINTERS, ...OFFICE, ...SAWS, ...NUCLEAR, ...COZY, ...CLOTHES, ...GROUNDS];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [
@@ -83,8 +85,12 @@ export const SPACE_FROM = TRAMPOLINE + EXTRAS.length; // where the lists in MORE
 export const DOOR_TOP = SPACE_FROM + SPACE.length, INSTRUMENTS_FROM = DOOR_TOP + DOORS.length, THINGS_FROM = INSTRUMENTS_FROM + INSTRUMENTS.length, GEMS_FROM = THINGS_FROM + THINGS.length;
 export const HELIPAD = THINGS_FROM + THINGS.findIndex(b => b.pad && !b.hidden);
 export const FOODS_FROM = GEMS_FROM + GEMS.length, SCHOOL_FROM = FOODS_FROM + FOODS.length;
-const COZY_FROM = SPACE_FROM + MORE.length - COZY.length;
+const COZY_FROM = SPACE_FROM + MORE.indexOf(COZY[0]);
 export const cozyThing = name => COZY_FROM + COZY.findIndex(b => b.name === name);
+export const named = name => { // the number of anything in the newest lists, or an ordinary block
+  const i = MORE.findIndex(b => b.name === name && !b.hidden);
+  return i < 0 ? BLOCKS.findIndex(b => b?.name === name) : SPACE_FROM + i;
+};
 export const schoolThing = name => SCHOOL_FROM + SCHOOL.findIndex(b => b.name === name);
 // The ores in the rock: [block, how common, how high up]
 export const ORES = MINERALS.map(([, , , common, top], i) => [GEMS_FROM + i * 3, common, top]).filter(([, common]) => common);

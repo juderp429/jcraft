@@ -3,8 +3,9 @@
 // graphics card never picks up a neighbouring tile and draws stray lines.
 
 import { MINERALS, GEM_TILES } from "./gems.js";
+import { FLOORS, GROUND_TILES } from "./grounds.js";
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = 69 + MINERALS.length * 2;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = GROUND_TILES + FLOORS.length;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -119,6 +120,7 @@ export function drawSheet() {
     fill(GEM_TILES + i * 2, (x, y) => { const [d, near] = spots.map(([p, q]) => [Math.abs(x - p) + Math.abs(y - q), x - p + y - q]).sort((m, n) => m[0] - n[0])[0]; return d < 3 ? (near < 0 ? b : a) : stone; }, 12);
     fill(GEM_TILES + i * 2 + 1, metal ? (x, y) => (rim(x, y) ? dark : x === 1 || y === 1 ? b : y % 5 === 0 ? dark : a) : (x, y) => (rim(x, y) ? dark : x + y < 11 ? b : x + y > 19 ? dark : (x - y + 16) % 6 === 0 ? b : a), 10);
   });
+  FLOORS.forEach(([name, color, vary], i) => fill(GROUND_TILES + i, name === "Court floor" ? (x, y) => (x % 4 === 3 || y === (x >> 2) * 5 % 16 ? color.map(v => v * 0.86) : color) : name === "Ice rink" ? (x, y) => ((x * 2 + y) % 19 === 0 ? [246, 252, 255] : color) : () => color, vary));
   return canvas;
 }
 

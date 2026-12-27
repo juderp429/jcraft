@@ -45,7 +45,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in eighteen kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in nineteen kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -55,6 +55,7 @@ Survival enemies come in eighteen kinds: Spark Zoltblocks (punk lizards cracklin
 - **Sand Scorpion**: digs under the sand, and has the strongest hit.
 - **Robo-Spider**: climbs walls, and its webs slow you down.
 - **Ghost Knight**: drifts through walls.
+- **Panda King**: a big, strong panda with a golden crown, a cape and a bamboo staff. It throws bamboo at you.
 
 Four more live only in the sea, and come when you're in the water:
 
@@ -71,6 +72,8 @@ And three fly:
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 There are also 1.8 billion made-up species, each worked out from its own number. Saws cut down whole trees, and a table saw turns wood into planks. There are nuclear reactors, atomic bombs, and glowing green things that you need a hazmat suit for. Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.
+Every city has a clothing shop, where you can try on shirts, pants, dresses, hats, shoes and sunglasses with T. The changing room picks a surprise outfit for you. Nearly every city and village has a sports field with players on it: soccer, football, ice hockey, baseball, basketball, tennis, beach volleyball or golf.
+
 Every city has a barber shop, where barbers give people new hairdos. Press T on a barber or a barber chair to get one yourself. You can try on jackets, fly up with a bunch of balloons, hang up paintings, and keep things in closets and on shelves.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 Merfolk and divers swim around the underwater cities, with pet fish, turtles, octopuses and dolphins.
@@ -141,6 +144,9 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `music.js`: the soundtrack, made up as you play
 - `fun.js`: instruments and the arcade game
 - `villagers.js`: the people in cities and villages, what they do all day, and their pets
+- `fields.js`: the sports fields
+- `clothes.js` and `grounds.js`: clothes and shop things, flags, hoops, golf holes and what fields are made of
+- `worlds.js`: the list of worlds to choose from
 - `movies.js`: the six theater movies, filmed live with the game's 3D models
 - `textures.js`: draws the block pictures
 - `vendor/`: [three.js](https://threejs.org) 0.188.0, minified with esbuild (MIT license)
