@@ -16,6 +16,7 @@ const WILD = { g: wild("g"), s: wild("s"), d: wild("d"), b: wild("b"), w: wild("
 
 // Food that lies about, in every part of the world: how much of it on each kind of ground.
 const FOOD = BLOCKS.flatMap((b, i) => (b?.food ? [i] : [])), BEACH_FOOD = FOOD.filter(i => BLOCKS[i].sand);
+const FOOD_LEFT = 0.6; // food used to be easier to find: this much of it is still there
 const FOOD_ON = { [GRASS]: 0.022, [SNOW]: 0.014, [SAND]: 0.016, [RED_ROCK]: 0.012, [BLACK_ROCK]: 0.01, [MUD]: 0.014 };
 
 // The prehistoric lands, in a ring around everything else.
@@ -223,8 +224,9 @@ class Region {
   }
 
   addFood(x, h, z, ground) {
-    const { seed } = this;
-    if (h <= WATER_TOP || hash(x, z, seed + 350) >= (FOOD_ON[ground] ?? 0) || this.get(x, h + 1, z)) return false;
+    const { seed } = this, chance = FOOD_ON[ground] ?? 0, roll = hash(x, z, seed + 350);
+    if (h <= WATER_TOP || roll >= chance || this.get(x, h + 1, z)) return false;
+    if (roll >= chance * FOOD_LEFT) return true; // nothing grows here instead, so the rest of the land stays as it was
     const list = ground === SAND && h <= WATER_TOP + 2 && hash(x, z, seed + 351) < 0.5 ? BEACH_FOOD : FOOD;
     this.put(x, h + 1, z, list[Math.floor(hash(x, z, seed + 352) * 0.9999 * list.length)]);
     return true;

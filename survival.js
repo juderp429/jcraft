@@ -82,7 +82,7 @@ RULES[GATE].enemy = 5;
 MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2 : 0.5), pick: b.pick, enemy: b.group === "Doors" ? 3 : 1.2, gives: [SPACE_FROM + i + (b.gem === 1 ? 1 : 0) - (b.off ?? 0), 1] }; });
 STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
 const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // how many you get from ones that were there from the start
-const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 10, bushes: 7, snacks: 22, most: 100 }; // piles of stone, planks and ore, vegetable patches, berry bushes and food on the ground: how often, where, and how many
+const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 6, bushes: 5, snacks: 13, most: 85 }; // piles of stone, planks and ore, vegetable patches, berry bushes and food on the ground: how often, where, and how many
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
@@ -238,7 +238,7 @@ export class Survival {
     this.mining = null;
     if (target.block === CHEST) this.openChest();
     else this.collect(target.block, !!target.edit || this.world.edits.has(this.world.index(...target.cell)));
-    if (target.block === 6 && !target.edit && Math.random() < 0.12) { // not the leaves in a vehicle
+    if (target.block === 6 && !target.edit && Math.random() < 0.08) { // not the leaves in a vehicle
       const fruit = FOODS.filter(f => f.tree), pick = fruit[Math.floor(Math.random() * fruit.length)];
       this.give(FOODS_FROM + FOODS.indexOf(pick), 1);
       this.hooks.say(`Something fell out of the leaves: ${pick.name.toLowerCase()}. Yum!`);
