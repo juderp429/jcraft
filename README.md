@@ -19,11 +19,12 @@ A small 3D block-building game that runs in the browser.
 | C | Craft (Survival) |
 | E | Eat what you hold, or berries (Survival) |
 | B or I | Inventory: blocks, furniture and plants |
-| N | Animal guide: see every type and bring one to you |
+| L | Animal guide: see every type and bring one to you |
 | F | Drive a vehicle, or get out |
 | G | Walk around inside a vehicle, and add things to it |
 | V | Look from inside or outside a vehicle |
-| M | Music on or off |
+| N | Music off |
+| M | Music on |
 | Esc | Pause, or save and quit |
 
 ## The map

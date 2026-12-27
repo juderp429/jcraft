@@ -2450,7 +2450,7 @@ addEventListener("blur", () => { keys.clear(); held = null; });
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing) {
-    const back = { KeyC: ["craft"], KeyB: ["blocks"], KeyI: ["blocks"], KeyT: ["cargo", "craft", "arcade"], KeyN: ["guide"] }[e.code];
+    const back = { KeyC: ["craft"], KeyB: ["blocks"], KeyI: ["blocks"], KeyT: ["cargo", "craft", "arcade"], KeyL: ["guide"] }[e.code];
     if (!e.repeat && back?.some(id => !$(id).hidden) && !/INPUT|SELECT/.test(document.activeElement?.tagName)) {
       e.preventDefault();
       play();
@@ -2482,10 +2482,11 @@ addEventListener("keydown", e => {
   if (e.code === "Space") tapSpace(e.timeStamp);
   if (e.code === "KeyF") useVehicle();
   if (e.code === "KeyB" || e.code === "KeyI") leaveTo("blocks");
-  if (e.code === "KeyN") leaveTo("guide");
+  if (e.code === "KeyL") leaveTo("guide");
   if (e.code === "KeyT") useThing();
   if (e.code === "KeyV" && driving) inside = !inside;
-  if (e.code === "KeyM") toggleMusic();
+  if (e.code === "KeyM") setMusic(true);
+  if (e.code === "KeyN") setMusic(false);
   if (survival) {
     if (e.code === "KeyC") {
       crafting = RECIPES;
@@ -2533,14 +2534,14 @@ document.addEventListener("wheel", e => {
 // ---------- Music ----------
 let music = null, musicOn = true;
 try { musicOn = localStorage.getItem("jcraft-music") !== "off"; } catch { /* on by default */ }
-function showMusic() { $("music").textContent = `Music: ${musicOn ? "on" : "off"} (M)`; }
-function toggleMusic() {
-  musicOn = !musicOn;
+function showMusic() { $("music").textContent = musicOn ? "Music: on (N turns it off)" : "Music: off (M turns it on)"; }
+function setMusic(on) {
+  musicOn = on;
   showMusic();
   say(`Music ${musicOn ? "on" : "off"}`);
   try { localStorage.setItem("jcraft-music", musicOn ? "on" : "off"); } catch { /* the choice just isn't remembered */ }
 }
-$("music").addEventListener("click", toggleMusic);
+$("music").addEventListener("click", () => setMusic(!musicOn));
 showMusic();
 function playMusic() {
   if (!music) {
