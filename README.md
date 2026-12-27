@@ -24,7 +24,7 @@ A small 3D block-building game that runs in the browser.
 | G | Walk around inside a vehicle, and add things to it |
 | V | Look from inside or outside a vehicle |
 | M | Music on or off |
-| Esc | Pause |
+| Esc | Pause, or save and quit |
 
 ## The map
 
@@ -109,7 +109,7 @@ There is also a rocket turret, a rocket launch pad and a helipad.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
 - **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
 
-Each mode has its own world. Your worlds are saved in your browser, on that computer only.
+You can have as many worlds as you like, each with its own name and mode. Choose one, or create a new one, when you open the game. Your worlds are saved in your browser, on that computer only.
 
 ## Code
 

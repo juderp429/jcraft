@@ -13,6 +13,7 @@ import { Balls } from "./balls.js";
 import { PAGE_NAMES } from "./printers.js";
 import * as ids from "./blocks.js";
 import { HAIRDOS } from "./hairdos.js";
+import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
 import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
@@ -41,8 +42,8 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch (err) {
-  $("note").textContent = "Your browser couldn't start 3D graphics. Try turning on hardware acceleration, or use another browser.";
-  $("play").hidden = $("reset").hidden = $("modes").hidden = true;
+  $("worlds-note").textContent = "Your browser couldn't start 3D graphics. Try turning on hardware acceleration, or use another browser.";
+  $("play").hidden = $("new-world").hidden = true;
   throw err;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -84,7 +85,7 @@ cabinScene.fog = scene.fog;
 cabinCamera.rotation.order = "YXZ";
 
 // ---------- Turning blocks into triangles ----------
-let world; // set by loadMode, below
+let world; // set by loadWorld, below
 const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.stuffed && !b.shape && !b.clear ? 1 : 0));
 const LAMP_TILE = 17, GLOWING = [LAMP, LAVA, SCREEN, RED_LAMP_ON];
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -2243,18 +2244,27 @@ function saveNow() {
   saveTimer = null;
   if (over) return;
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
-  if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page.";
+  if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page. If you have lots of worlds, there may be no room left.";
+  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
+  return ok;
 }
 function save() { saveTimer ??= setTimeout(saveNow, 1000); }
 addEventListener("pagehide", () => { balls?.landAll(); saveNow(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 
 // ---------- Modes ----------
-function loadMode(next) {
-  mode = next;
+const ABOUT = {
+  creative: "Build whatever you like, with unlimited blocks and no enemies.",
+  survival: "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands.",
+  deathcore: `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing.`,
+};
+let current = null; // the world from the list that's loaded, or null when there's only something to look at
+function loadWorld(entry) {
+  current = entry;
+  mode = entry?.mode ?? "creative";
   balls?.landAll();
   world?.close();
-  world = new World(mode);
+  world = new World(mode, entry?.key ?? null);
   Object.assign(player, { vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false });
   if (world.player) {
     player.pos = world.player.slice(0, 3);
@@ -2287,13 +2297,10 @@ function loadMode(next) {
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
-  for (const radio of document.querySelectorAll("[name=mode]")) radio.checked = radio.value === mode;
-  $("about").textContent = mode === "deathcore" ? `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing.` : survival
-    ? "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands."
-    : "Build whatever you like, with unlimited blocks and no enemies.";
+  $("world-name").textContent = entry?.name ?? "";
+  $("about").textContent = ABOUT[mode];
   $("play").textContent = "Play";
   drawHud();
-  try { localStorage.setItem("jcraft-mode", mode); } catch { /* the choice just isn't remembered */ }
 }
 
 function hurt() {
@@ -2307,7 +2314,7 @@ function die(cause) {
   const { lives } = survival;
   if (!lives) {
     over = true;
-    World.erase(mode);
+    World.erase(current.key);
     $("dead-title").textContent = "Game over";
     $("cause").textContent = `${cause} That was your last life. You made it to day ${survival.day}. A new world is ready, with ${LIVES} new lives.`;
     return leaveTo("dead");
@@ -2323,10 +2330,13 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign"];
+const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign"];
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
-function show(screen) { for (const id of SCREENS) $(id).hidden = id !== screen; }
+function show(screen) {
+  for (const id of SCREENS) $(id).hidden = id !== screen;
+  if (screen === "menu") $("quit").after($("controls")); // the controls are shown on two screens
+}
 function leaveTo(screen) {
   playing = false;
   nextScreen = screen;
@@ -2345,19 +2355,68 @@ async function play() {
   }
 }
 if (!canvas.requestPointerLock || matchMedia("(hover: none) and (pointer: coarse)").matches)
-  $("note").textContent = "jcraft needs a keyboard and mouse, so it won't play well on this device.";
+  $("worlds-note").textContent = "jcraft needs a keyboard and mouse, so it won't play well on this device.";
 
 for (const button of document.querySelectorAll(".play")) button.addEventListener("click", play);
-for (const radio of document.querySelectorAll("[name=mode]")) radio.addEventListener("change", () => {
-  balls?.landAll();
-  saveNow();
-  loadMode(radio.value);
+// Saves, and goes back to the list of worlds.
+$("quit").addEventListener("click", () => {
+  balls.landAll();
+  const ok = saveNow();
+  if (!ok && !confirm("This world couldn't be saved. Quit anyway?")) return;
+  chooseWorld(ok ? `${current.name} is saved! You can close this page now, or choose a world.` : "");
 });
-$("reset").addEventListener("click", () => {
-  if (!confirm(`Start a new ${mode} world? Everything in this one will be deleted.`)) return;
-  World.erase(mode);
-  loadMode(mode);
-  saveNow();
+
+// ---------- Choosing a world ----------
+const onTitle = () => !$("worlds").hidden || !$("create").hidden;
+function chooseWorld(note = "") {
+  $("worlds-note").textContent = note;
+  $("help").append($("controls"));
+  $("world-list").replaceChildren(...listWorlds().map(entry => {
+    const row = document.createElement("li"), enter = document.createElement("button"), remove = document.createElement("button"), name = document.createElement("b"), more = document.createElement("span");
+    name.textContent = entry.name;
+    more.textContent = [entry.mode[0].toUpperCase() + entry.mode.slice(1), entry.day && `day ${entry.day}`, entry.lives && `${entry.lives} ${entry.lives === 1 ? "life" : "lives"} left`, whenPlayed(entry.played)].filter(Boolean).join(" · ");
+    enter.className = "enter";
+    enter.append(name, more);
+    enter.addEventListener("click", () => enterWorld(entry));
+    remove.className = "delete quiet";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", `Delete ${entry.name}`);
+    remove.addEventListener("click", () => {
+      if (!confirm(`Delete "${entry.name}"? Everything in it will be gone forever.`)) return;
+      if (current?.key === entry.key) loadWorld(null); // or it would be saved again
+      removeWorld(entry.key);
+      chooseWorld(`${entry.name} is deleted.`);
+    });
+    row.append(enter, remove);
+    return row;
+  }));
+  show("worlds");
+}
+function enterWorld(entry) {
+  $("worlds-note").textContent = `Opening ${entry.name}...`;
+  setTimeout(() => { // so that the words are seen first
+    if (current?.key !== entry.key) loadWorld(entry);
+    $("note").textContent = "";
+    show("menu");
+    updateWorld(entry.key, { played: Date.now() });
+    play();
+  }, 30);
+}
+$("new-world").addEventListener("click", () => {
+  $("create-name").value = "";
+  show("create");
+  $("create-name").focus();
+});
+$("create-back").addEventListener("click", () => chooseWorld());
+const chosenMode = () => document.querySelector("[name=mode]:checked").value;
+const aboutMode = () => { $("create-about").textContent = ABOUT[chosenMode()]; };
+for (const radio of document.querySelectorAll("[name=mode]")) radio.addEventListener("change", aboutMode);
+aboutMode();
+$("create").querySelector("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const entry = addWorld($("create-name").value, chosenMode());
+  chooseWorld();
+  enterWorld(entry);
 });
 
 document.addEventListener("pointerlockchange", () => {
@@ -2491,7 +2550,7 @@ function playMusic() {
     music = new Music(audio);
   }
   // Quieter in menus, and out of the way of instruments
-  const loud = !musicOn || document.hidden ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
+  const loud = !musicOn || document.hidden || onTitle() ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
   music.volume.gain.setTargetAtTime(loud, music.context.currentTime, 0.25);
   if (!musicOn) return;
   music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : watching ? theater.mood : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
@@ -2513,16 +2572,15 @@ function step() {
   army.update(STEP, running(), waterAt(EYE) && !(riding() && KINDS[riding().kind].dives), blockAt(0.1) === LAVA);
 }
 bar.forEach((block, i) => setSlot(i, block));
-let remembered = null;
-try { remembered = localStorage.getItem("jcraft-mode"); } catch { /* use the default */ }
-loadMode(["survival", "deathcore"].includes(remembered) ? remembered : "creative");
+loadWorld(listWorlds()[0] ?? null); // the one played last is ready, so it opens at once
+chooseWorld($("worlds-note").textContent);
 
 renderer.setAnimationLoop(now => {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
   if (over) {
     over = false;
-    loadMode(mode);
+    loadWorld(current);
     saveNow();
   }
   if (playing && spinning > 0) {

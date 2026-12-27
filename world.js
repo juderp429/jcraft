@@ -39,7 +39,7 @@ const MIDDLE = ACROSS >> 1;
 const CORE = { 1: 96, 2: 192, 3: 192, 4: REGION }; // how wide the whole map was in earlier versions
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
-const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1", deathcore: "jcraft-deathcore-v1" };
+export const SAVE_KEYS = { creative: "jcraft-world-v1", survival: "jcraft-survival-v1", deathcore: "jcraft-deathcore-v1" };
 
 export function hash(x, z, seed) {
   let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(seed, 1274126177);
@@ -554,10 +554,12 @@ const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets",
 
 export const cleanCargo = things => Object.fromEntries(Object.entries(things).filter(([, n]) => Number.isInteger(n) && n > 0));
 export class World {
-  constructor(mode) {
+  // key: the name of its save. null: a world that is only looked at, and never saved.
+  constructor(mode, key = SAVE_KEYS[mode]) {
     this.mode = mode;
+    this.key = key;
     let save = null;
-    try { save = JSON.parse(localStorage.getItem(SAVE_KEYS[mode])); } catch { /* unreadable save: start fresh */ }
+    try { save = JSON.parse(key && localStorage.getItem(key)); } catch { /* unreadable save: start fresh */ }
     // A saved world keeps the map version it was made with in the middle, so nothing the player built moves.
     // 1: the first small map. 2: cities and villages. 3: also stores, malls, arcades, theaters and hospitals.
     // 4: wild plants, more kinds of tree, and the prehistoric lands around the outside. 5: new land in every direction.
@@ -736,11 +738,12 @@ export class World {
 
   // Returns false when the browser refuses storage, e.g. in some private windows.
   save(player, progress, vehicles) {
+    if (!this.key) return true;
     try {
-      localStorage.setItem(SAVE_KEYS[this.mode], JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], turned: [...this.turned] }));
+      localStorage.setItem(this.key, JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }
 
-  static erase(mode) { try { localStorage.removeItem(SAVE_KEYS[mode]); } catch { /* nothing stored */ } }
+  static erase(key) { try { localStorage.removeItem(key); } catch { /* nothing stored */ } }
 }
