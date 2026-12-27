@@ -12,6 +12,7 @@ import { Effects, modelOf } from "./effects.js";
 import { Balls } from "./balls.js";
 import { PAGE_NAMES } from "./printers.js";
 import * as ids from "./blocks.js";
+import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
@@ -1262,8 +1263,49 @@ function useThing() {
   openCargo();
 }
 
+// Builds a whole sports field in front of you.
+let lastCourt = null; // the newest one, until you build another or leave: Z takes it away again
+function placeCourt(block) {
+  held = null; // one at a time, even while S is held down
+  const { court: sport, name } = BLOCKS[block];
+  if (cabin) return say("It won't fit in here! Go outside.");
+  if (riding()) return say("Get out first.");
+  if (survival && !survival.count(block)) return say(`You have no ${name.toLowerCase()}. Press C to make one.`);
+  const along = Math.abs(look.x) > Math.abs(look.z), way = along ? [Math.sign(look.x), 0] : [0, Math.sign(look.z) || 1];
+  const made = buildCourt(world, sport, [Math.floor(player.pos[0]), Math.floor(player.pos[2])], way);
+  if (made.problem) return say(made.problem);
+  if (survival) survival.items[block]--;
+  lastCourt = { ...made, block, world };
+  villagers.addCourt(made.court);
+  courtChanged(made.area);
+  sound("tada", player.pos);
+  say(`Ta-da! Your ${name.toLowerCase()} is ready${made.moved ? ", a little way off, where there was room" : ""}. Press Z if you want to take it away again.`);
+}
+function undoCourt() {
+  if (lastCourt?.world !== world) return;
+  const { court, area, block } = lastCourt;
+  villagers.dropCourt(court);
+  removeCourt(world, lastCourt);
+  if (survival) survival.items[block] = survival.count(block) + 1;
+  lastCourt = null;
+  courtChanged(area);
+  say(`The ${BLOCKS[block].name.toLowerCase()} is gone, and everything is back how it was.`);
+}
+function courtChanged([x0, z0, x1, z1]) {
+  for (let a = Math.floor((x0 - 1) / CHUNK); a <= Math.floor((x1 + 1) / CHUNK); a++) for (let b = Math.floor((z0 - 1) / CHUNK); b <= Math.floor((z1 + 1) / CHUNK); b++) redraw(a, b);
+  // Whoever was standing here goes on top.
+  for (const o of everybody()) {
+    const [x, y, z] = o.pos.map(Math.floor);
+    if (x < x0 || z < z0 || x >= x1 || z >= z1) continue;
+    const top = world.surface(x, z);
+    if (y < top || y < top + 3 && o === player) { o.pos[1] = top + 0.01; if (o.showY !== undefined) o.showY = o.pos[1]; }
+  }
+  findSigns();
+  save();
+}
 function place() {
   const block = bar[selected];
+  if (BLOCKS[block]?.court) return placeCourt(block);
   if (WEAPONS[block]) return say(`Left click to use the ${WEAPONS[block].name.toLowerCase()}. S places blocks.`);
   if (cabin) return placeInside(block);
   if (BUCKETS[block]) return useBucket(block);
@@ -1698,7 +1740,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : BLOCKS[bar[selected]]?.court ? " · S to build it" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
 }
 select(0);
 
@@ -2146,6 +2188,8 @@ function drawVillagers(light) {
     else if (pose === "swing") { left = right = 1.3 + Math.sin(t * 2.4) * 0.2; model.rotation.y += Math.max(-0.5, Math.sin(t * 2.4)) * 1.1; }
     else if (pose === "shoot") { const up = Math.max(0, Math.sin(t * 2.6)); left = right = 0.8 + up * 1.8; model.position.y += up * 0.3; }
     else if (pose === "kick") { const go = Math.sin(t * 3.4); step = go > 0 ? go * 1.2 : go * 0.5; left = -go * 0.7; right = go * 0.7; }
+    else if (pose === "box") { left = 1.3 + Math.max(0, Math.sin(t * 6)) * 0.4; right = 1.3 + Math.max(0, -Math.sin(t * 6)) * 0.4; model.rotation.y += Math.sin(t * 6) * 0.3; model.position.y += Math.abs(Math.sin(t * 6)) * 0.06; }
+    else if (pose === "glide") { arms[0].rotation.z = -1.2; arms[1].rotation.z = 1.2; step = Math.sin(t * 2.2) * 0.5; model.rotation.y += Math.sin(t * 0.9) > 0.6 ? t * 7 : 0; }
     else if (pose === "cheer") { left = right = 2.7 + Math.sin(t * 9) * 0.25; model.position.y += Math.abs(Math.sin(t * 5)) * 0.18; }
     else if (pose === "sweep") { left = right = 0.7 + Math.sin(t * 3) * 0.25; model.rotation.y += Math.sin(t * 3) * 0.2; }
     else if (pose === "dance") { left = 1.6 + Math.sin(t * 7) * 1.3; right = 1.6 - Math.sin(t * 7) * 1.3; step = Math.sin(t * 7) * 0.5; model.position.y += Math.abs(Math.sin(t * 7)) * 0.16; model.rotation.y += Math.sin(t * 1.7) * 1.2; }
@@ -2522,6 +2566,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyL") leaveTo("guide");
   if (e.code === "KeyT") useThing();
   if (e.code === "KeyV" && driving) inside = !inside;
+  if (e.code === "KeyZ") undoCourt();
   if (e.code === "KeyM") setMusic(true);
   if (e.code === "KeyN") setMusic(false);
   if (survival) {

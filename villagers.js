@@ -49,10 +49,13 @@ const GAMES = {
   soccer: ["soccer", "kick", undefined, "Pass it! Pass it!", "I'm the best goalkeeper in town. I'm also the only one."], football: ["football", "throw", undefined, "Go long! Longer! Too long!", "Touchdown! I think. What's a touchdown?"],
   hockey: ["ice hockey", "swing", "stick", "Slippery! Slippery!", "The puck went that way. Or that way."], baseball: ["baseball", "swing", "bat", "Batter up!", "I'm going to hit it all the way to the ocean."],
   basketball: ["basketball", "shoot", undefined, "Nothing but net!", "I can almost touch the hoop. Almost."], tennis: ["tennis", "swing", "racket", "Fifteen - love! Tennis is very friendly.", "Out! It was out!"],
+  skating: ["ice skating", "glide", undefined, "Wheeee! How do I stop?", "Watch this! ...Ouch. Don't watch that."], roller: ["roller skating", "glide", undefined, "Boogie, boogie!", "Eight wheels and no brakes!"],
+  boxing: ["boxing", "box", undefined, "One, two! One, two! Three? What comes after two?", "Float like a butterfly, bump like a hamster!"], battle: ["sword fighting", "swing", "sword", "Have at you!", "It's only a foam sword. Boing!"],
   volleyball: ["beach volleyball", "shoot", undefined, "I've got it! I don't got it!", "There's sand in my everything."], golf: ["golf", "swing", "club", "Fore! ...Five! ...Six!", "Shh! I'm concentrating."],
 };
-const PLAYING = Object.fromEntries(Object.entries(GAMES).map(([sport, [name, pose, held, ...lines]]) => [sport, { name: "play", doing: `playing ${name}`, pose, with: held, lines }]));
+const PLAYING = Object.fromEntries(Object.entries(GAMES).map(([sport, [name, pose, held, ...lines]]) => [sport, { name: "play", doing: /ing$/.test(name) ? name : `playing ${name}`, pose, with: held, lines }]));
 const CHEERING = { name: "play", doing: "cheering", pose: "cheer", lines: ["Woohoo! Go team!", "We're winning! Who are we?"] };
+const WATCHING = { name: "play", doing: "watching the game", pose: "still", with: "popcorn", lines: ["Shh! This is the good part!", "I only came for the popcorn.", "Who's winning? Which game is this?"] };
 const HAIR_COLORS = [...HAIRS, 0xf070a8, 0x3a80e0, 0x48c060, 0x8a50d0, 0xe03838, 0x30c8c0, 0xf0d040], JACKETS = [0x2c2826, 0x4a78b0, 0xc83038, 0xf0b820, 0x3a8a4a, 0x7a48b8, 0xe878a8, 0x6a4a34];
 const AT_MOVIES = { name: "movies", doing: "watching a movie", often: 6, pose: "still", with: "popcorn", lines: ["Did you see that?!", "Shh! No spoilers.", "Want some popcorn?"] };
 const PET_CARE = [
@@ -97,7 +100,11 @@ export class Villagers {
     this.world = world;
     this.towns = [];
     this.list = [];
+    for (const court of world.courts) this.addCourt(court);
   }
+  // The players on a field that the player built. They live there, so it counts as a tiny town.
+  addCourt(court) { this.towns.push({ town: { x: court.x + (court.wide >> 1), z: court.z + (court.deep >> 1), half: 18, level: court.y, court }, people: null }); }
+  dropCourt(court) { this.towns = this.towns.filter(home => home.town.court !== court); }
   arrive(towns) { this.towns.push(...towns.map(town => ({ town, people: null }))); }
   leave(towns) { this.towns = this.towns.filter(home => !towns.includes(home.town)); }
 
@@ -139,6 +146,10 @@ export class Villagers {
   }
 
   settle(home) {
+    if (home.town.court) {
+      Object.assign(home, { spots: [], streets: [], people: [] });
+      return this.fillField(home, home.town.court);
+    }
     this.settleLand(home);
     if (home.town.biome === "ocean") this.settleSea(home);
   }
@@ -183,14 +194,26 @@ export class Villagers {
   // Two teams on the sports field
   openField(home) {
     const { x, z } = home.town;
-    for (const { field, town, pitch, y } of this.world.schools) {
-      if (!field || town[0] !== x || town[1] !== z) continue;
+    for (const s of this.world.schools) if (s.field && s.town[0] === x && s.town[1] === z) this.fillField(home, s);
+  }
+  fillField(home, { field: name, pitch, y, x, z, wide: across, deep }) {
+    const field = name.replace("Arena", ""), big = field !== name;
+    {
       const cells = [], [px, pz, wide, long] = pitch;
-      for (let a = 1; a < wide - 1; a++) for (let b = 1; b < long - 1; b++) if (this.free(px + a, y + 1, pz + b) && !this.world.get(px + a, y + 1, pz + b)) cells.push([px + a, y + 1, pz + b]);
-      if (cells.length < 20) continue;
-      const count = field === "golf" || field === "tennis" ? 4 : 6, colors = [0xd03038, 0x3a70d0];
+      const up = field === "boxing" ? 2 : 1, rim = up * 2 - 1;
+      for (let a = rim; a < wide - rim; a++) for (let b = rim; b < long - rim; b++) if (this.free(px + a, y + up, pz + b) && !this.world.get(px + a, y + up, pz + b)) cells.push([px + a, y + up, pz + b]);
+      if (cells.length < 20) return;
+      const count = field === "boxing" ? 2 : field === "golf" || field === "tennis" ? 4 : 6, colors = [0xd03038, 0x3a70d0];
       for (let i = 0; i < count; i++) {
         const v = this.worker(home, pick(cells), { shirt: colors[i % 2], trim: 0xf8f6f0, trousers: 0xf4f2ea, shoes: 0xf8f6f0, topper: field === "baseball" ? "cap" : field === "golf" && i % 2 ? "sun hat" : undefined }, { plays: { act: PLAYING[field], cells, half: i % 2, middle: pz + long / 2 } });
+        home.people.push(v);
+        this.play(v, false);
+      }
+      // The crowd, up on the seats
+      const seats = [];
+      for (let a = x; a < x + across; a++) for (let b = z; b < z + deep; b++) if (a < px - 1 || b < pz - 1 || a > px + wide || b > pz + long) for (const h of [2, 3, 4, 5]) if (this.world.get(a, y + h - 1, b) && this.free(a, y + h, b)) seats.push([a, y + h, b]);
+      for (let i = 0; i < (big ? 12 : 3) && seats.length > 12; i++) {
+        const v = this.worker(home, pick(seats), { trim: Math.random() < 0.5 ? 0xf8f6f0 : undefined, topper: Math.random() < 0.3 ? pick(SHOP_HATS) : undefined }, { plays: { act: Math.random() < 0.6 ? CHEERING : WATCHING, cells: seats, half: i % 2, middle: pz + long / 2, look: [px + (wide >> 1), pz + (long >> 1)], slow: true } });
         home.people.push(v);
         this.play(v, false);
       }
@@ -202,8 +225,12 @@ export class Villagers {
     const land = walk && this.free(...at) ? this.reach(at, c => all.has(c.join())) : null;
     const open = (land ? land.cells : cells).filter(c => this.free(...c) && !this.taken(v.home, c, v)), own = open.filter(c => (c[2] > middle) === !!half);
     const stand = pick(own.length && Math.random() < 0.8 ? own : open);
-    if (!stand) { v.plays = null; return this.appear(v); } // there's no field any more
-    v.goal = { act: Math.random() < 0.15 ? CHEERING : act, block: null, stand, look: [cells[cells.length >> 1][0], stand[1], half ? middle - 40 : middle + 40] };
+    if (!stand) { // there's no field any more
+      if (v.home.town.court) { v.home.people = v.home.people.filter(p => p !== v); return; }
+      v.plays = null;
+      return this.appear(v);
+    }
+    v.goal = { act: Math.random() < 0.15 ? CHEERING : act, block: null, stand, look: v.plays.look ? [v.plays.look[0], stand[1], v.plays.look[1]] : [cells[cells.length >> 1][0], stand[1], half ? middle - 40 : middle + 40] };
     if (land) { v.path = land.to(stand).slice(1); v.act = null; } else { v.path = []; v.pos = [stand[0] + 0.5, stand[1], stand[2] + 0.5]; }
     if (!v.path.length) this.begin(v);
   }
@@ -389,7 +416,7 @@ export class Villagers {
   begin(v) {
     const { goal } = v, { stand, seat, look, friend } = goal;
     v.act = goal.act;
-    v.left = v.plays ? 3 + Math.random() * 5 : 14 + Math.random() * 26;
+    v.left = v.plays && !v.plays.slow ? 3 + Math.random() * 5 : 14 + Math.random() * 26;
     v.line = pick(v.act.lines);
     if (seat) v.pos = [...seat];
     const aim = look ? [look[0] + 0.5, look[2] + 0.5] : null;

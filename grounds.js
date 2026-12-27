@@ -59,4 +59,26 @@ add("Golf tee", "Put a golf ball on it", { 7: 1 }, [at(1, 0, 1, 15, 0.5, 15, 0x7
 add("Football goalpost", "Three points!", { iron: 5 }, [at(6.6, 0, 6.6, 9.4, 24, 9.4, YELLOW), at(-24, 24, 7, 40, 26, 9, YELLOW), at(-24, 26, 7, -22, 72, 9, YELLOW), at(38, 26, 7, 40, 72, 9, YELLOW), at(-22.4, 68, 7.8, -18, 72, 8.2, RED), at(40, 68, 7.8, 44, 72, 8.2, RED)], { still: false });
 add("Base", "Run here next!", { 6: 1 }, [at(2, 0, 2, 14, 1, 14, WHITE)], { says: ["Safe!", "Out! No, wait... safe!"], makes: 3 });
 
+// ---------- Whole courts and fields, to build at once ----------
+// court: which one it is in fields.js. The pictures are seen from above, so everything is flat.
+const court = (name, kind, color, art) => add(name, "Press S on open ground to build it, players and all", /Arena/.test(kind) ? { 7: 20, 3: 30 } : { 7: 10, 3: 10 }, [at(2, 0, 0, 14, 1, 16, color), ...art.map(([x0, z0, x1, z1, c = WHITE], i) => at(x0, 1, z0, x1, 1.1 + i * 0.03, z1, c))], { court: kind, group: "Courts, fields and arenas" });
+const edge = [[3, 1, 13, 1.6], [3, 14.4, 13, 15], [3, 1, 3.6, 15], [12.4, 1, 13, 15]], half = [3, 7.7, 13, 8.3];
+court("Soccer field", "soccer", 0x4a9a3a, [...edge, half, [6, 1, 10, 3.6], [6.6, 1.6, 9.4, 3, 0x4a9a3a], [6, 12.4, 10, 15], [6.6, 13, 9.4, 14.4, 0x4a9a3a], [7, 7, 9, 9]]);
+court("Football field", "football", 0x4a9a3a, [...edge, half, [3.6, 1.6, 12.4, 3.4, RED], [3.6, 12.6, 12.4, 14.4, BLUE], [3, 5, 13, 5.5], [3, 10.5, 13, 11], [7, 7, 9, 9, 0x8a4a24]]);
+court("Ice hockey rink", "hockey", 0xcee8f6, [...edge, [3.6, 7.6, 12.4, 8.4, RED], [3.6, 5, 12.4, 5.6, BLUE], [3.6, 10.4, 12.4, 11, BLUE], [7.2, 7.2, 8.8, 8.8, BLACK]]);
+court("Baseball field", "baseball", 0x4a9a3a, [[4, 2, 11, 9, 0xba6c42], [5.4, 3.4, 9.6, 7.6, 0x4a9a3a], [4, 2, 4.6, 14], [4, 2, 13, 2.6], [6.8, 4.8, 8.2, 6.2, 0xba6c42], [3.4, 1.4, 5, 3], [10, 8, 11.4, 9.4]]);
+court("Basketball court", "basketball", 0xda9e5c, [...edge, half, [6, 1.6, 10, 4.6, BLUE], [6, 11.4, 10, 14.4, BLUE], [6.8, 6.8, 9.2, 9.2, ORANGE]]);
+court("Tennis court", "tennis", 0x3a76b2, [...edge, [3, 4.4, 13, 5], [3, 11, 13, 11.6], [7.7, 4.4, 8.3, 11.6], [2, 7.6, 14, 8.4, BLACK], [9.4, 12, 11, 13.6, 0xc8e838]]);
+court("Beach volleyball court", "volleyball", 0xded09e, [...edge, [2, 7.6, 14, 8.4, BLACK], [6, 10, 8.6, 12.6, YELLOW]]);
+court("Golf course", "golf", 0x4a9a3a, [[3, 10, 7, 14, 0x78ce58], [9, 9, 13, 13, 0x78ce58], [4, 4, 7, 7, 0x78ce58], [8, 3, 11, 5.6, 0xded09e], [8, 6.4, 10, 8, BLUE], [4.6, 11.4, 5.4, 12.2, BLACK], [5.4, 11, 7, 12, RED], [10.6, 10.6, 11.4, 11.4, BLACK], [11.4, 10.2, 13, 11.2, YELLOW]]);
+court("Ice skating rink", "skating", 0xcee8f6, [...edge, [5, 5, 11, 5.6, BLUE], [5, 10.4, 11, 11, BLUE], [5, 5, 5.6, 11, BLUE], [10.4, 5, 11, 11, BLUE], [7.4, 7.4, 8.6, 8.6, RED]]);
+court("Roller skating rink", "roller", 0xda9e5c, [...edge, ...[3.6, 8].flatMap(x => [1.6, 5.8, 10].map((z, i) => [x + (i % 2) * 2.2, z, x + 2.2 + (i % 2) * 2.2, z + 4.2, PURPLE])), [7, 7, 9, 9, 0xffe08a]]);
+// Arenas have seats all around, and a wall
+const arena = (name, kind, wall, seats, floor, art = []) => court(name, kind, wall, [[3, 1, 13, 15, seats], [3.8, 2, 12.2, 14, 0xa8acb0], [4.4, 2.8, 11.6, 13.2, seats], [5.2, 3.6, 10.8, 12.4, floor], ...art, [7.2, 0, 8.8, 3.6, 0xa8acb0], [7.2, 12.4, 8.8, 16, 0xa8acb0]]);
+arena("Soccer arena", "soccerArena", 0xc4c8cc, BLUE, 0x4a9a3a, [[5.2, 7.7, 10.8, 8.3], [7.2, 7.2, 8.8, 8.8]]);
+arena("Basketball arena", "basketballArena", 0xa44a3a, PURPLE, 0xda9e5c, [[5.2, 7.7, 10.8, 8.3], [7.2, 7.2, 8.8, 8.8, ORANGE]]);
+arena("Ice hockey arena", "hockeyArena", 0xc4c8cc, RED, 0xcee8f6, [[5.2, 7.7, 10.8, 8.3, RED], [7.4, 7.4, 8.6, 8.6, BLACK]]);
+arena("Boxing arena", "boxingArena", PURPLE, RED, WHITE, [[5.2, 3.6, 6.4, 4.8, RED], [9.6, 11.2, 10.8, 12.4, BLUE]]);
+arena("Battle arena", "battleArena", 0xbe5e3a, 0xded09e, 0xe8d8a8, [[7.6, 5, 8.4, 11, STEEL], [6.2, 9, 9.8, 9.8, GOLD]]);
+
 export const GROUNDS = LIST;

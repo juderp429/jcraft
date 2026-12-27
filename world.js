@@ -4,7 +4,7 @@
 // The map is a grid of square regions. A Region works in its own coordinates, from 0 to REGION, and is made when
 // somebody comes near it. World joins the regions together and remembers what the player changed.
 
-import { planFields } from "./fields.js";
+import { planFields, SPORT } from "./fields.js";
 import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG, ORES } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
 
@@ -602,6 +602,7 @@ export class World {
       this.piled = new Set(placed.filter(n => heaps.has(n % (this.w * this.d))));
       this.builtNow = new Set([...placed.filter(n => !this.piled.has(n)).map(n => square(n % this.w, Math.floor(n / this.w) % this.d)), ...spots.flatMap(([x, , z]) => [-4, 0, 4].flatMap(a => [-4, 0, 4].map(b => square(Math.floor(x) + a, Math.floor(z) + b))))]);
     }
+    this.courts = (Array.isArray(save?.courts) ? save.courts : []).filter(c => SPORT[c?.field] && [c.x, c.y, c.z, c.wide, c.deep, ...(c.pitch ?? [])].every(Number.isFinite) && c.pitch?.length === 4); // the sports fields the player built
     this.regions = new Map(); // number -> region, only the ones near the player
     this.asked = new Set();   // being made in the background
     this.changes = [];        // regions that came or went, for the game to pick up: { region, gone }
@@ -760,7 +761,7 @@ export class World {
   save(player, progress, vehicles) {
     if (!this.key) return true;
     try {
-      localStorage.setItem(this.key, JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], builtNow: [...this.builtNow], piled: [...this.piled], turned: [...this.turned] }));
+      localStorage.setItem(this.key, JSON.stringify({ gen: 5, core: this.core, seed: this.seed, player, progress, vehicles, parked: [...this.parked], armed: [...this.armed], edits: [...this.edits], words: [...this.words], bags: [...this.bags], built: [...this.built], builtLater: [...this.builtLater], builtNow: [...this.builtNow], piled: [...this.piled], courts: this.courts, turned: [...this.turned] }));
       return true;
     } catch { return false; }
   }

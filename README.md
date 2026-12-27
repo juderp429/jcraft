@@ -19,6 +19,7 @@ A small 3D block-building game that runs in the browser.
 | C | Craft (Survival) |
 | E | Eat what you hold, or berries (Survival) |
 | B or I | Inventory: blocks, furniture and plants |
+| Z | Take away the sports field you just built |
 | L | Animal guide: see every type and bring one to you |
 | F | Drive a vehicle, or get out |
 | G | Walk around inside a vehicle, and add things to it |
@@ -72,7 +73,7 @@ And three fly:
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 There are also 1.8 billion made-up species, each worked out from its own number. Saws cut down whole trees, and a table saw turns wood into planks. There are nuclear reactors, atomic bombs, and glowing green things that you need a hazmat suit for. Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.
-Every city has a clothing shop, where you can try on shirts, pants, dresses, hats, shoes and sunglasses with T. The changing room picks a surprise outfit for you. Nearly every city and village has a sports field with players on it: soccer, football, ice hockey, baseball, basketball, tennis, beach volleyball or golf.
+Every city has a clothing shop, where you can try on shirts, pants, dresses, hats, shoes and sunglasses with T. The changing room picks a surprise outfit for you. Nearly every city and village has a sports field with players on it: soccer, football, ice hockey, baseball, basketball, tennis, beach volleyball or golf. You can also build a whole one yourself: pick it in the inventory (search for "court", "field", "rink" or "arena"), go to open ground and press S. There are rinks and big arenas with a crowd, too.
 
 Every city has a barber shop, where barbers give people new hairdos. Press T on a barber or a barber chair to get one yourself. You can try on jackets, fly up with a bunch of balloons, hang up paintings, and keep things in closets and on shelves.
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
