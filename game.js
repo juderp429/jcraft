@@ -914,6 +914,11 @@ function useMore(block) {
     return true;
   }
   if (b.bag) { openBag(cell, b); return true; }
+  if (b.shoot) {
+    edit(cell, 0);
+    holdBall(block);
+    return true;
+  }
   if (b.kick) {
     const far = Math.hypot(look.x, look.z) || 1;
     if (cabin) say("Not in here! You'd break something. Try it outside.");
@@ -1150,9 +1155,10 @@ function print(cell, b) {
 // ---------- Balls ----------
 const ballHooks = {
   put: (cell, block) => changeBlock(cell, block),
+  parts: ({ shape, size }) => shape.map(([a, b, c, d, e, f, , color, glows]) => [(d - a) / 16, (e - b) / 16, (f - c) / 16, color, (a + d) / 32 - 0.5, (b + e) / 32 - size, (c + f) / 32 - 0.5, glows]),
   show(block) {
-    const { shape, size } = BLOCKS[block], pivot = new THREE.Group(), axis = new THREE.Vector3();
-    pivot.add(modelOf(shape.map(([a, b, c, d, e, f, , color, glows]) => [(d - a) / 16, (e - b) / 16, (f - c) / 16, color, (a + d) / 32 - 0.5, (b + e) / 32 - size, (c + f) / 32 - 0.5, glows])));
+    const pivot = new THREE.Group(), axis = new THREE.Vector3();
+    pivot.add(modelOf(ballHooks.parts(BLOCKS[block])));
     pivot.userData.roll = (x, z, angle) => pivot.rotateOnWorldAxis(axis.set(x, 0, z), angle);
     scene.add(pivot);
     return pivot;
@@ -1171,6 +1177,85 @@ const ballHooks = {
   lost: block => survival?.give(block, 1),
 };
 let balls = null;
+
+// ---------- Carrying a basketball ----------
+let aiming = false, lastThrow = null; // lastThrow: in Creative you have one ball, so throwing again takes the old one away
+const ballInHand = () => !riding() && !cabin && BLOCKS[bar[selected]]?.shoot && (!survival || survival.count(bar[selected]) > 0);
+function holdBall(block) {
+  if (survival) survival.give(block, 1);
+  let slot = bar.indexOf(block);
+  if (slot < 0) {
+    slot = survival ? bar.findIndex(b => !owned(b)) : -1; // an empty slot, or else the last one with a block in it
+    if (slot < 0) slot = bar.findLastIndex(b => BLOCKS[b]);
+    if (slot < 0) slot = selected;
+    setSlot(slot, block);
+    saveBar();
+  }
+  select(slot);
+  held = null;
+  sound("pop", player.pos);
+  say(cabin ? "You've got the ball! Go outside to play." : "You've got the ball! Walk to dribble. Hold left click to aim, and let go to shoot.");
+  save();
+}
+const movingBall = () => balls.list.find(o => BLOCKS[o.block].shoot && o.age > 0.5 && Math.hypot(o.pos[0] - player.pos[0], o.pos[1] - player.pos[1] - 1, o.pos[2] - player.pos[2]) < 3.8);
+function catchBall(o) {
+  balls.take(o);
+  holdBall(o.block);
+}
+function handsAt() { // where the ball leaves your hands
+  const pos = camera.position.toArray().map((v, i) => v + look.getComponent(i) * 0.35);
+  return world.solid(...pos.map(Math.floor)) ? camera.position.toArray() : pos;
+}
+function shootBall() {
+  aiming = false;
+  if (!ballInHand()) return;
+  const block = bar[selected], from = handsAt(), { vel } = balls.plan(from, look.toArray(), block);
+  if (survival) survival.items[block]--;
+  else if (lastThrow?.balls === balls) {
+    const { o } = lastThrow;
+    if (balls.list.includes(o)) balls.take(o);
+    else if (o.spot && world.get(...o.spot) === o.block) changeBlock(o.spot, 0);
+  }
+  lastThrow = { balls, o: balls.throwFrom(from, block, vel) };
+  away = 0.45;
+  sound("whoosh", player.pos);
+  save();
+}
+// The dotted line that shows where it will go: green if it's going in
+const DOTS = 40, dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), DOTS), dotAt = new THREE.Matrix4();
+dots.frustumCulled = false;
+dots.visible = false;
+scene.add(dots);
+let goingIn = false;
+function drawAim() {
+  if (aiming && (!ballInHand() || !playing)) aiming = false;
+  dots.visible = aiming;
+  goingIn = false;
+  if (!aiming) return;
+  const { path, hoop } = balls.plan(handsAt(), look.toArray(), bar[selected]), way = path.slice(3), every = Math.max(1, way.length / DOTS); // the first few would be in your face
+  goingIn = !!hoop;
+  dots.count = Math.min(DOTS, way.length);
+  for (let i = 0; i < dots.count; i++) dots.setMatrixAt(i, dotAt.makeTranslation(...way[Math.floor(i * every)]));
+  dots.instanceMatrix.needsUpdate = true;
+  dots.material.color.set(hoop ? 0x3cff5a : 0xffffff);
+}
+// The ball in front of you: held still, bouncing as you walk, or up by your face to shoot
+let bouncing = 0, away = 0, lift = 0; // how far through a bounce, how long until your hands show again, and how far it's lifted to shoot
+function drawBall(pivot, model, dt) {
+  const { grounded, vel } = player, walking = playing && !aiming && grounded && Math.hypot(vel[0], vel[2]) > 0.8, size = BLOCKS[bar[selected]].size;
+  away = Math.max(0, away - dt);
+  pivot.visible = !away;
+  const was = bouncing;
+  if (walking || bouncing) bouncing += dt * (running() ? 2.5 : 1.9);
+  if (was < 0.5 && bouncing >= 0.5) sound("pop", player.pos);
+  if (bouncing >= 1) bouncing = walking ? bouncing % 1 : 0;
+  lift += ((aiming ? 1 : 0) - lift) * (1 - Math.exp(-dt * 16));
+  const u = Math.min(bouncing, 1 - bouncing), high = 1 - 4 * u * u, hand = -0.62, floor = size - EYE; // fastest at the floor, like a real one
+  // The ball is really down on the floor, so it's drawn as you'd see it when you look ahead or down.
+  pivot.rotation.set(player.pitch * lift, player.yaw, 0, "YXZ");
+  model.position.set(0.42 * (1 - lift), (floor + (hand - floor) * high) * (1 - lift) - 0.62 * lift, -1.5);
+  model.rotation.x -= dt * (bouncing ? 5 : 0);
+}
 
 // ---------- Writing on signs ----------
 let writing = null; // the sign you're writing on
@@ -1259,6 +1344,8 @@ function useThing() {
     pet.animal.happy = 3;
     return say(`♥ You pet the ${type.name}. It ${PET_WORDS[species.plan] ?? "looks happy"}!`);
   }
+  const ball = !cabin && movingBall();
+  if (ball) return catchBall(ball);
   if (target && USES[target.block]) return use(target.block);
   openCargo();
 }
@@ -1520,7 +1607,7 @@ const feet = () => everybody().map(b => [[Math.floor(b.pos[0]), Math.floor(b.pos
 let handModel = null; // { key, model }: the weapon you see in front of you
 function drawHand(light, dt) {
   const bucket = !riding() && BUCKETS[bar[selected]] && (!survival || survival.count(bar[selected]));
-  const key = weaponInHand() || bucket ? bar[selected] : null;
+  const ball = ballInHand(), key = weaponInHand() || bucket || ball ? bar[selected] : null;
   if (handModel && handModel.key !== key) {
     scene.remove(handModel.pivot);
     dispose(handModel.pivot);
@@ -1528,7 +1615,7 @@ function drawHand(light, dt) {
   }
   swing = Math.max(0, swing - dt * 4.5);
   if (!key) return;
-  const w = WEAPONS[key] ?? BUCKETS[key];
+  const w = WEAPONS[key] ?? BUCKETS[key] ?? { parts: ball && ballHooks.parts(BLOCKS[key]) };
   if (!handModel) {
     const pivot = new THREE.Group(), model = modelOf(w.parts);
     pivot.add(model);
@@ -1547,7 +1634,8 @@ function drawHand(light, dt) {
   const { pivot, model } = handModel, arc = Math.sin(swing * Math.PI);
   pivot.position.copy(camera.position);
   pivot.quaternion.copy(camera.quaternion);
-  if (BUCKETS[key]) {
+  if (ball) drawBall(pivot, model, dt);
+  else if (BUCKETS[key]) {
     model.scale.setScalar(0.8);
     model.position.set(0.4, -0.52, -0.75);
     model.rotation.set(0.15, 0.3, 0);
@@ -1740,7 +1828,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : BLOCKS[bar[selected]]?.court ? " · S to build it" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : BLOCKS[bar[selected]]?.court ? " · S to build it" : BLOCKS[bar[selected]]?.shoot ? " · Hold left click to aim, let go to shoot" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
 }
 select(0);
 
@@ -1766,6 +1854,9 @@ function drawHud() {
   if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
+  if (!prompt && ballInHand()) prompt = "Hold left click to aim · Let go to shoot · Walk to dribble";
+  if (aiming) prompt = goingIn ? "It's going in! Let go to shoot!" : "Point at a hoop until the dots turn green";
+  if (!carrying && !aiming && movingBall()) prompt = "T to catch the ball";
   if (cabin) {
     prompt = `Inside the ${KINDS[cabin.v.kind].name} · S add things · F drive · G get out · T storage`;
     if (target && cabin.isDoor(target.cell)) prompt = "Press T to get out";
@@ -2504,6 +2595,7 @@ document.addEventListener("pointerlockchange", () => {
   playing = document.pointerLockElement === canvas;
   keys.clear();
   held = null;
+  aiming = false;
   if (survival) survival.mining = null;
   if (playing) {
     stopArcade();
@@ -2526,7 +2618,7 @@ document.addEventListener("pointerlockchange", () => {
     saveNow();
   }
 });
-addEventListener("blur", () => { keys.clear(); held = null; });
+addEventListener("blur", () => { keys.clear(); held = null; aiming = false; });
 
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2551,7 +2643,10 @@ addEventListener("keydown", e => {
     else say("Stand next to a vehicle and press G to go inside.");
   }
   if (e.code === "KeyK" && !cabin) {
-    if (lifting) pickUpVehicle();
+    const ball = movingBall();
+    if (ball) catchBall(ball);
+    else if (target && BLOCKS[target.block]?.shoot) use(target.block);
+    else if (lifting) pickUpVehicle();
     else if (inHand()) dropVehicle();
     else if (!driving) say(vehicles.some(v => v.carried) ? "Look at a vehicle to pick it up. The ones you have are in your inventory (B)." : "Look at a vehicle to pick it up.");
   }
@@ -2595,12 +2690,22 @@ document.addEventListener("mousedown", e => {
   held = 0;
   heldFor = 0;
   if (driving) return attack();
+  aim();
+  if (ballInHand() && !foe && !beast) {
+    aiming = true;
+    held = null;
+    return;
+  }
   act(held);
   if (WEAPONS[bar[selected]] && !cabin) return attack();
   if (held === 0 && foe) army.strike(foe.enemy);
   else if (held === 0 && beast) survival.strikeBeast(animals, beast);
 });
 document.addEventListener("mouseup", e => {
+  if (e.button === 0 && aiming) {
+    aim();
+    return shootBall();
+  }
   if (e.button !== held) return;
   held = null;
   if (survival) survival.mining = null;
@@ -2681,7 +2786,7 @@ renderer.setAnimationLoop(now => {
     feelRadiation(dt);
     redstone.step(dt, feet);
     battle.step(Math.min(dt, 0.05));
-    balls.step(Math.min(dt, 0.05));
+    for (let left = Math.min(dt, 0.05); left > 0.001; left -= 1 / 60) balls.step(Math.min(left, 1 / 60));
     if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();
       if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET && !sawing()) survival.mine(target, dt);
@@ -2728,6 +2833,7 @@ renderer.setAnimationLoop(now => {
   drawVillagers(light);
   drawWords();
   drawCockpit(light);
+  drawAim();
   drawHand(light, dt);
   effects.draw(battle.shots, playing ? dt : 0);
   drawHud();
@@ -2737,4 +2843,4 @@ renderer.setAnimationLoop(now => {
 });
 
 // Handy in the browser console, and used for testing.
-window.jcraft = { player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get cabin() { return cabin; }, get flying() { return flying; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };
+window.jcraft = { get balls() { return balls; }, player, step, get world() { return world; }, get survival() { return survival; }, get vehicles() { return vehicles; }, get guards() { return guards; }, get driving() { return driving; }, get waiting() { return waiting.size; }, get music() { return music; }, get target() { return target; }, get foe() { return foe; }, get pet() { return pet; }, theater, MOVIES, get animals() { return animals; }, get villagers() { return villagers; }, get person() { return person; }, get beast() { return beast; }, get carrying() { return inHand(); }, get lifting() { return lifting; }, get chunks() { return chunks.size; }, get cabin() { return cabin; }, get flying() { return flying; }, get army() { return army; }, get battle() { return battle; }, get redstone() { return redstone; }, setSlot, select, changeBlock, WEAPONS, EGGS, KINDS, effects, aim, ids };

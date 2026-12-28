@@ -11,7 +11,7 @@ const add = (name, use, cost, shape, more = {}) => LIST.push({ name, use, cost, 
 // ---------- Balls ----------
 const round = (name, r, paint, kick, more = {}) => add(name, `Press T to ${more.verb ?? "kick it"}`, { 6: 3 }, ball(r, r, paint), { kick, size: r / 16, ...more });
 round("Soccer ball", 4, (x, y, z) => ([[0, 1, 0], [0, -1, 0], [0.85, 0.3, 0.3], [-0.85, 0.3, 0.3], [0.5, -0.4, 0.75], [-0.5, -0.4, 0.75], [0.5, -0.4, -0.75], [-0.5, -0.4, -0.75], [0, 0.4, 0.9], [0, 0.4, -0.9]].some(([a, b, c]) => Math.hypot(x - a, y - b, z - c) < 0.36) ? BLACK : WHITE), [11, 5]);
-round("Basketball", 4, (x, y, z) => (Math.abs(x) < 0.13 || Math.abs(y) < 0.13 || Math.abs(Math.abs(x) - 0.7) < 0.1 ? BLACK : 0xe07a28), [6, 10], { verb: "shoot it", shoot: true, bounce: 0.7 });
+round("Basketball", 4, (x, y, z) => ((x > 0 && x < 0.2) || (y > 0 && y < 0.2) ? BLACK : 0xe07a28), [6, 10], { verb: "pick it up", shoot: true, bounce: 0.7 });
 round("Volleyball", 4, (x, y) => (Math.abs(y) < 0.12 ? BLUE : Math.floor((x + 1) * 3) % 2 ? YELLOW : WHITE), [8, 8], { verb: "hit it" });
 round("Beach ball", 5, (x, y, z) => (Math.abs(y) > 0.86 ? WHITE : [RED, WHITE, BLUE, WHITE, YELLOW, WHITE][Math.floor((Math.atan2(z, x) / Math.PI + 1) * 2.999)]), [6, 7], { verb: "bounce it", bounce: 0.75 });
 round("Tennis ball", 2, (x, y) => (Math.abs(x * x - 0.3 - y * 0.6) < 0.22 ? WHITE : 0xc8e838), [13, 5], { verb: "hit it", bounce: 0.7 });

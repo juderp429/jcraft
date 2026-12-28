@@ -12,6 +12,7 @@ A small 3D block-building game that runs in the browser.
 | Space | Jump, or swim up. In Creative, press twice to fly: Space goes up and Shift goes down |
 | Left click | Break a block |
 | S | Place a block or a vehicle, or reverse a vehicle |
+| Basketball | T to pick it up, walk to dribble, hold left click to aim (green dots mean it's going in), let go to shoot |
 | K | Pick up the vehicle you're looking at and keep it in your inventory |
 | T | Use or open what you're pointing at (doors, presents, instruments, signs), talk to a person, pet an animal, or open a vehicle's storage |
 | 0–9 or wheel | Choose a block |

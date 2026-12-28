@@ -3,7 +3,7 @@
 import { BLOCKS } from "./blocks.js";
 
 const GRAVITY = 18, LONGEST = 9; // LONGEST: seconds before a ball stops wherever it is
-const CHEERS = { hoop: ["SWISH! Two points!", "Nothing but net!", "Slam dunk!"], net: ["GOOOOOAL!", "GOAL! The crowd goes wild!"], hole: ["Hole in one!", "Plop! Right in the hole."] };
+const CHEERS = { hoop: ["SWISH! Two points!", "Nothing but net! Two points!", "What a shot! Two points!"], net: ["GOOOOOAL!", "GOAL! The crowd goes wild!"], hole: ["Hole in one!", "Plop! Right in the hole."] };
 
 export class Balls {
   // hooks: put(cell, block), show(block), hide(model), score(text, kind, cell), bounce(pos), place(goal cell, box): the box in the world
@@ -19,6 +19,45 @@ export class Balls {
     this.list.push(o);
   }
 
+  // A ball that leaves your hands, at the speed that plan() worked out.
+  throwFrom(pos, block, vel) {
+    const { size: r, bounce = 0.55 } = BLOCKS[block], o = { block, pos: [...pos], vel: [...vel], r, bounce, from: [...pos], age: 0, scored: false, model: this.hooks.show(block) };
+    this.list.push(o);
+    return o;
+  }
+  // Where a ball thrown from pos goes, looking the way dir: { vel, path, hoop }. hoop: the one it will go in, if you're aiming at one.
+  plan(pos, dir, block) {
+    const now = performance.now(), { size } = BLOCKS[block];
+    if (!this.near || now - this.near.when > 300) this.near = { when: now, hoops: this.goals(pos, 20, 6, 12).filter(g => g.goal === "hoop") };
+    let best = null;
+    for (const g of this.near.hoops) {
+      const [x0, y0, z0, x1, y1, z1] = g.box, to = [(x0 + x1) / 2 - pos[0], y1 - pos[1], (z0 + z1) / 2 - pos[2]], away = Math.hypot(...to), far = Math.hypot(to[0], to[2]);
+      const off = Math.acos(Math.min(1, (to[0] * dir[0] + (to[1] + 0.3) * dir[1] + to[2] * dir[2]) / Math.hypot(to[0], to[1] + 0.3, to[2])));
+      if (off < 0.04 + Math.atan(0.9 / away) && (!best || off < best.off)) best = { off, to, g, time: Math.max(0.7 + far * 0.055, Math.sqrt(Math.max(0, to[1]) * 2 / GRAVITY) + 0.25) };
+    }
+    if (best) {
+      const { to, time, g } = best, vel = [to[0] / time, to[1] / time + GRAVITY * time / 2, to[2] / time], path = this.path(pos, vel, size, time);
+      if (path.whole) return { vel, path, hoop: g };
+    }
+    const vel = [dir[0] * 12, dir[1] * 12 + 3.5, dir[2] * 12];
+    return { vel, path: this.path(pos, vel, size, 2.5), hoop: null };
+  }
+  path(pos, vel, r, time) {
+    const path = [];
+    path.whole = true;
+    for (let t = 0.04; t < time; t += 0.04) {
+      const p = [pos[0] + vel[0] * t, pos[1] + vel[1] * t - GRAVITY * t * t / 2, pos[2] + vel[2] * t];
+      if ([0, 1, 2].some(a => { const edge = [...p]; edge[a] += Math.sign(a === 1 ? vel[1] - GRAVITY * t : vel[a]) * r; return this.world.solid(...edge.map(Math.floor)); })) { path.whole = false; break; }
+      path.push(p);
+    }
+    return path;
+  }
+  // Takes a ball that's on the move out of the world.
+  take(o) {
+    this.list.splice(this.list.indexOf(o), 1);
+    this.hooks.hide(o.model);
+  }
+
   // Helps a little: a ball going roughly towards a hoop or a golf hole usually gets in.
   aim(o, dx, dz, goal) {
     let best = null;
@@ -32,9 +71,9 @@ export class Balls {
     o.vel = [best.to[0] / time * off, best.to[1] / time + GRAVITY * time / 2, best.to[2] / time * off];
   }
 
-  goals([x, y, z], wide, tall) {
+  goals([x, y, z], wide, tall, over = 2) {
     const found = [];
-    for (let a = Math.floor(x) - wide; a <= x + wide; a++) for (let b = Math.floor(z) - wide; b <= z + wide; b++) for (let c = Math.floor(y) - tall; c <= y + 2; c++) {
+    for (let a = Math.floor(x) - wide; a <= x + wide; a++) for (let b = Math.floor(z) - wide; b <= z + wide; b++) for (let c = Math.floor(y) - tall; c <= y + over; c++) {
       const block = this.world.get(a, c, b), { goal, box } = BLOCKS[block] ?? {};
       if (goal) found.push({ goal, block, cell: [a, c, b], box: this.hooks.place([a, c, b], box) });
     }
@@ -64,12 +103,13 @@ export class Balls {
         const [x0, y0, z0, x1, y1, z1] = g.box, [x, y, z] = o.pos;
         if (x < x0 || y < y0 || z < z0 || x > x1 || y > y1 || z > z1 || g.goal === "hoop" && o.vel[1] > 0) continue;
         o.scored = true;
-        this.points++;
+        const long = g.goal === "hoop" && o.from && Math.hypot(o.from[0] - x, o.from[2] - z) > 6.5; // from far away
+        this.points += g.goal === "hoop" ? (long ? 3 : 2) : 1;
         if (g.goal === "pins") {
           this.hooks.put(g.cell, g.block + 1);
           this.hooks.score(`STRIKE! All the pins fell down! Score: ${this.points}`, g.cell);
         } else {
-          const lines = CHEERS[g.goal];
+          const lines = long ? ["SWISH! Three points!", "From WAY out there! Three points!"] : CHEERS[g.goal];
           this.hooks.score(`${lines[Math.floor(Math.random() * lines.length)]} Score: ${this.points}`, g.cell);
           o.vel = g.goal === "hoop" ? [0, -2, 0] : o.vel.map(v => v * 0.15);
         }
@@ -89,6 +129,7 @@ export class Balls {
     const free = c => { const block = this.world.get(...c); return !block || BLOCKS[block].name === "Water"; };
     // Next to whatever is there already, such as a goal or a flower
     const spot = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1], [0, 2, 0]].map(d => cell.map((c, i) => c + d[i])).find(free);
+    o.spot = spot;
     if (spot) this.hooks.put(spot, o.block);
     else this.hooks.lost(o.block);
   }
