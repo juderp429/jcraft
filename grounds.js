@@ -56,7 +56,7 @@ add("Windmill golf hole", "Hit a golf ball through the little door", { 7: 5, 6: 
 add("Golf tee", "Put a golf ball on it", { 7: 1 }, [at(1, 0, 1, 15, 0.5, 15, 0x78ce58), at(2, 0.5, 2, 4, 2.4, 4, RED), at(12, 0.5, 2, 14, 2.4, 4, RED)], { makes: 2 });
 
 // ---------- Bits of fields ----------
-add("Football goalpost", "Three points!", { iron: 5 }, [at(6.6, 0, 6.6, 9.4, 24, 9.4, YELLOW), at(-24, 24, 7, 40, 26, 9, YELLOW), at(-24, 26, 7, -22, 72, 9, YELLOW), at(38, 26, 7, 40, 72, 9, YELLOW), at(-22.4, 68, 7.8, -18, 72, 8.2, RED), at(40, 68, 7.8, 44, 72, 8.2, RED)], { still: false });
+add("Football goalpost", "Throw a football over the bar", { iron: 5 }, [at(6.6, 0, 6.6, 9.4, 24, 9.4, YELLOW), at(-24, 24, 7, 40, 26, 9, YELLOW), at(-24, 26, 7, -22, 72, 9, YELLOW), at(38, 26, 7, 40, 72, 9, YELLOW), at(-22.4, 68, 7.8, -18, 72, 8.2, RED), at(40, 68, 7.8, 44, 72, 8.2, RED)], { goal: "posts", box: [-22, 26, 2, 38, 76, 14], still: false });
 add("Base", "Run here next!", { 6: 1 }, [at(2, 0, 2, 14, 1, 14, WHITE)], { says: ["Safe!", "Out! No, wait... safe!"], makes: 3 });
 
 // ---------- Whole courts and fields, to build at once ----------

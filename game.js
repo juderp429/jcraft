@@ -137,8 +137,8 @@ function addShape(layers, shape, x, y, z) {
         c[u] = box[u + cu * 3];
         c[v] = box[v + cv * 3];
         pos.push(at[0] + c[0] / 16, at[1] + c[1] / 16, at[2] + c[2] / 16);
-        const s = axis === 0 ? c[2] : axis === 1 ? c[2] : 16 - c[0], t = axis === 1 ? c[0] : Math.min(16, c[1]);
-        uv.push((tile * CELL + PAD + s) / (CELL * TILES), t / 16);
+        const s = axis === 0 ? c[2] : axis === 1 ? c[2] : 16 - c[0], t = axis === 1 ? c[0] : Math.min(16, c[1]); // wide things stay on their own tile
+        uv.push((tile * CELL + PAD + Math.max(1 - PAD, Math.min(31, s))) / (CELL * TILES), t / 16);
         color.push(light * dye.r, light * dye.g, light * dye.b);
       }
       index.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -1159,6 +1159,10 @@ const ballHooks = {
   show(block) {
     const pivot = new THREE.Group(), axis = new THREE.Vector3();
     pivot.add(modelOf(ballHooks.parts(BLOCKS[block])));
+    pivot.userData.spiral = (vel, angle) => {
+      pivot.quaternion.setFromUnitVectors(axis.set(1, 0, 0), new THREE.Vector3(...vel).normalize());
+      pivot.rotateX(angle);
+    };
     pivot.userData.roll = (x, z, angle) => pivot.rotateOnWorldAxis(axis.set(x, 0, z), angle);
     scene.add(pivot);
     return pivot;
@@ -1169,6 +1173,7 @@ const ballHooks = {
     sound("cheer", player.pos);
     effects.puff([x + 0.5, y + 1.6, z + 0.5], 0xffd84a, 30, 3.5, 0.1, 1.1, true);
   },
+  missed: () => say(oneOf(["So close! Try again!", "Ooh, just missed! Let go when the dots are green.", "Clank! Almost. Have another go!"])),
   bounce: pos => sound("pop", pos),
   place([x, y, z], box) {
     const [a, b, c, d, e, f] = TURNS[turnAt(world, x, y, z)][2]([...box, 0]);
@@ -1178,8 +1183,14 @@ const ballHooks = {
 };
 let balls = null;
 
-// ---------- Carrying a basketball ----------
-let aiming = false, lastThrow = null; // lastThrow: in Creative you have one ball, so throwing again takes the old one away
+// ---------- Playing basketball, soccer and football ----------
+const PLAY = { // what a ball is for: BLOCKS[ball].shoot
+  hoop: { got: "You've got the ball! Walk to dribble.", verb: "shoot", walk: "dribble", catch: "catch", at: "a hoop" },
+  net: { got: "The ball is at your feet! Walk to dribble.", verb: "kick", walk: "dribble", catch: "stop", at: "the inside of a goal" },
+  posts: { got: "You've got the football! Run it to a goalpost for a touchdown.", verb: "throw", walk: "run with it", catch: "catch", at: "the space between the goalposts" },
+};
+const sportOf = block => PLAY[BLOCKS[block].shoot];
+let aiming = false, since = 0, plan = null, lastThrow = null; // lastThrow: in Creative you have one ball, so throwing again takes the old one away
 const ballInHand = () => !riding() && !cabin && BLOCKS[bar[selected]]?.shoot && (!survival || survival.count(bar[selected]) > 0);
 function holdBall(block) {
   if (survival) survival.give(block, 1);
@@ -1194,7 +1205,7 @@ function holdBall(block) {
   select(slot);
   held = null;
   sound("pop", player.pos);
-  say(cabin ? "You've got the ball! Go outside to play." : "You've got the ball! Walk to dribble. Hold left click to aim, and let go to shoot.");
+  say(cabin ? "You've got the ball! Go outside to play." : `${sportOf(block).got} Hold left click to aim, and let go to ${sportOf(block).verb}.`);
   save();
 }
 const movingBall = () => balls.list.find(o => BLOCKS[o.block].shoot && o.age > 0.5 && Math.hypot(o.pos[0] - player.pos[0], o.pos[1] - player.pos[1] - 1, o.pos[2] - player.pos[2]) < 3.8);
@@ -1202,23 +1213,33 @@ function catchBall(o) {
   balls.take(o);
   holdBall(o.block);
 }
-function handsAt() { // where the ball leaves your hands
+function handsAt() { // where the ball leaves your hands, or your feet
+  if (BLOCKS[bar[selected]].shoot === "net") {
+    const { size } = BLOCKS[bar[selected]], [x, y, z] = player.pos, at = far => [x - Math.sin(player.yaw) * far, y + size + 0.02, z - Math.cos(player.yaw) * far];
+    return [1.6, 0.9, 0.4].map(at).find(p => !world.solid(...p.map(Math.floor))) ?? at(0);
+  }
   const pos = camera.position.toArray().map((v, i) => v + look.getComponent(i) * 0.35);
   return world.solid(...pos.map(Math.floor)) ? camera.position.toArray() : pos;
+}
+// While you hold the button, a basketball shot gets stronger and weaker, over and over.
+function planShot() {
+  const from = handsAt(), t = (performance.now() - since) / 1100 % 2;
+  return { from, ...balls.plan(from, look.toArray(), bar[selected], camera.position.toArray(), t < 1 ? t : 2 - t) };
 }
 function shootBall() {
   aiming = false;
   if (!ballInHand()) return;
-  const block = bar[selected], from = handsAt(), { vel } = balls.plan(from, look.toArray(), block);
+  const block = bar[selected], { from, vel, near } = plan ?? planShot(); // just as the dots showed it
+  plan = null;
   if (survival) survival.items[block]--;
   else if (lastThrow?.balls === balls) {
     const { o } = lastThrow;
     if (balls.list.includes(o)) balls.take(o);
     else if (o.spot && world.get(...o.spot) === o.block) changeBlock(o.spot, 0);
   }
-  lastThrow = { balls, o: balls.throwFrom(from, block, vel) };
+  lastThrow = { balls, o: Object.assign(balls.throwFrom(from, block, vel), { near }) };
   away = 0.45;
-  sound("whoosh", player.pos);
+  sound(BLOCKS[block].shoot === "net" ? "hit" : "whoosh", player.pos);
   save();
 }
 // The dotted line that shows where it will go: green if it's going in
@@ -1231,13 +1252,28 @@ function drawAim() {
   if (aiming && (!ballInHand() || !playing)) aiming = false;
   dots.visible = aiming;
   goingIn = false;
-  if (!aiming) return;
-  const { path, hoop } = balls.plan(handsAt(), look.toArray(), bar[selected]), way = path.slice(3), every = Math.max(1, way.length / DOTS); // the first few would be in your face
-  goingIn = !!hoop;
+  if (!aiming) { plan = null; return; }
+  plan = planShot();
+  const { path, goal } = plan, way = path.slice(3), every = Math.max(1, way.length / DOTS); // the first few would be in your face
+  goingIn = !!goal;
   dots.count = Math.min(DOTS, way.length);
   for (let i = 0; i < dots.count; i++) dots.setMatrixAt(i, dotAt.makeTranslation(...way[Math.floor(i * every)]));
   dots.instanceMatrix.needsUpdate = true;
-  dots.material.color.set(hoop ? 0x3cff5a : 0xffffff);
+  dots.material.color.set(goal ? 0x3cff5a : 0xffffff);
+}
+// Running with the football up to a goalpost is a touchdown, if you came from far enough away.
+let ready = false, looked = 0;
+function touchdown() {
+  if (!ballInHand() || BLOCKS[bar[selected]].shoot !== "posts") { ready = false; return; }
+  if (performance.now() - looked < 250) return;
+  looked = performance.now();
+  const post = balls.goals(player.pos, 8, 2, 1).filter(g => g.goal === "posts").map(({ cell }) => ({ cell, far: Math.hypot(cell[0] + 0.5 - player.pos[0], cell[2] + 0.5 - player.pos[2]) })).sort((a, b) => a.far - b.far)[0];
+  if (!post || post.far > 7.5) ready = true;
+  else if (ready && post.far < 3.5 && player.grounded) {
+    ready = false;
+    balls.points += 6;
+    ballHooks.score(`TOUCHDOWN! Six points! Score: ${balls.points}`, post.cell);
+  }
 }
 // The ball in front of you: held still, bouncing as you walk, or up by your face to shoot
 let bouncing = 0, away = 0, lift = 0; // how far through a bounce, how long until your hands show again, and how far it's lifted to shoot
@@ -1247,9 +1283,24 @@ function drawBall(pivot, model, dt) {
   pivot.visible = !away;
   const was = bouncing;
   if (walking || bouncing) bouncing += dt * (running() ? 2.5 : 1.9);
-  if (was < 0.5 && bouncing >= 0.5) sound("pop", player.pos);
+  if (was < 0.5 && bouncing >= 0.5 && BLOCKS[bar[selected]].shoot !== "posts") sound("pop", player.pos);
   if (bouncing >= 1) bouncing = walking ? bouncing % 1 : 0;
+  const kind = BLOCKS[bar[selected]].shoot;
+  if (kind === "net") { // at your feet, a little tap at a time
+    const tap = Math.sin(bouncing * Math.PI);
+    pivot.rotation.set(0, player.yaw, 0);
+    model.position.set(Math.sin(performance.now() / 420) * (walking ? 0.16 : 0), size - EYE, -2.1 - tap * 0.4);
+    model.rotation.x -= dt * (walking ? 9 : 0);
+    return;
+  }
   lift += ((aiming ? 1 : 0) - lift) * (1 - Math.exp(-dt * 16));
+  if (kind === "posts") { // under your arm, or up by your ear to throw
+    pivot.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+    model.scale.setScalar(0.75);
+    model.position.set(0.5, -0.52 + Math.sin(bouncing * Math.PI) * 0.05 + 0.3 * lift, -1.15 + 0.15 * lift);
+    model.rotation.set(0, 0.6 + 0.9 * lift, 0.2 + 0.2 * lift);
+    return;
+  }
   const u = Math.min(bouncing, 1 - bouncing), high = 1 - 4 * u * u, hand = -0.62, floor = size - EYE; // fastest at the floor, like a real one
   // The ball is really down on the floor, so it's drawn as you'd see it when you look ahead or down.
   pivot.rotation.set(player.pitch * lift, player.yaw, 0, "YXZ");
@@ -1828,7 +1879,7 @@ function got(block) {
 function select(i) {
   selected = (i + SLOTS) % SLOTS;
   [...$("hotbar").children].forEach((slot, n) => slot.classList.toggle("on", n === selected));
-  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : BLOCKS[bar[selected]]?.court ? " · S to build it" : BLOCKS[bar[selected]]?.shoot ? " · Hold left click to aim, let go to shoot" : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
+  $("name").textContent = thing(bar[selected]).name + (WEAPONS[bar[selected]] ? " · Left click to use" : EGGS.has(bar[selected]) ? " · S to hatch" : BLOCKS[bar[selected]]?.court ? " · S to build it" : BLOCKS[bar[selected]]?.shoot ? ` · Hold left click to aim, let go to ${sportOf(bar[selected]).verb}` : RIDES[bar[selected]] ? " · S to put down" : bar[selected] === "bucket" ? " · S to scoop" : BUCKETS[bar[selected]] ? " · S to pour" : "");
 }
 select(0);
 
@@ -1854,9 +1905,10 @@ function drawHud() {
   if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
-  if (!prompt && ballInHand()) prompt = "Hold left click to aim · Let go to shoot · Walk to dribble";
-  if (aiming) prompt = goingIn ? "It's going in! Let go to shoot!" : "Point at a hoop until the dots turn green";
-  if (!carrying && !aiming && movingBall()) prompt = "T to catch the ball";
+  if (!prompt && ballInHand()) { const { verb, walk } = sportOf(bar[selected]); prompt = `Hold left click to aim · Let go to ${verb} · Walk to ${walk}`; }
+  if (aiming) prompt = goingIn ? `It's going in! Let go to ${sportOf(bar[selected]).verb}!` : plan?.near ? "Wait for green, then let go fast!" : `Point at ${sportOf(bar[selected]).at} until the dots turn green`;
+  const loose = !carrying && !aiming && movingBall();
+  if (loose) prompt = `T to ${sportOf(loose.block).catch} the ball`;
   if (cabin) {
     prompt = `Inside the ${KINDS[cabin.v.kind].name} · S add things · F drive · G get out · T storage`;
     if (target && cabin.isDoor(target.cell)) prompt = "Press T to get out";
@@ -2693,6 +2745,8 @@ document.addEventListener("mousedown", e => {
   aim();
   if (ballInHand() && !foe && !beast) {
     aiming = true;
+    since = performance.now();
+    plan = null;
     held = null;
     return;
   }
@@ -2703,7 +2757,6 @@ document.addEventListener("mousedown", e => {
 });
 document.addEventListener("mouseup", e => {
   if (e.button === 0 && aiming) {
-    aim();
     return shootBall();
   }
   if (e.button !== held) return;
@@ -2834,6 +2887,7 @@ renderer.setAnimationLoop(now => {
   drawWords();
   drawCockpit(light);
   drawAim();
+  if (playing) touchdown();
   drawHand(light, dt);
   effects.draw(battle.shots, playing ? dt : 0);
   drawHud();
