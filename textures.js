@@ -4,8 +4,9 @@
 
 import { MINERALS, GEM_TILES } from "./gems.js";
 import { FLOORS, GROUND_TILES } from "./grounds.js";
+import { BUILD_TILES, PICTURES } from "./building.js";
 
-export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = GROUND_TILES + FLOORS.length;
+export const TILE = 16, PAD = 16, CELL = TILE + PAD * 2, TILES = BUILD_TILES + PICTURES.length;
 
 export function drawSheet() {
   const canvas = document.createElement("canvas");
@@ -121,6 +122,7 @@ export function drawSheet() {
     fill(GEM_TILES + i * 2 + 1, metal ? (x, y) => (rim(x, y) ? dark : x === 1 || y === 1 ? b : y % 5 === 0 ? dark : a) : (x, y) => (rim(x, y) ? dark : x + y < 11 ? b : x + y > 19 ? dark : (x - y + 16) % 6 === 0 ? b : a), 10);
   });
   FLOORS.forEach(([name, color, vary], i) => fill(GROUND_TILES + i, name === "Court floor" ? (x, y) => (x % 4 === 3 || y === (x >> 2) * 5 % 16 ? color.map(v => v * 0.86) : color) : name === "Ice rink" ? (x, y) => ((x * 2 + y) % 19 === 0 ? [246, 252, 255] : color) : () => color, vary));
+  PICTURES.forEach(([pick, vary], i) => fill(BUILD_TILES + i, pick, vary));
   return canvas;
 }
 
@@ -134,7 +136,10 @@ export function shapeImage(sheet, shape) {
   // Very flat things, like blankets, are seen from above.
   if (shape.every(b => b[4] < 1.6)) shape = shape.map(([x0, , z0, x1, y1, z1, tile, color]) => [x0, 16 - z1, -y1, x1, 16 - z0, 0, tile, color]);
   const top = Math.max(16, ...shape.map(b => b[4]), ...shape.map(b => Math.max(b[3] - 8, 8 - b[0]) * 2));
-  for (const [x0, y0, , x1, y1, , tile, color] of [...shape].sort((a, b) => b[2] - a[2])) if (color !== undefined) {
+  for (const [x0, y0, , x1, y1, , tile, color] of [...shape].sort((a, b) => b[2] - a[2])) if (tile >= BUILD_TILES) { // a pattern, dyed
+    const k = 16 / top, [w, h] = [x1 - x0, y1 - y0];
+    ctx.drawImage(dyed(sheet, tile, color), Math.min(15, x0), Math.max(0, 16 - y1), Math.max(1, Math.min(16, w)), Math.max(1, h), 8 + (x0 - 8) * k, 16 - y1 * k, w * k, h * k);
+  } else if (color !== undefined) {
     const k = 16 / top;
     ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
     ctx.fillRect(8 + (x0 - 8) * k, 16 - y1 * k, (x1 - x0) * k, (y1 - y0) * k);
@@ -174,9 +179,16 @@ export function eggImage(main, second) {
   return canvas.toDataURL();
 }
 
-export function tileImage(sheet, tile) {
-  const canvas = document.createElement("canvas");
+export const tileImage = (sheet, tile, color = 0xffffff) => dyed(sheet, tile, color).toDataURL();
+function dyed(sheet, tile, color) {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), draw = () => ctx.drawImage(sheet, tile * CELL + PAD, 0, TILE, TILE, 0, 0, TILE, TILE);
   canvas.width = canvas.height = TILE;
-  canvas.getContext("2d").drawImage(sheet, tile * CELL + PAD, 0, TILE, TILE, 0, 0, TILE, TILE);
-  return canvas.toDataURL();
+  draw();
+  if (color === 0xffffff) return canvas;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+  ctx.fillRect(0, 0, TILE, TILE);
+  ctx.globalCompositeOperation = "destination-in"; // the holes stay holes
+  draw();
+  return canvas;
 }

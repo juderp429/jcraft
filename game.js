@@ -88,7 +88,7 @@ cabinCamera.rotation.order = "YXZ";
 // ---------- Turning blocks into triangles ----------
 let world; // set by loadWorld, below
 const OPAQUE = BLOCKS.map((b, i) => (b && ![LEAVES, GLASS, WATER].includes(i) && !b.stuffed && !b.shape && !b.clear ? 1 : 0));
-const LAMP_TILE = 17, GLOWING = [LAMP, LAVA, SCREEN, RED_LAMP_ON];
+const LAMP_TILE = 17, GLOWING = BLOCKS.map((b, i) => [LAMP, LAVA, SCREEN, RED_LAMP_ON].includes(i) || !!b?.glow);
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const FACE_LIGHT = [[0.72, 0.72], [0.5, 1], [0.84, 0.84]]; // [negative, positive] side of x, y, z
 const CORNER_LIGHT = [0.5, 0.68, 0.84, 1];                 // darker where blocks meet
@@ -167,7 +167,7 @@ function buildGeometry(cx, cz) {
           addShape(layers, BLOCKS[block].shape, x, y, z);
           continue;
         }
-        const { pos, uv, color, index } = layers[block === WATER ? 1 : GLOWING.includes(block) ? 2 : 0], bright = GLOWING.includes(block);
+        const { pos, uv, color, index } = layers[block === WATER || BLOCKS[block].glassy ? 1 : GLOWING[block] ? 2 : 0], bright = GLOWING[block], { tints } = BLOCKS[block];
         p[0] = x; p[1] = y; p[2] = z;
         for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) {
           q[0] = x; q[1] = y; q[2] = z;
@@ -177,7 +177,7 @@ function buildGeometry(cx, cz) {
           const other = world.get(...q);
           if (OPAQUE[other] || other === block || (block === WATER && other)) continue;
 
-          const tile = BLOCKS[block].tiles[axis === 1 ? (side ? 0 : 2) : 1];
+          const face = axis === 1 ? (side ? 0 : 2) : 1, tile = BLOCKS[block].tiles[face], dye = tints ? dyes[tints[face]] ??= new THREE.Color(tints[face]) : WHITE_DYE;
           const u = (axis + 1) % 3, v = (axis + 2) % 3;
           const base = pos.length / 3, shade = [];
           for (const [cu, cv] of side ? CORNERS : [...CORNERS].reverse()) {
@@ -191,7 +191,7 @@ function buildGeometry(cx, cz) {
             const open = a && b ? 0 : 3 - a - b - filled(u, v, du, dv);
             const light = bright ? 1 : FACE_LIGHT[axis][side] * CORNER_LIGHT[open];
             shade.push(light);
-            color.push(light, light, light);
+            color.push(light * dye.r, light * dye.g, light * dye.b);
           }
           // Split along the brighter diagonal so corner shadows look smooth.
           if (shade[0] + shade[2] >= shade[1] + shade[3]) index.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -530,6 +530,7 @@ function tapSpace(now) { // now: when the key was pressed, which is right even i
   if (flying) player.vel[1] = 0;
   say(flying ? "You're flying! Space goes up, Shift goes down. Press Space twice to stop." : "You stopped flying.");
 }
+const springy = block => block === TRAMPOLINE || !!BLOCKS[block]?.spring;
 function stepPlayer(dt) {
   const { vel } = player;
   const forward = keys.has("KeyW") - back(), right = keys.has("KeyD") - keys.has("KeyA");
@@ -538,7 +539,7 @@ function stepPlayer(dt) {
   player.slowed = Math.max(0, (player.slowed ?? 0) - dt); // by ice, webs and thorns
   const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (player.slowed ? 0.4 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  const ease = 1 - Math.exp(-dt * (player.grounded ? 14 : 5));
+  const ease = 1 - Math.exp(-dt * (player.grounded ? (BLOCKS[blockAt(-0.1)]?.slip ? 1.6 : 14) : 5));
   vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
   vel[2] += ((-right * sin - forward * cos) * speed - vel[2]) * ease;
   if (flying) {
@@ -549,6 +550,8 @@ function stepPlayer(dt) {
     const up = keys.has("Space");
     if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
     else vel[1] += ((up ? 4.5 : -1.8) - vel[1]) * (1 - Math.exp(-dt * 6));
+  } else if (BLOCKS[blockAt(0.1)]?.climb || BLOCKS[blockAt(0.9)]?.climb) { // a ladder: Space goes up, and without it you slide down slowly
+    vel[1] = keys.has("Space") ? 4.6 : Math.max(vel[1] - GRAVITY * dt, running() ? -5 : -2);
   } else {
     if (keys.has("Space") && player.grounded) vel[1] = JUMP;
     vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
@@ -562,7 +565,7 @@ function stepPlayer(dt) {
   const down = -vel[1];
   moveAxis(world, player, 1, vel[1] * dt);
   if (flying && player.grounded && running()) flying = false; // landed
-  if (!flying && player.grounded && down > 4 && [-1, 1].some(a => [-1, 1].some(b => world.get(Math.floor(player.pos[0] + a * 0.28), Math.floor(player.pos[1] - 0.1), Math.floor(player.pos[2] + b * 0.28)) === TRAMPOLINE))) {
+  if (!flying && player.grounded && down > 4 && [-1, 1].some(a => [-1, 1].some(b => springy(world.get(Math.floor(player.pos[0] + a * 0.28), Math.floor(player.pos[1] - 0.1), Math.floor(player.pos[2] + b * 0.28)))))) {
     vel[1] = Math.min(24, Math.max(keys.has("Space") ? down * 1.12 + 2 : down * 0.8, 6)); // boing!
     player.grounded = false;
     sound("boing", player.pos);
@@ -950,6 +953,24 @@ function useMore(block) {
     return true;
   }
   if (b.does === "saw") { sawUp(cell); return true; }
+  if (b.does === "workbench") {
+    if (!survival) say("In Creative you have everything already! Press B.");
+    else { crafting = RECIPES; leaveTo("craft"); }
+    return true;
+  }
+  if (b.does === "dispense") {
+    if (cabin) say("Not in here! It would bounce everywhere.");
+    else if (balls.list.length > 12) say("Whoa, slow down! Wait for the balls to stop.");
+    else {
+      const far = Math.hypot(player.pos[0] - middle[0], player.pos[2] - middle[2]) || 1, dx = (player.pos[0] - middle[0]) / far, dz = (player.pos[2] - middle[2]) / far, size = Math.max(Math.abs(dx), Math.abs(dz));
+      const ball = oneOf(BALLS), o = balls.throwFrom([middle[0] + dx / size * 0.85, cell[1] + 0.5, middle[2] + dz / size * 0.85], ball, [dx * 3 + Math.random() - 0.5, 5, dz * 3 + Math.random() - 0.5]);
+      o.from = null; // nobody threw it, so it doesn't count
+      sound("pop", player.pos);
+      say(`Pop! Out came a ${BLOCKS[ball].name.toLowerCase()}.`);
+    }
+    return true;
+  }
+  if (b.does === "drill") { drill(cell); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);
     puff([middle[0], cell[1] + 1.2, middle[2]], b.pops, 6, 1.2, 0.06, 0.8);
@@ -1040,6 +1061,36 @@ function useMore(block) {
     say(oneOf(b.says));
   }
   return true;
+}
+
+// ---------- The dispenser and the drill ----------
+const BALLS = MORE.flatMap((b, i) => (b.kick && b.size > 0.1 ? [SPACE_FROM + i] : []));
+let drilling = false;
+function drill([x, y, z]) { // digs a tunnel, two blocks high, away from you
+  if (cabin) return say("Not in here! You'd make a hole in the wall.");
+  if (drilling) return say("It's still busy. Brrrrr!");
+  const here = world, along = Math.abs(look.x) > Math.abs(look.z), dx = along ? Math.sign(look.x) : 0, dz = along ? 0 : Math.sign(look.z);
+  drilling = true;
+  say("BRRRRRRR! Digging a tunnel!");
+  const dig = (n, found) => {
+    const row = [0, 1].map(up => [x + dx * n, y + up, z + dz * n]), blocks = here.loaded(row[0][0], row[0][2]) ? row.map(c => here.get(...c)) : [];
+    const stop = n > 16 || !blocks.length || blocks.some(b => b === WATER || b === LAVA || BLOCKS[b]?.unbreakable);
+    if (stop || world !== here) {
+      drilling = false;
+      if (world === here) say(found ? `All done! The drill dug out ${found} blocks.${survival ? " They're in your inventory." : ""}` : "There's nothing to dig there. Put the drill in front of a hill.");
+      return;
+    }
+    row.forEach((c, i) => {
+      if (!blocks[i]) return;
+      survival?.collect(blocks[i], here.edits.has(here.index(...c)));
+      changeBlock(c, 0);
+      found++;
+      effects.puff(c.map(v => v + 0.5), 0x9a8a78, 8, 2.5, 0.1, 0.6, true);
+    });
+    if (n % 2) sound("saw", player.pos);
+    setTimeout(() => dig(n + 1, found), 110);
+  };
+  dig(1, 0);
 }
 
 // ---------- What you look like ----------
@@ -1815,7 +1866,7 @@ function act(button) {
 const SLOTS = 10;
 const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, GLASS, LAMP, SNOW, CONCRETE, ROAD, RED, PURPLE, ...BLOCKS.keys()].filter((b, i) => i < 15 || b >= FRIDGE && BLOCKS[b] && !BLOCKS[b].hidden);
 const ICONS = {}; // each is made when it's first needed
-const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1]) : shapeImage(sheet, b.look ?? b.shape));
+const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22][enemy] })) };

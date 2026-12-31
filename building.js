@@ -1,0 +1,235 @@
+// Building blocks: woods, stones, colors, metals, and things from nature. Most of them are one pattern, dyed in many colors.
+// Saved worlds store the numbers of these blocks, so new ones go at the very end of the list.
+
+import { GROUND_TILES, FLOORS } from "./grounds.js";
+
+// ---------- Patterns: 16 x 16 pictures in shades of gray, or in color. x goes right and y goes down. ----------
+const g = v => [v, v, v];
+const spot = (x, y, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); }; // the same "random" number each time
+const rim = (x, y, n = 0) => x <= n || y <= n || x >= 15 - n || y >= 15 - n;
+const mid = (x, y) => Math.hypot(x - 7.5, y - 7.5);
+const near = (x, y, points) => { // which point is the nearest, and how close the next one is
+  const d = points.flatMap(([a, b], i) => [-16, 0, 16].flatMap(u => [-16, 0, 16].map(v => [Math.hypot(x - a - u, y - b - v), i]))).sort((p, q) => p[0] - q[0]);
+  return [d[0][1], d.find(e => e[1] !== d[0][1])[0] - d[0][0]];
+};
+const STONES = [[2, 3], [8, 1], [13, 5], [5, 8], [11, 11], [2, 13], [7, 14]];
+const mossy = base => (x, y) => (spot(x >> 1, y >> 1, 9) + spot(x, y, 4) * 0.4 > 0.95 ? [92, 140, 62] : base(x, y));
+const cobble = (x, y) => { const [i, gap] = near(x, y, STONES); return gap < 1.3 ? g(120) : g(196 + i * 9); };
+const bricks = (x, y) => (y % 5 === 4 || (x + (Math.floor(y / 5) % 2) * 5) % 10 === 9 || y === 15 ? g(128) : y % 5 === 0 ? g(244) : g(216));
+const fruit = (x, dark, light) => (x % 5 === 0 ? dark : light);
+
+const PATTERNS = {
+  bark: [(x, y) => (x + (spot(x >> 1, y >> 2) > 0.6 ? 1 : 0)) % 5 === 0 ? g(130) : g(212), 34],
+  rings: [(x, y) => (rim(x, y) ? g(130) : Math.floor(mid(x, y) * 0.9) % 2 ? g(204) : g(240)), 10],
+  boards: [(x, y) => (y % 5 === 4 || y === 15 ? g(140) : x === [3, 11, 7][Math.floor(y / 5) % 3] ? g(158) : (x + y * 7) % 11 === 0 ? g(206) : g(234)), 14],
+  smoothwood: [(x, y) => (x % 7 === 2 ? g(206) : g(234)), 14],
+  foliage: [(x, y) => (spot(x, y, 2) < 0.17 ? null : spot(x, y, 3) < 0.3 ? g(166) : g(226)), 34],
+  rough: [(x, y) => (spot(x >> 1, y >> 1, 1) < 0.2 ? g(184) : spot(x, y, 5) < 0.12 ? g(250) : g(220)), 16],
+  speckled: [(x, y) => (spot(x, y, 6) < 0.2 ? g(140) : spot(x, y, 7) < 0.25 ? g(254) : g(214)), 12],
+  veins: [(x, y) => { const v = Math.sin(x * 0.55 + Math.sin(y * 0.6) * 2 + y * 0.35); return Math.abs(v) < 0.16 ? g(176) : g(240); }, 8],
+  layers: [(x, y) => (y % 4 === 3 ? g(186) : y % 8 < 4 ? g(236) : g(216)), 12],
+  cobble: [cobble, 14],
+  polished: [(x, y) => (x === 15 || y === 15 ? g(150) : x === 0 || y === 0 ? g(252) : g(226)), 6],
+  bricks: [bricks, 10],
+  carved: [(x, y) => (rim(x, y) ? g(150) : rim(x, y, 2) ? g(236) : Math.abs(x - 7.5) + Math.abs(y - 7.5) < 3.2 ? g(250) : Math.abs(x - 7.5) + Math.abs(y - 7.5) < 5 ? g(150) : g(206)), 6],
+  pillar: [(x, y) => (y < 2 || y > 13 ? g(238) : y === 2 || y === 13 ? g(150) : x % 4 === 0 ? g(158) : x % 4 === 1 ? g(250) : g(220)), 6],
+  wool: [(x, y) => ((x >> 1) + (y >> 1)) % 2 ? g(206) : g(238), 20],
+  smooth: [() => g(238), 5],
+  powder: [() => g(232), 26],
+  clay: [(x, y) => (y % 6 === 5 ? g(204) : g(232)), 10],
+  mosaic: [(x, y) => { const a = x < 8 ? x : 15 - x, b = y < 8 ? y : 15 - y; return rim(x, y) ? g(150) : a + b === 7 || a + b === 8 ? g(255) : a + b > 11 ? g(170) : (a - b) % 4 === 0 ? g(190) : g(228); }, 6],
+  glass: [(x, y) => (rim(x, y) ? g(255) : x + y === 9 || x + y === 10 || x + y === 21 ? g(255) : g(214)), 4],
+  light: [(x, y) => (rim(x, y) ? g(176) : mid(x, y) < 5 ? g(255) : g(236)), 6],
+  checks: [(x, y) => ((x >> 2) + (y >> 2)) % 2 ? g(120) : g(250), 6],
+  stripes: [x => ((x >> 1) % 2 ? g(130) : g(250)), 6],
+  dots: [(x, y) => (Math.hypot(x % 8 - 3.5, y % 8 - 3.5) < 2.3 ? g(255) : g(170)), 6],
+  plates: [(x, y) => (x % 8 === 7 || y % 8 === 7 ? g(130) : x % 8 === 0 || y % 8 === 0 ? g(252) : (x % 8 === 1 || x % 8 === 6) && (y % 8 === 1 || y % 8 === 6) ? g(150) : g(214)), 6],
+  grate: [(x, y) => (x % 4 === 0 || y % 4 === 0 ? g(x % 4 === 0 && y % 4 === 0 ? 250 : 206) : null), 8],
+  ripples: [(x, y) => ((y + Math.round(Math.sin(x * 0.8) * 1.4) + 16) % 4 === 0 ? g(188) : g(232)), 10],
+  shingles: [(x, y) => { const row = y >> 2, a = (x + (row % 2) * 4) % 8; return y % 4 === 3 || a === 0 ? g(140) : y % 4 === 0 ? g(248) : g(212); }, 12],
+  weave: [(x, y) => ((x >> 2) + (y >> 2)) % 2 ? (y % 4 === 3 ? g(150) : g(236)) : (x % 4 === 3 ? g(150) : g(206)), 10],
+  parquet: [(x, y) => { const flip = ((x >> 3) + (y >> 3)) % 2, a = flip ? x : y; return a % 4 === 3 ? g(146) : flip ? g(232) : g(206); }, 12],
+  pebbles: [(x, y) => { const [i, gap] = near(x, y, [[1, 2], [5, 1], [9, 3], [14, 1], [3, 6], [7, 7], [12, 7], [1, 10], [5, 11], [10, 11], [14, 12], [3, 15], [8, 15]]); return gap < 0.9 ? g(130) : g(180 + i * 37 % 70); }, 14],
+  cracked: [(x, y) => { const [, gap] = near(x, y, [[3, 3], [11, 2], [6, 10], [14, 11]]); return gap < 0.9 ? g(110) : g(226); }, 14],
+  crystal: [(x, y) => { const v = (x + y) % 8, w = (x - y + 16) % 8; return v === 0 || w === 0 ? g(255) : v < 4 ? g(196) : g(226); }, 6],
+  puffs: [(x, y) => { const [, gap] = near(x, y, [[3, 4], [11, 3], [7, 10], [15, 12]]); return gap < 1.6 ? g(216) : g(250); }, 6],
+  flecks: [(x, y) => (spot(x, y, 11) < 0.07 ? [255, 236, 150] : spot(x, y, 12) < 0.06 ? [180, 220, 255] : g(150)), 14],
+  spots: [(x, y) => ([[3, 3, 2.4], [11, 5, 3], [5, 11, 2.8], [13, 13, 1.8]].some(([a, b, r]) => Math.hypot(x - a, y - b) < r) ? [250, 246, 236] : g(220)), 8],
+  dispenser: [(x, y) => (mid(x, y) < 2.6 ? g(40) : mid(x, y) < 4.2 ? g(255) : rim(x, y) ? g(130) : (x < 3 || x > 12) && (y < 3 || y > 12) ? g(90) : g(206)), 8],
+  hazard: [(x, y) => (y > 3 && y < 12 ? g(120) : (x + y) % 8 < 4 ? [44, 44, 50] : [250, 200, 50]), 8],
+  // In color
+  mossycobble: [mossy((x, y) => cobble(x, y).map(v => v * 0.62)), 14],
+  mossybricks: [mossy((x, y) => bricks(x, y).map(v => v * 0.62)), 12],
+  pumpkin: [x => fruit(x, [196, 96, 20], [236, 132, 36]), 14],
+  pumpkintop: [(x, y) => (mid(x, y) < 2 ? [92, 116, 48] : Math.abs(Math.atan2(y - 7.5, x - 7.5) * 1.6 % 1) < 0.16 ? [196, 96, 20] : [236, 132, 36]), 12],
+  lantern: [(x, y) => ((y > 3 && y < 7 && (x > 2 && x < 6 || x > 9 && x < 13)) || (y === 9 || y === 10) && x > 2 && x < 13 || y === 11 && x > 4 && x < 11 || y === 8 && (x === 2 || x === 13) ? [255, 226, 110] : fruit(x, [196, 96, 20], [236, 132, 36])), 10],
+  melon: [(x, y) => ((x + (spot(x >> 2, y >> 1) > 0.5 ? 1 : 0)) % 6 < 2 ? [42, 104, 44] : [120, 180, 72]), 12],
+  hay: [(x, y) => (y === 3 || y === 12 ? [170, 60, 44] : (x + y * 3) % 5 === 0 ? [176, 138, 44] : [222, 186, 76]), 24],
+  honeycomb: [(x, y) => { const row = Math.floor(y / 4), a = (x + (row % 2) * 4) % 8; return y % 4 === 0 || a === 0 ? [250, 206, 90] : a > 2 && a < 6 && y % 4 === 2 ? [186, 106, 20] : [222, 146, 36]; }, 10],
+  candycane: [(x, y) => ((x + y) % 8 < 4 ? [226, 48, 62] : [252, 248, 244]), 6],
+  chocolate: [(x, y) => (x % 8 === 0 || y % 8 === 0 ? [72, 40, 24] : x % 8 === 1 || y % 8 === 1 ? [148, 92, 58] : [112, 66, 40]), 8],
+  rainbow: [(x, y) => [[226, 60, 60], [240, 140, 44], [246, 214, 62], [84, 182, 84], [70, 130, 220], [142, 84, 200]][Math.min(5, Math.floor(y / 2.7))], 8],
+};
+export const BUILD_TILES = GROUND_TILES + FLOORS.length, PICTURES = Object.values(PATTERNS);
+const tile = name => { const i = Object.keys(PATTERNS).indexOf(name); if (i < 0) throw new Error(`No pattern: ${name}`); return BUILD_TILES + i; };
+
+// ---------- Making the blocks ----------
+const LIST = [];
+const block = (group, name, look, tint, cost, more = {}) => { // look: a pattern, or [top, side, bottom]. tint: a color, or one for each
+  const looks = [look].flat(), tints = [tint].flat(), three = a => (a.length === 1 ? [a[0], a[0], a[0]] : [a[0], a[1], a[2] ?? a[0]]);
+  LIST.push({ name, use: "For building", cost, group, tiles: three(looks.map(tile)), tints: three(tints), ...more });
+};
+const shape = (group, name, boxes, look, tint, cost, more = {}) => LIST.push({ name, use: "For building", cost, group, shape: boxes.map(b => [...b, tile(look), tint]), look: more.side?.map(b => [...b, tile(look), tint]), ...more });
+const SLAB = [[0, 8, 0, 16, 16, 16]], CARPET = [[0, 0, 0, 16, 1, 16]];
+const STAIRS = [[0, 0, 0, 16, 8, 16], [0, 8, 8, 16, 16, 16]], STAIRS_SIDE = [[0, 0, 0, 16, 8, 1], [8, 8, 0, 16, 16, 1]];
+const FENCE = [[6, 0, 6, 10, 16, 10], [0, 4, 7, 6, 7, 9], [10, 4, 7, 16, 7, 9], [0, 10, 7, 6, 13, 9], [10, 10, 7, 16, 13, 9]];
+const WALL = [[4, 0, 4, 12, 16, 12], [0, 0, 5, 4, 13, 11], [12, 0, 5, 16, 13, 11]];
+const slab = (group, name, ...rest) => shape(group, `${name} slab`, SLAB, ...rest, { makes: 8, still: true, use: "Half as thick, flat on top" });
+const stairs = (group, name, ...rest) => shape(group, `${name} stairs`, STAIRS, ...rest, { makes: 4, side: STAIRS_SIDE, use: "Jump up them, or make a roof" });
+
+// ---------- Woods: bark, inside, leaves ----------
+const WOODS = [
+  ["Oak", 0x7a5c3a, 0xc49a5e, 0x4e9a3c], ["Birch", 0xe4e0d2, 0xe6d3a0, 0x86b450], ["Spruce", 0x4c3828, 0x8c6640, 0x33684a], ["Walnut", 0x54402e, 0x6e4c32, 0x5c8a34], ["Maple", 0x8c7864, 0xdeb27c, 0xd8642c],
+  ["Cherry", 0x6c3a34, 0xd68c80, 0xf2a4c4], ["Acacia", 0x868074, 0xca7440, 0x90a838], ["Mahogany", 0x5e3c30, 0x9a4632, 0x2e7e36], ["Teak", 0x907858, 0xb88448, 0x5a9e48], ["Ebony", 0x36302e, 0x443a38, 0x2c5834],
+  ["Redwood", 0x8e4a32, 0xb4583e, 0x3a7044], ["Willow", 0x6e6a50, 0xbcb27a, 0x9cc060], ["Palm", 0xa88c60, 0xdcbc84, 0x58b048], ["Ash", 0xa8a294, 0xeadcc0, 0x74aa4c], ["Olive", 0x7c786a, 0xb6a05a, 0x8a9a62],
+  ["Bamboo", 0x9ab84c, 0xdccc74, 0x72bc48],
+];
+for (const [name, bark, inside, leaves] of WOODS) {
+  const G = "Wood blocks";
+  block(G, name === "Birch" ? "Pale birch wood" : `${name} wood`, ["rings", "bark"], [inside, bark], { 5: 1 }, { mine: 1.2 });
+  block(G, `Smooth ${name.toLowerCase()} wood`, ["rings", "smoothwood"], inside, { 5: 1 }, { mine: 1.2 });
+  block(G, `${name} planks`, "boards", inside, { 7: 1 }, { mine: 1 });
+  block(G, `${name} parquet`, "parquet", inside, { 7: 1 }, { mine: 1 });
+  slab(G, name, "boards", inside, { 7: 4 });
+  stairs(G, name, "boards", inside, { 7: 4 });
+  shape(G, `${name} fence`, FENCE, "smoothwood", inside, { 7: 3 }, { makes: 3 });
+  block(G, `${name} leaves`, "foliage", leaves, { 6: 1 }, { clear: true, mine: 0.4 });
+}
+
+// ---------- Stones ----------
+const ROCKS = [
+  ["Gray stone", 0x9a9ca0, "rough"], ["Granite", 0xc08c78, "speckled"], ["Diorite", 0xe4e4e4, "speckled"], ["Andesite", 0xa0a49e, "speckled"], ["Marble", 0xf6f4f0, "veins"], ["Black marble", 0x4a4a54, "veins"], ["Green marble", 0x62987a, "veins"],
+  ["Slate", 0x586470, "layers"], ["Limestone", 0xded6bc, "rough"], ["Basalt", 0x54545c, "pillar"], ["Sandstone", 0xe8d296, "layers"], ["Red sandstone", 0xd08048, "layers"], ["Quartzite", 0xf0dcd8, "crystal"], ["Obsidian", 0x382c50, "crystal"],
+  ["Travertine", 0xe6ccaa, "ripples"], ["Soapstone", 0x92a494, "rough"], ["Moon rock", 0xc4c8d0, "pebbles"], ["Mars rock", 0xc05a3a, "cracked"],
+];
+for (const [name, color, look] of ROCKS) {
+  const G = "Stone blocks", rock = { pick: 1, mine: 1.6 };
+  block(G, name, look, color, { 3: 1 }, rock);
+  block(G, `${name} cobbles`, "cobble", color, { 3: 1 }, rock);
+  block(G, `Polished ${name.toLowerCase()}`, "polished", color, { 3: 1 }, rock);
+  block(G, `${name} bricks`, "bricks", color, { 3: 1 }, rock);
+  block(G, `Carved ${name.toLowerCase()}`, "carved", color, { 3: 1 }, rock);
+  block(G, `${name} pillar`, ["polished", "pillar"], color, { 3: 1 }, rock);
+  slab(G, name, "bricks", color, { 3: 4 });
+  stairs(G, name, "bricks", color, { 3: 4 });
+  shape(G, `${name} wall`, WALL, "cobble", color, { 3: 3 }, { makes: 3 });
+}
+block("Stone blocks", "Mossy cobbles", "mossycobble", 0xffffff, { 3: 1, 6: 1 }, { pick: 1, mine: 1.6 });
+block("Stone blocks", "Mossy bricks", "mossybricks", 0xffffff, { 3: 1, 6: 1 }, { pick: 1, mine: 1.6 });
+
+// ---------- Sixteen colors ----------
+const COLORS = [
+  ["White", 0xf8f8f4], ["Light gray", 0xb4b8bc], ["Gray", 0x6a6e76], ["Black", 0x2a2a32], ["Brown", 0x84583a], ["Red", 0xd03a3c], ["Orange", 0xf08832], ["Yellow", 0xf8d44a],
+  ["Lime", 0x9cd83e], ["Green", 0x3e9a48], ["Teal", 0x2aa49c], ["Sky blue", 0x7ac6f2], ["Blue", 0x3a62cc], ["Purple", 0x7c48b8], ["Magenta", 0xce4ab2], ["Pink", 0xf6a2c0],
+];
+for (const [name, color] of COLORS) {
+  const G = "Colorful blocks", make = (kind, look, cost, more) => block(G, `${name} ${kind}`, look, color, cost, { makes: 4, ...more });
+  make("wool", "wool", { 6: 4 }, { mine: 0.7 });
+  shape(G, `${name} wool carpet`, CARPET, "wool", color, { 6: 2 }, { makes: 4, thin: true, still: true, use: "Soft on your feet" });
+  make("concrete", "smooth", { 3: 2, 4: 2 }, { pick: 1, mine: 1.4 });
+  make("concrete powder", "powder", { 4: 4 }, { mine: 0.6 });
+  make("clay", "clay", { 2: 4 }, { mine: 1 });
+  make("mosaic", "mosaic", { 3: 2, 4: 2 }, { pick: 1, mine: 1.4 });
+  make("stained glass", "glass", { 4: 4, coal: 1 }, { clear: true, glassy: true, mine: 0.4 });
+  make("light", "light", { 4: 2, coal: 1 }, { glow: true, mine: 0.6, use: "Bright at night" });
+  make("roof tiles", "shingles", { 2: 4 }, { mine: 1 });
+  make("checkered tiles", "checks", { 3: 4 }, { pick: 1, mine: 1.4 });
+}
+block("Colorful blocks", "Rainbow block", "rainbow", 0xffffff, { 6: 4 }, { makes: 4 });
+
+// ---------- Metals ----------
+const METALS = [["Iron", 0xdcdcd8], ["Steel", 0x98a4b0], ["Gold", 0xf6c838], ["Copper", 0xd8845a], ["Old copper", 0x68b498], ["Bronze", 0xb0803c], ["Titanium", 0xb8c0d8], ["Black iron", 0x44464e], ["Rusty", 0xa85c34]];
+for (const [name, color] of METALS) {
+  const G = "Metal blocks", hard = { pick: 2, mine: 2, makes: 4 };
+  block(G, `${name} plates`, "plates", color, { iron: 1 }, hard);
+  block(G, `${name} sheet`, "ripples", color, { iron: 1 }, hard);
+  block(G, `${name} grate`, "grate", color, { iron: 1 }, { ...hard, clear: true });
+  block(G, `Polished ${name.toLowerCase()}`, "polished", color, { iron: 1 }, hard);
+  stairs(G, `${name} metal`, "plates", color, { iron: 1 });
+  shape(G, `${name} bars`, [1, 5, 9, 13].map(x => [x, 0, 7, x + 2, 16, 9]), "smooth", color, { iron: 1 }, { makes: 4, use: "You can see through them" });
+}
+
+// ---------- Nature, weather and sweets ----------
+const N = "Nature blocks", nature = (name, look, tint, cost, more = {}) => block(N, name, look, tint, cost, { makes: 2, mine: 0.8, ...more });
+nature("Gravel", "pebbles", 0xa09c98, { 3: 1 });
+nature("River pebbles", "pebbles", 0x90a8b8, { 3: 1 });
+nature("Rich soil", "powder", 0x553c2a, { 2: 1 });
+nature("Rocky dirt", "pebbles", 0x8c6848, { 2: 1 });
+nature("Dry mud", "cracked", 0xb08c64, { 2: 1 });
+nature("Clay dirt", "smooth", 0xa8b0bc, { 2: 1 });
+nature("White sand", "powder", 0xf8f2e2, { 4: 1 });
+nature("Red sand", "powder", 0xd07c48, { 4: 1 });
+nature("Black sand", "powder", 0x46444c, { 4: 1 });
+nature("Pink sand", "powder", 0xf4c4bc, { 4: 1 });
+nature("Rippled sand", "ripples", 0xe8d69e, { 4: 1 });
+nature("Volcano ash", "powder", 0x86848a, { 3: 1 });
+nature("Moss block", "wool", 0x6c9a3c, { 6: 1 });
+nature("Autumn grass", "powder", 0xd49a3c, { 1: 1 });
+nature("Dry grass", "powder", 0xc4b45e, { 1: 1 });
+nature("Jungle grass", "powder", 0x3c9c34, { 1: 1 });
+nature("Snow bricks", "bricks", 0xf4faff, { 14: 1 });
+nature("Packed snow", "puffs", 0xf0f8ff, { 14: 1 });
+nature("Clear ice", "crystal", 0xb4e2fa, { 14: 1 }, { clear: true, glassy: true, slip: true, use: "Slippery!" });
+nature("Blue ice", "crystal", 0x78b8f4, { 14: 1 }, { slip: true, use: "Slippery!" });
+nature("Frosty ice", "cracked", 0xd4eefa, { 14: 1 }, { slip: true, use: "Slippery!" });
+nature("Red mushroom cap", "spots", 0xdc4440, { 6: 1 });
+nature("Brown mushroom cap", "smooth", 0xa87c58, { 6: 1 });
+nature("Purple mushroom cap", "spots", 0x9c60cc, { 6: 1 });
+nature("Mushroom stem", ["rings", "smoothwood"], 0xf2e8d4, { 6: 1 });
+nature("Pumpkin block", ["pumpkintop", "pumpkin"], 0xffffff, { 6: 2 });
+nature("Smiling pumpkin", ["pumpkintop", "lantern"], 0xffffff, { 6: 2 });
+nature("Glowing pumpkin", ["pumpkintop", "lantern"], 0xffffff, { 6: 2, coal: 1 }, { glow: true, use: "Bright at night" });
+nature("Melon block", "melon", 0xffffff, { 6: 2 });
+nature("Hay bale", ["wool", "hay"], [0xdebc50, 0xffffff], { 6: 2 });
+nature("Straw", "weave", 0xe2c264, { 6: 1 });
+nature("Honeycomb", "honeycomb", 0xffffff, { 6: 2 });
+nature("Sponge", "dots", 0xe8cc58, { 6: 1 });
+for (const [name, color] of [["Pink", 0xf07ca4], ["Orange", 0xf4904c], ["Yellow", 0xf2d450], ["Purple", 0xa464d0], ["Blue", 0x4c7ce0], ["White", 0xf4ece4]]) nature(`${name} coral block`, "dots", color, { 4: 1 });
+nature("Cactus block", ["rings", "stripes"], 0x62a848, { 6: 2 });
+nature("Glow stone", "crystal", 0xffd470, { 3: 1, coal: 1 }, { glow: true, use: "Bright at night" });
+nature("Hot coals", "cracked", 0xff7030, { 3: 1, coal: 1 }, { glow: true, use: "Looks hot, but it won't burn you" });
+nature("Starry block", "flecks", 0x5058a8, { 3: 1, coal: 1 }, { use: "A piece of the night sky" });
+nature("Cloud", "puffs", 0xffffff, { 14: 1 }, { spring: true, use: "Bouncy! Jump on it" });
+nature("Storm cloud", "puffs", 0x8a92a4, { 14: 1 }, { spring: true, use: "Bouncy! Jump on it" });
+for (const [name, color] of [["Strawberry", 0xf4485c], ["Lime", 0x90e044], ["Blueberry", 0x5470f0], ["Grape", 0xa450d8], ["Orange", 0xff9a30]]) nature(`${name} jelly`, "smooth", color, { 6: 2 }, { clear: true, glassy: true, spring: true, use: "Wobbly and bouncy! Jump on it" });
+nature("Candy cane block", "candycane", 0xffffff, { 6: 1 });
+nature("Chocolate block", "chocolate", 0xffffff, { 2: 2 });
+nature("White chocolate block", "polished", 0xf6e8c8, { 2: 2 });
+nature("Gingerbread", "dots", 0xb87238, { 2: 2 });
+nature("Cookie block", "speckled", 0xd8a05c, { 2: 2 });
+nature("Bubblegum", "smooth", 0xff8cc4, { 6: 2 }, { spring: true, use: "Bouncy! Jump on it" });
+nature("Cotton candy block", "puffs", 0xffb8dc, { 6: 2 });
+nature("Frosting", "ripples", 0xfff0f4, { 14: 1 });
+
+// ---------- Useful ones ----------
+const U = "Handy blocks", handy = (...rest) => block(U, ...rest);
+handy("Wooden crate", "weave", 0xc09054, { 7: 4 }, { says: ["It's full of... another, smaller crate!", "Knock, knock. Nobody's in there."], use: "Press T to peek inside" });
+handy("Barrel", ["rings", "stripes"], 0xb07a44, { 7: 4 }, { says: ["It smells like pickles!", "Slosh, slosh! Apple juice."], use: "Press T to look inside" });
+handy("Furnace", ["polished", "cobble"], 0xa09a94, { 3: 6 }, { says: ["Mmm, warm bread!", "Ding! The pizza is ready."], use: "Press T to check on dinner" });
+handy("Beehive", "honeycomb", 0xf0c878, { 7: 3 }, { says: ["Bzzzz! The bees say hello.", "Bzz! They're busy making honey."], use: "Press T to say hi to the bees" });
+handy("Mystery block", "carved", 0x8c5cd8, { 7: 2, coal: 1 }, { says: ["It hums a little tune.", "It says: not today!", "You hear a tiny giggle."], use: "Press T to find out", glow: true });
+handy("Dispenser", ["polished", "dispenser"], 0x9ab0c4, { 3: 4, iron: 1 }, { does: "dispense", use: "Press T to pop out a surprise ball" });
+handy("Workbench", ["parquet", "boards"], 0xc88c50, { 7: 4 }, { does: "workbench", use: "Press T to craft things" });
+handy("Basket block", "weave", 0xd6a868, { 7: 2 });
+const rung = y => [2, y, 14, 14, y + 2, 15];
+for (const [name, look, color, cost] of [["Wooden ladder", "smoothwood", 0xb88850, { 7: 2 }], ["Iron ladder", "smooth", 0xb8c0c8, { iron: 1 }], ["Rainbow ladder", "rainbow", 0xffffff, { 7: 2 }]])
+  shape(U, name, [[1, 0, 13.6, 3, 16, 15.4], [13, 0, 13.6, 15, 16, 15.4], ...[1, 5, 9, 13].map(rung)], look, color, cost, { makes: 4, thin: true, climb: true, use: "Put it on a wall. Hold Space to climb" });
+shape(U, "Vines", [[0, 0, 15, 16, 16, 15.4]], "foliage", 0x4c9a3c, { 6: 2 }, { makes: 4, thin: true, climb: true, use: "Put them on a wall. Hold Space to climb" });
+shape(U, "Rope", [[7, 0, 7, 9, 16, 9]], "stripes", 0xd8b878, { 6: 2 }, { makes: 4, thin: true, climb: true, use: "Hold Space to climb" });
+shape(U, "Scaffolding", [[0, 14, 0, 16, 16, 16], ...[[0, 0], [14, 0], [0, 14], [14, 14]].map(([x, z]) => [x, 0, z, x + 2, 14, z + 2])], "smoothwood", 0xd8b468, { 7: 2 }, { makes: 4, thin: true, climb: true, still: true, use: "Hold Space to climb up through it" });
+shape(U, "Anvil", [[2, 0, 4, 14, 3, 12], [5, 3, 6, 11, 8, 10], [0, 8, 4, 16, 14, 12]], "smooth", 0x50545e, { iron: 4 }, { says: ["CLANG! CLANG!", "Bonk! That's heavy."], use: "Press T to hit it" });
+shape(U, "Cauldron", [[0, 2, 0, 16, 5, 16], [0, 5, 0, 2, 16, 16], [14, 5, 0, 16, 16, 16], [2, 5, 0, 14, 16, 2], [2, 5, 14, 14, 16, 16], [1, 0, 1, 4, 2, 4], [12, 0, 1, 15, 2, 4], [1, 0, 12, 4, 2, 15], [12, 0, 12, 15, 2, 15]], "smooth", 0x44464e, { iron: 3 }, { says: ["Bubble, bubble! It's soup.", "Glub, glub!"], use: "Press T to stir it" });
+shape(U, "Drill", [[1, 2, 6, 15, 13, 16], [6, 13, 9, 10, 15, 13], [0, 0, 7, 4, 3, 15], [12, 0, 7, 16, 3, 15]], "hazard", 0xffffff, { iron: 4, coal: 2 }, { does: "drill", use: "Press T to dig a tunnel" });
+LIST.at(-1).shape.push(...[[4, 4, 4, 12, 12, 6], [5, 5, 2, 11, 11, 4], [6, 6, 0, 10, 10, 2], [7, 7, -2, 9, 9, 0]].map(b => [...b, tile("ripples"), 0xc4ccd4])); // the pointy end
+
+export const BUILDING = LIST;

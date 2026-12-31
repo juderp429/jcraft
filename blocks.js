@@ -20,9 +20,10 @@ import { NUCLEAR } from "./nuclear.js";
 import { COZY } from "./cozy.js";
 import { CLOTHES } from "./clothes.js";
 import { GROUNDS } from "./grounds.js";
+import { BUILDING } from "./building.js";
 
 // The newest lists. Add anything new at the very end of this one, or the numbers of the others would change.
-export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS, ...BAGS, ...SPORTS, ...PRINTERS, ...OFFICE, ...SAWS, ...NUCLEAR, ...COZY, ...CLOTHES, ...GROUNDS];
+export const MORE = [...SPACE, ...DOORS, ...INSTRUMENTS, ...THINGS, ...GEMS, ...FOODS, ...SCHOOL, ...CURTAINS, ...BAGS, ...SPORTS, ...PRINTERS, ...OFFICE, ...SAWS, ...NUCLEAR, ...COZY, ...CLOTHES, ...GROUNDS, ...BUILDING];
 
 // tiles: [top, side, bottom] picture numbers in the texture sheet (see textures.js)
 export const BLOCKS = [
