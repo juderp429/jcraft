@@ -3,6 +3,7 @@
 import { BLOCKS } from "./blocks.js";
 
 const GRAVITY = 18, LONGEST = 9; // LONGEST: seconds before a ball stops wherever it is
+export const HOMER = 24; // how many blocks a baseball has to fly for a home run
 const CHEERS = { hoop: ["SWISH! Two points!", "Nothing but net! Two points!", "What a shot! Two points!"], net: ["GOOOOOAL!", "GOAL! The crowd goes wild!"], posts: ["FIELD GOAL! Three points!", "It's GOOD! Right over the bar! Three points!"], hole: ["Hole in one!", "Plop! Right in the hole."] };
 
 export class Balls {
@@ -28,7 +29,9 @@ export class Balls {
   // Where a ball thrown or kicked from pos goes, when you look from eyes the way dir: { vel, path, goal }. goal: the one it will go in, if you're aiming at one.
   // power: 0 to 1, only for basketball. About halfway is just right, and your aim has to be good too.
   plan(pos, dir, block, eyes = pos, power = 0.5) {
-    const now = performance.now(), { size, shoot: kind } = BLOCKS[block]; // kind: hoop, net or posts
+    const now = performance.now(), { size, shoot: kind } = BLOCKS[block]; // kind: hoop, net, posts or bases
+    if (kind === "bases") return this.hit(pos, dir, size, power);
+    const puck = BLOCKS[block].sport === "puck"; // low and fast
     if (this.near?.kind !== kind || now - this.near.when > 300) this.near = { when: now, kind, goals: this.goals(pos, kind === "posts" ? 26 : 20, 6, 12).filter(g => g.goal === kind) };
     if (kind === "hoop") return this.shot(pos, dir, size, eyes, power);
     let best = null;
@@ -43,15 +46,15 @@ export class Balls {
       const at = middle.map((v, i) => (high[i] - low[i] < edge * 2 ? v : Math.max(low[i] + edge, Math.min(high[i] - edge, eyes[i] + dir[i] * reach))));
       const to = at.map((v, i) => v - pos[i]), eye = at.map((v, i) => v - eyes[i]), away = Math.hypot(...eye), far = Math.hypot(to[0], to[2]);
       const off = Math.acos(Math.min(1, (eye[0] * dir[0] + eye[1] * dir[1] + eye[2] * dir[2]) / away));
-      const time = Math.max(0.3, far / (kind === "net" ? 15 : 17));
+      const time = Math.max(puck ? 0.2 : 0.3, far / (puck ? 24 : kind === "net" ? 15 : 17));
       if (off < 0.04 + Math.atan(0.5 / away) && (!best || off < best.off)) best = { off, to, g, time };
     }
     if (best) {
       const { to, time, g } = best, vel = [to[0] / time, to[1] / time + GRAVITY * time / 2, to[2] / time], path = this.path(pos, vel, size, time);
       if (path.whole) return { vel, path, goal: g };
     }
-    const [speed, up] = { net: [14, 4], posts: [16, 4] }[kind], vel = [dir[0] * speed, dir[1] * speed + up, dir[2] * speed];
-    if (kind === "net") vel[1] = Math.max(1, vel[1]);
+    const [speed, up] = puck ? [18, 1] : { net: [14, 4], posts: [16, 4] }[kind], vel = [dir[0] * speed, dir[1] * speed + up, dir[2] * speed];
+    if (kind === "net") vel[1] = Math.max(puck ? 0.3 : 1, vel[1]);
     return { vel, path: this.path(pos, vel, size, 2.5), goal: null };
   }
   // A basketball shot: it goes where you point, as hard as your power says.
@@ -75,6 +78,20 @@ export class Balls {
     const n = path.findIndex((p, i) => i && p[1] < path[i - 1][1] && p[0] > x0 + edge && p[0] < x1 - edge && p[2] > z0 + edge && p[2] < z1 - edge && p[1] > y0 + edge && p[1] < y1 - edge);
     const shown = path.slice(0, n < 0 ? undefined : n + 1).filter((_, i) => i % 2 === 0);
     return { vel, path: shown, goal: n < 0 ? null : g, near: g };
+  }
+  // A baseball hit with a bat: the best swings are hard, and up a little.
+  hit(pos, dir, size, power) {
+    const up = Math.min(1.25, Math.max(0, Math.asin(dir[1])) + 0.42), flat = Math.hypot(dir[0], dir[2]) || 1, speed = 11 + power * 14;
+    const vel = [dir[0] / flat * Math.cos(up) * speed, Math.sin(up) * speed, dir[2] / flat * Math.cos(up) * speed], path = this.path(pos, vel, size, 4), end = path.at(-1) ?? pos;
+    return { vel, path, goal: Math.hypot(end[0] - pos[0], end[2] - pos[2]) > HOMER + 0.4 ? "home run" : null };
+  }
+  // How far a baseball went before it came down
+  bases(o) {
+    const far = Math.floor(o.far), runs = far >= HOMER ? 4 : far >= 17 ? 3 : far >= 11 ? 2 : far >= 5 ? 1 : 0;
+    if (!runs) return this.hooks.missed("Bonk! That one didn't go far. Look up a little and try again.");
+    o.scored = true;
+    this.points += runs;
+    this.hooks.score(`${["", "A single! One point!", "A double! Two points!", "A triple! Three points!", "HOME RUN!!! Four points!"][runs]} It flew ${far} blocks! Score: ${this.points}`, o.pos.map(Math.floor));
   }
   path(pos, vel, r, time, step = 0.04) {
     const path = [];
@@ -152,8 +169,10 @@ export class Balls {
       }
       const model = o.model, speed = Math.hypot(o.vel[0], o.vel[2]);
       model.position.set(...o.pos);
+      if (o.from && !o.landed) o.far = Math.max(o.far ?? 0, Math.hypot(o.pos[0] - o.from[0], o.pos[2] - o.from[2]));
       if (ground && !o.landed) {
         o.landed = true;
+        if (o.from && !o.scored && BLOCKS[o.block].shoot === "bases") this.bases(o);
         if (o.near && !o.scored) this.hooks.missed();
       }
       if (BLOCKS[o.block].spiral && !o.landed) model.userData.spiral?.(o.vel, o.age * 14);

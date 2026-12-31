@@ -1173,7 +1173,7 @@ const ballHooks = {
     sound("cheer", player.pos);
     effects.puff([x + 0.5, y + 1.6, z + 0.5], 0xffd84a, 30, 3.5, 0.1, 1.1, true);
   },
-  missed: () => say(oneOf(["So close! Try again!", "Ooh, just missed! Let go when the dots are green.", "Clank! Almost. Have another go!"])),
+  missed: text => say(text ?? oneOf(["So close! Try again!", "Ooh, just missed! Let go when the dots are green.", "Clank! Almost. Have another go!"])),
   bounce: pos => sound("pop", pos),
   place([x, y, z], box) {
     const [a, b, c, d, e, f] = TURNS[turnAt(world, x, y, z)][2]([...box, 0]);
@@ -1183,13 +1183,15 @@ const ballHooks = {
 };
 let balls = null;
 
-// ---------- Playing basketball, soccer and football ----------
-const PLAY = { // what a ball is for: BLOCKS[ball].shoot
+// ---------- Playing with balls ----------
+const WOOD_PART = 0xb8864a, PLAY = { // by BLOCKS[ball].sport or .shoot. tool: what you hold too
   hoop: { got: "You've got the ball! Walk to dribble.", verb: "shoot", walk: "dribble", catch: "catch", at: "a hoop" },
   net: { got: "The ball is at your feet! Walk to dribble.", verb: "kick", walk: "dribble", catch: "stop", at: "the inside of a goal" },
   posts: { got: "You've got the football! Run it to a goalpost for a touchdown.", verb: "throw", walk: "run with it", catch: "catch", at: "the space between the goalposts" },
+  puck: { got: "The puck is on your stick! Walk to skate with it.", verb: "shoot", walk: "skate with it", catch: "stop", at: "the inside of a goal", tool: [[0.05, 1.35, 0.05, WOOD_PART, 0, 0.67, 0], [0.055, 0.22, 0.055, 0x1c1c22, 0, 1.28, 0], [0.36, 0.1, 0.05, 0x1c1c22, -0.14, 0.05, 0]] },
+  bases: { got: "You've got the baseball and a bat!", verb: "swing", walk: "carry it", catch: "catch", yes: "HOME RUN power! Let go to swing!", no: "Look up a little, and wait for green", tool: [[0.06, 0.32, 0.06, 0x3a2a20, 0, 0.12, 0], [0.09, 0.03, 0.09, WOOD_PART, 0, -0.05, 0], [0.08, 0.2, 0.08, WOOD_PART, 0, 0.36, 0], [0.12, 0.55, 0.12, WOOD_PART, 0, 0.7, 0], [0.09, 0.03, 0.09, WOOD_PART, 0, 0.98, 0]] },
 };
-const sportOf = block => PLAY[BLOCKS[block].shoot];
+const sportOf = block => PLAY[BLOCKS[block].sport ?? BLOCKS[block].shoot];
 let aiming = false, since = 0, plan = null, lastThrow = null; // lastThrow: in Creative you have one ball, so throwing again takes the old one away
 const ballInHand = () => !riding() && !cabin && BLOCKS[bar[selected]]?.shoot && (!survival || survival.count(bar[selected]) > 0);
 function holdBall(block) {
@@ -1215,8 +1217,8 @@ function catchBall(o) {
 }
 function handsAt() { // where the ball leaves your hands, or your feet
   if (BLOCKS[bar[selected]].shoot === "net") {
-    const { size } = BLOCKS[bar[selected]], [x, y, z] = player.pos, at = far => [x - Math.sin(player.yaw) * far, y + size + 0.02, z - Math.cos(player.yaw) * far];
-    return [1.6, 0.9, 0.4].map(at).find(p => !world.solid(...p.map(Math.floor))) ?? at(0);
+    const { size, sport } = BLOCKS[bar[selected]], [x, y, z] = player.pos, at = far => [x - Math.sin(player.yaw) * far, y + size + 0.02, z - Math.cos(player.yaw) * far];
+    return [sport ? 2.6 : 1.6, 0.9, 0.4].map(at).find(p => !world.solid(...p.map(Math.floor))) ?? at(0);
   }
   const pos = camera.position.toArray().map((v, i) => v + look.getComponent(i) * 0.35);
   return world.solid(...pos.map(Math.floor)) ? camera.position.toArray() : pos;
@@ -1239,7 +1241,7 @@ function shootBall() {
   }
   lastThrow = { balls, o: Object.assign(balls.throwFrom(from, block, vel), { near }) };
   away = 0.45;
-  sound(BLOCKS[block].shoot === "net" ? "hit" : "whoosh", player.pos);
+  sound(["net", "bases"].includes(BLOCKS[block].shoot) ? "hit" : "whoosh", player.pos);
   save();
 }
 // The dotted line that shows where it will go: green if it's going in
@@ -1277,23 +1279,40 @@ function touchdown() {
 }
 // The ball in front of you: held still, bouncing as you walk, or up by your face to shoot
 let bouncing = 0, away = 0, lift = 0; // how far through a bounce, how long until your hands show again, and how far it's lifted to shoot
-function drawBall(pivot, model, dt) {
+function drawBall(pivot, model, dt, tool) {
   const { grounded, vel } = player, walking = playing && !aiming && grounded && Math.hypot(vel[0], vel[2]) > 0.8, size = BLOCKS[bar[selected]].size;
   away = Math.max(0, away - dt);
-  pivot.visible = !away;
+  pivot.visible = !away || !!tool;
+  model.visible = !away;
+  const hitting = Math.sin(away / 0.45 * Math.PI), done = 1 - away / 0.45; // the stick or the bat swings as the ball leaves
   const was = bouncing;
   if (walking || bouncing) bouncing += dt * (running() ? 2.5 : 1.9);
-  if (was < 0.5 && bouncing >= 0.5 && BLOCKS[bar[selected]].shoot !== "posts") sound("pop", player.pos);
+  if (was < 0.5 && bouncing >= 0.5 && !["posts", "bases"].includes(BLOCKS[bar[selected]].shoot)) sound("pop", player.pos);
   if (bouncing >= 1) bouncing = walking ? bouncing % 1 : 0;
   const kind = BLOCKS[bar[selected]].shoot;
   if (kind === "net") { // at your feet, a little tap at a time
     const tap = Math.sin(bouncing * Math.PI);
     pivot.rotation.set(0, player.yaw, 0);
     model.position.set(Math.sin(performance.now() / 420) * (walking ? 0.16 : 0), size - EYE, -2.1 - tap * 0.4);
-    model.rotation.x -= dt * (walking ? 9 : 0);
+    if (tool) { // the puck slides from side to side, and the stick goes with it
+      const side = walking ? Math.sin(performance.now() / 260) * 0.3 : 0, back = aiming ? 0.45 : 0;
+      model.position.set(side, size - EYE, -2.9);
+      tool.position.set(side + 0.2, 0.02 - EYE + back * 0.3 + hitting * 0.15, -2.75 + back - hitting * 0.5);
+      tool.rotation.set(0.75 + back * 0.6 - hitting * 1.1, 0, -0.28);
+    } else model.rotation.x -= dt * (walking ? 9 : 0);
     return;
   }
   lift += ((aiming ? 1 : 0) - lift) * (1 - Math.exp(-dt * 16));
+  if (kind === "bases") { // the bat on the right and the ball on the left. When you aim, the ball goes up and down with your power.
+    const t = (performance.now() - since) / 1100 % 2, power = aiming ? (t < 1 ? t : 2 - t) : 0;
+    pivot.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+    model.position.set(-0.4 + 0.25 * lift, -0.5 + Math.sin(bouncing * Math.PI) * 0.04 + power * 0.4 * lift, -1.3);
+    tool.position.set(0.5 - (away ? done * 0.5 : 0), -0.5 + 0.12 * lift, -0.95);
+    tool.scale.setScalar(0.72);
+    if (away) tool.rotation.set(-1.1, 0, -0.9 + done * 2.6);
+    else tool.rotation.set(-0.25 + 0.55 * lift, 0, -0.15 - 0.45 * lift);
+    return;
+  }
   if (kind === "posts") { // under your arm, or up by your ear to throw
     pivot.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     model.scale.setScalar(0.75);
@@ -1670,22 +1689,24 @@ function drawHand(light, dt) {
   if (!handModel) {
     const pivot = new THREE.Group(), model = modelOf(w.parts);
     pivot.add(model);
+    const tool = ball && sportOf(key).tool ? modelOf(sportOf(key).tool) : null, first = tool ?? model;
+    if (tool) pivot.add(tool);
     // Drawn last and over everything, so it doesn't poke into walls.
-    model.traverse(part => {
+    pivot.traverse(part => {
       if (!part.isMesh) return;
       part.renderOrder = 7;
       part.material.transparent = true;
       part.material.depthWrite = true;
     });
-    model.children[0].renderOrder = 6;
-    model.children[0].onBeforeRender = r => r.clearDepth();
-    handModel = { key, pivot, model };
+    first.children[0].renderOrder = 6;
+    first.children[0].onBeforeRender = r => r.clearDepth();
+    handModel = { key, pivot, model, tool };
     scene.add(pivot);
   }
   const { pivot, model } = handModel, arc = Math.sin(swing * Math.PI);
   pivot.position.copy(camera.position);
   pivot.quaternion.copy(camera.quaternion);
-  if (ball) drawBall(pivot, model, dt);
+  if (ball) drawBall(pivot, model, dt, handModel.tool);
   else if (BUCKETS[key]) {
     model.scale.setScalar(0.8);
     model.position.set(0.4, -0.52, -0.75);
@@ -1906,7 +1927,7 @@ function drawHud() {
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (!prompt && ballInHand()) { const { verb, walk } = sportOf(bar[selected]); prompt = `Hold left click to aim · Let go to ${verb} · Walk to ${walk}`; }
-  if (aiming) prompt = goingIn ? `It's going in! Let go to ${sportOf(bar[selected]).verb}!` : plan?.near ? "Wait for green, then let go fast!" : `Point at ${sportOf(bar[selected]).at} until the dots turn green`;
+  if (aiming) prompt = goingIn ? sportOf(bar[selected]).yes ?? `It's going in! Let go to ${sportOf(bar[selected]).verb}!` : plan?.near ? "Wait for green, then let go fast!" : sportOf(bar[selected]).no ?? `Point at ${sportOf(bar[selected]).at} until the dots turn green`;
   const loose = !carrying && !aiming && movingBall();
   if (loose) prompt = `T to ${sportOf(loose.block).catch} the ball`;
   if (cabin) {
