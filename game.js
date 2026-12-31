@@ -103,6 +103,7 @@ const TURNS = [
 ];
 // Which of the TURNS a block has: its back goes to a wall. In the open, it faces whoever put it there.
 function turnAt(place, x, y, z) {
+  if (BLOCKS[place.get(x, y, z)]?.faces) return place.turned?.get(place.index(x, y, z)) ?? 0; // points the way you put it, whatever is next to it
   const way = TURNS.findIndex(([a, b]) => OPAQUE[place.get(x + a, y, z + b)]);
   return way >= 0 ? way : (place.turned ?? place.v?.turned)?.get(place.index(x, y, z)) ?? 0;
 }
@@ -326,7 +327,7 @@ function emptyBag(old, n, v) {
   if (v) delete v.bags[n]; else world.bags.delete(n);
   if (!BLOCKS[old]?.bag || !Object.keys(things).length || !survival) return;
   for (const [key, count] of Object.entries(things)) survival.give(key, count);
-  say("You got back everything that was in the bag.");
+  say("You got back everything that was inside.");
 }
 function changeBlock([x, y, z], block, dry = false) { // dry: water next to it doesn't flow in
   const old = world.get(x, y, z);
@@ -735,7 +736,7 @@ function aim() {
   if (person && (!pet || person.distance < pet.distance)) pet = null; else person = null;
   if (pet || person) target = null;
   wholeDoor(world);
-  beast = (survival || armed) && pet?.animal.wild && pet.distance < Math.max(3.4, armed?.reach ?? 0) + pet.animal.half ? pet.animal : null;
+  beast = pet && (survival || armed && pet.animal.wild) && pet.distance < Math.max(3.4, armed?.reach ?? 0) + pet.animal.half ? pet.animal : null;
   outline.visible = !!target;
   if (target) outline.position.set(...target.cell.map(c => c + 0.5));
 }
@@ -754,6 +755,7 @@ MORE.forEach((b, i) => {
   const [, verb] = /^Press T to ([^.]+)/.exec(b.use) ?? [];
   if (b.door) USES[SPACE_FROM + i] = b.door === 1 ? "open the door" : "shut the door";
   else if (b.space) USES[SPACE_FROM + i] = "learn about it";
+  else if (b.blasts) USES[SPACE_FROM + i] = "load it";
   else if (b.bag) USES[SPACE_FROM + i] = `open the ${b.name.toLowerCase()}`;
   else if (b.kick) USES[SPACE_FROM + i] = b.verb ?? "kick it";
   else if (b.says || b.does) USES[SPACE_FROM + i] = verb ?? { splash: "drink" }[b.sound] ?? { flomp: "flop onto it", snow: "shake it", curtain: b.shut ? "open the curtains" : "shut the curtains", pins: "stand them up again", tumble: "poke it", launch: "start the countdown" }[b.does] ?? (b.says === MORE.find(m => m.name === "Tissue box").says ? "take a tissue" : "look closer");
@@ -916,6 +918,7 @@ function useMore(block) {
     say(b.shut ? "Swish! Good morning, sunshine." : "Swish! Nice and cozy.");
     return true;
   }
+  if (b.blasts && cabin) { say("Not in here! It would make a terrible mess. Put it outside."); return true; }
   if (b.bag) { openBag(cell, b); return true; }
   if (b.shoot) {
     edit(cell, 0);
@@ -1008,7 +1011,7 @@ function useMore(block) {
     return true;
   }
   if (b.does === "haircut") {
-    const barber = cabin ? null : villagers.list.find(v => v.job?.every((n, i) => n === cell[i]));
+    const barber = cabin ? null : villagers.list.find(v => !v.mad && v.job?.every((n, i) => n === cell[i]));
     myHaircut(barber);
     return true;
   }
@@ -1457,7 +1460,7 @@ function useThing() {
   if (driving) return openCargo();
   if (cabin && target && cabin.isSeat(target.cell)) return driveFromCabin();
   if (cabin && target && cabin.isDoor(target.cell)) return leaveCabin();
-  if (person?.person.job) return myHaircut(person.person);
+  if (person?.person.job && !person.person.mad) return myHaircut(person.person);
   if (person) return say(villagers.talk(person.person));
   if (pet) {
     const { species, type } = pet.animal;
@@ -1664,6 +1667,7 @@ function wholeTree(start) {
 }
 function harm(foe, damage, from, push = 1) {
   if (foe.species) army.wound(animals, foe, damage);
+  else if (foe.looks) army.shove(villagers, foe, damage);
   else {
     army.hit(foe, damage, { pos: from });
     foe.vel[0] *= push;
@@ -1682,7 +1686,7 @@ const battleHooks = {
   effects, harm, sound, bullseye, blow: blowUp, fallout,
   you: () => player,
   pelted: shot => army.pelted(shot),
-  foes: () => [...army.enemies.filter(e => !e.buried), ...animals.list.filter(a => a.wild)],
+  foes: () => [...army.enemies.filter(e => !e.buried), ...animals.list.filter(a => a.wild || survival), ...(survival ? villagers.list.map(v => villagers.ready(v)) : [])],
   home: () => [player.pos[0], player.pos[1] + 1.1, player.pos[2]],
   vehicles: () => vehicles.filter(v => !v.gone && !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW),
   wreck: (v, damage) => damageVehicle(v, v === riding() ? damage * 0.3 : damage),
@@ -1818,11 +1822,18 @@ function useBucket(key) {
     if (!survival) say(found.block === WATER ? "Splash! You scooped up some water." : "Careful, that's hot! You scooped up some lava.");
     return swapBucket(key, found.block === WATER ? "waterbucket" : "lavabucket");
   }
-  if (!target) return say("Point at a block to pour it out.");
-  const [x, top, z] = target.cell.map((c, i) => c + target.normal[i]), empty = y => world.inside(x, y, z) && (world.get(x, y, z) === 0 || !!BLOCKS[world.get(x, y, z)]?.plant);
-  if (!empty(top)) return;
-  let hissed = false;
-  for (let y = top; y > 0 && empty(y); y--) { // it falls to the ground
+  const on = pet?.distance < REACH ? pet.animal : person?.person; // pour it right on top of them
+  if (!target && !on) return say("Point at a block to pour it out.");
+  const spot = on ? [on.pos[0], on.pos[1] + on.tall, on.pos[2]].map(Math.floor) : target.cell.map((c, i) => c + target.normal[i]);
+  if (on && !pourAt([spot[0], spot[1] + 1, spot[2]], pours) && !pourAt(spot, pours) && !pourAt(on.pos.map((p, i) => Math.floor(p + (i === 1 ? 0.3 : 0))), pours) || !on && !pourAt(spot, pours)) return;
+  swapBucket(key, "bucket");
+}
+// Pours water or lava down from a cell. Returns false if there's no room there.
+function pourAt([x, top, z], pours) {
+  const empty = y => world.inside(x, y, z) && (world.get(x, y, z) === 0 || !!BLOCKS[world.get(x, y, z)]?.plant);
+  if (!empty(top)) return false;
+  let hissed = false, y = top;
+  for (; y > 0 && empty(y); y--) { // it falls to the ground
     // Where water and lava meet, they turn into rock.
     const meets = SIDES.some(([a, b, c]) => world.get(x + a, y + b, z + c) === (pours === WATER ? LAVA : WATER));
     hissed ||= meets;
@@ -1833,8 +1844,95 @@ function useBucket(key) {
     effects.puff([x + 0.5, top + 0.5, z + 0.5], 0xd8dce0, 24, 2, 0.2, 1.4);
     say("Tssss! Water and lava turned into volcanic rock.");
   }
-  swapBucket(key, "bucket");
+  douse(x, y + 1, top + 1, z, pours);
+  return true;
 }
+// In Survival, animals and people don't like it when you pour things on them.
+function douse(x, low, high, z, pours) {
+  if (!survival) return;
+  const under = b => Math.abs(b.pos[0] - x - 0.5) < b.half + 0.5 && Math.abs(b.pos[2] - z - 0.5) < b.half + 0.5 && b.pos[1] < high && b.pos[1] + b.tall > low;
+  for (const b of [...animals.list, ...villagers.list].filter(under)) {
+    if (pours === LAVA) harm(b, 4, [x + 0.5, high, z + 0.5]);
+    else if (b.species) { if (b.move === "walk" || b.move === "fly") animals.anger(b); }
+    else if (!b.swims) villagers.anger(b);
+  }
+}
+
+// ---------- The blaster box ----------
+// Load it with T. While there's something in it, it shoots or pours it out of the front, one thing at a time.
+let blastClock = 0;
+const lumps = {}; // thing -> its shape in the air
+function lump(key) {
+  if (lumps[key]) return lumps[key];
+  const b = BLOCKS[key];
+  if (b?.shape) return (lumps[key] = b.shape.slice(0, 40).map(([a, c, d, e, f, g, , color]) => [(e - a) / 32, (f - c) / 32, (g - d) / 32, color ?? 0xb0a090, (a + e) / 64 - 0.25, (c + f) / 64 - 0.25, (d + g) / 64 - 0.25]));
+  let color = { coal: 0x2a2a2e, iron: 0xd8d0c8, berries: 0xc02848, [DUST]: 0xd02020 }[key] ?? 0xb0a090;
+  if (b?.tiles) { // the color of its side
+    const dye = new THREE.Color(b.tints?.[1] ?? 0xffffff), size = sheet.height, { data } = sheet.getContext("2d").getImageData(b.tiles[1] * size, 0, size, size), sum = [0, 0, 0];
+    let seen = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 100) { seen++; for (const k of [0, 1, 2]) sum[k] += data[i + k]; }
+    const [r, g, bl] = sum.map((n, k) => Math.round(n / (seen || 1) * new THREE.Color(dye).convertLinearToSRGB().toArray()[k]));
+    color = r << 16 | g << 8 | bl;
+  }
+  return (lumps[key] = [[0.45, 0.45, 0.45, color, 0, 0, 0]]);
+}
+function runBlasters(dt) {
+  if ((blastClock -= dt) > 0) return;
+  blastClock = 0.45;
+  for (const [n, things] of [...world.bags]) {
+    const x = n % world.w, z = Math.floor(n / world.w) % world.d, y = Math.floor(n / world.w / world.d);
+    if (Math.hypot(x - player.pos[0], z - player.pos[2]) > 45 || !world.loaded(x, z) || !BLOCKS[world.get(x, y, z)]?.blasts) continue;
+    const keys = Object.keys(things), guns = keys.map(k => WEAPONS[k]).filter(w => w?.fires);
+    const ready = keys.filter(k => things[k] > 0 && (WEAPONS[k]?.fires ? !survival || !WEAPONS[k].ammo || things[WEAPONS[k].ammo] : !guns.some(w => String(w.ammo) === k))); // bullets and arrows wait for their gun
+    if (ready.length) blast([x, y, z], oneOf(ready), things);
+  }
+}
+function blast([x, y, z], key, things) {
+  const [a, c] = TURNS[turnAt(world, x, y, z)], front = [x + a, y, z + c], mouth = [x + 0.5 + a * 0.7, y + 0.5, z + 0.5 + c * 0.7];
+  if (world.solid(...front)) return; // blocked
+  const use = k => { if (!--things[k]) delete things[k]; save(); }, back = () => survival?.give(key, 1);
+  const wide = () => (Math.random() - 0.5) * 0.35, dir = [a + (a ? 0 : wide()), 0.35 + wide() * 0.6, c + (c ? 0 : wide())];
+  const block = Number(key), b = BLOCKS[block], w = WEAPONS[key], bucket = BUCKETS[key];
+  if (bucket?.pours) { // fills the nearest empty place in front, so more buckets make a bigger puddle
+    const spots = [];
+    for (let far = 1; far <= 4; far++) for (let side = -2; side <= 2; side++) spots.push([x + a * far + c * side, y, z + c * far + a * side, far + Math.abs(side) * 1.1]);
+    const spot = spots.sort((p, q) => p[3] - q[3]).find(([i, j, k]) => !world.get(i, j, k) && !overlapsYou([i, j, k]));
+    if (!spot || !pourAt(spot.slice(0, 3), bucket.pours)) return;
+    use(key);
+    survival?.give("bucket", 1);
+    return;
+  }
+  if (w?.fires) {
+    if (survival && w.ammo) use(w.ammo);
+    if (w.once) use(key);
+    const flat = [a, 0.03, c];
+    for (let i = 0; i < (w.pellets ?? 1); i++) battle.fire(w.fires, mouth, flat.map(d => d + (Math.random() - 0.5) * 0.06), { harm: w.harm, parts: w.parts, push: w.push });
+    return;
+  }
+  if (b?.kick && b.size > 0.1) {
+    if (balls.list.length > 24) return;
+    use(key);
+    balls.throwFrom(mouth, block, [dir[0] * 9, 4, dir[2] * 9]).from = null;
+    return sound("pop", mouth);
+  }
+  use(key);
+  effects.puff(mouth, 0xe8e8e8, 5, 1.5, 0.12, 0.5);
+  if (block === TNT || b?.nuke) {
+    if (b.nuke) battle.arm(front, block, 7); else battle.light(front);
+    battle.shots.at(-1).vel = [a * 9, 5, c * 9];
+    return;
+  }
+  const egg = EGGS.get(key);
+  battle.fire("loaded", mouth, dir, { parts: w?.parts ?? (egg ? [[0.26, 0.36, 0.26, egg.type.main, 0, 0, 0], [0.3, 0.12, 0.3, egg.type.second, 0, 0, 0]] : bucket?.parts ?? lump(key)) }).land = cell => {
+    const here = cell && world.inside(...cell) && [0, WATER].includes(world.get(...cell));
+    if (egg) return here && void hatch(egg, cell);
+    // Blocks land as blocks. Anything that can't comes back to you.
+    if (!here || !b || b.court || b.door || b.doorTop || block === HELIPAD || block === WATER || block === LAVA || redstoneHooks.occupied(cell)) return back();
+    faceMe(world, cell, block);
+    changeBlock(cell, block);
+  };
+}
+const overlapsYou = ([x, y, z]) => player.pos[0] + player.half > x && player.pos[0] - player.half < x + 1 && player.pos[2] + player.half > z && player.pos[2] - player.half < z + 1 && player.pos[1] < y + 1;
 
 // ---------- Spawn eggs ----------
 function hatch({ species, type, enemy }, cell) {
@@ -1971,10 +2069,10 @@ function drawHud() {
   if (near) prompt += `${hasCabin(near.kind) ? " · G go inside" : ""} · T storage`;
   if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
-  if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)} · T to ${person.person.job ? "get a hairdo" : "talk"}`;
+  if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)}${person.person.mad ? ` · ♥ ${Math.ceil(person.person.health)}/${person.person.full} · Click to fight` : ` · T to ${person.person.job ? "get a hairdo" : "talk"}`}`;
   if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
   if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
-  if (!carrying && !lifting && !near && (survival || weaponInHand()) && pet?.animal.wild) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
+  if (!carrying && !lifting && !near && (survival || weaponInHand()) && (pet?.animal.wild || pet?.animal.mad)) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (!prompt && ballInHand()) { const { verb, walk } = sportOf(bar[selected]); prompt = `Hold left click to aim · Let go to ${verb} · Walk to ${walk}`; }
@@ -2045,7 +2143,7 @@ function moveCargo(key, n) { // more than 0 goes into the vehicle
 }
 function drawCargo() {
   const name = cargoOf.name ?? KINDS[cargoOf.kind].name, room = roomIn(cargoOf);
-  $("cargo-where").textContent = cargoOf.name ? "In the bag" : "In the vehicle";
+  $("cargo-where").textContent = cargoOf.name ? "Inside" : "In the vehicle";
   $("cargo-title").textContent = `Storage: ${name}`;
   $("cargo-room").textContent = `${room} more thing${room === 1 ? "" : "s"} will fit.`;
   const row = (key, n, buttons) => {
@@ -2379,11 +2477,11 @@ function drawVillagers(light) {
         screen.rotation.y = side < 0 ? Math.PI : 0;
       }
     }
-    const t = v.clock, pose = v.act ? v.act.pose : "walk", sits = v.act && (v.goal.seat || v.act.floor) && SITTING.includes(pose) || pose === "kneel" || pose === "brush";
+    const t = v.clock, pose = v.mad && !v.swims ? "box" : v.act ? v.act.pose : "walk", sits = v.act && (v.goal.seat || v.act.floor) && SITTING.includes(pose) || pose === "kneel" || pose === "brush";
     model.position.set(...v.pos);
     model.rotation.set(0, v.yaw, 0);
     head.rotation.set(0, 0, 0);
-    if (v.swims) { drawSwimmer(v, model, pose); tint(model, bright, false); }
+    if (v.swims) { drawSwimmer(v, model, pose); tint(model, bright, v.flash > 0); }
     let left = 0, right = 0, step = 0;
     for (const arm of v.swims ? [] : arms) arm.rotation.z = 0;
     if (v.swims) { /* drawn above */ }
@@ -2413,6 +2511,7 @@ function drawVillagers(light) {
     else head.rotation.y = Math.sin(t * 0.7) * 0.25;
     if (!v.swims) {
     if (v.act?.with === "popcorn") { right = 1; left = Math.sin(t * 2) > 0.3 ? 1.9 : 0.9; }
+    if (v.mad) step = Math.sin(v.walked) * 0.8;
     legs[0].rotation.x = sits ? 1.5 : step;
     legs[1].rotation.x = sits ? 1.5 : -step;
     arms[0].rotation.x = left;
@@ -2424,7 +2523,7 @@ function drawVillagers(light) {
       model.position.y += 0.66 + Math.sin(t * 1.6) * 0.015;
       model.position.z -= 1.1;
     }
-    tint(model, bright, false);
+    tint(model, bright, v.flash > 0);
     }
     if (!pet) continue;
     pet.position.set(...v.pet.pos);
@@ -2466,6 +2565,7 @@ function drawCockpit(light) {
 const fight = {
   spotted(a) {
     if (Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) > 26) return;
+    if (!a.type) return say(`You made ${a.name} angry!`);
     say(a.hunts ? `Watch out! The ${a.type.name} has seen you!` : `You made the ${a.type.name} angry!`);
     if (musicOn && a.type.size > 0.6) music?.effect("roar");
   },
@@ -2619,7 +2719,8 @@ function die(cause) {
   $("cause").textContent = `${cause} You made it to day ${survival.day}. You keep your tools and buildings, but you lost half of your materials.`;
   survival.revive();
   respawn();
-  for (const a of animals.list) if (a.wild) animals.calm(a, 20);
+  for (const a of animals.list) if (a.wild || a.mad) animals.calm(a, 20);
+  for (const v of villagers.list) villagers.calm(v);
   saveNow(); // so that closing the page doesn't bring a life back
   leaveTo("dead");
 }
@@ -2627,6 +2728,7 @@ function die(cause) {
 // ---------- Input ----------
 const canvas = renderer.domElement;
 const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign"];
+let meant = false; // did this click start on a person or animal?
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
 function show(screen) {
@@ -2815,7 +2917,8 @@ document.addEventListener("mousedown", e => {
   heldFor = 0;
   if (driving) return attack();
   aim();
-  if (ballInHand() && !foe && !beast) {
+  meant = !!(beast || person);
+  if (ballInHand() && !foe && !(beast?.wild || beast?.mad || person?.person.mad)) {
     aiming = true;
     since = performance.now();
     plan = null;
@@ -2826,6 +2929,7 @@ document.addEventListener("mousedown", e => {
   if (WEAPONS[bar[selected]] && !cabin) return attack();
   if (held === 0 && foe) army.strike(foe.enemy);
   else if (held === 0 && beast) survival.strikeBeast(animals, beast);
+  else if (held === 0 && survival && person?.distance < 3.4) survival.strikeVillager(villagers, person.person);
 });
 document.addEventListener("mouseup", e => {
   if (e.button === 0 && aiming) {
@@ -2910,19 +3014,21 @@ renderer.setAnimationLoop(now => {
     reload = Math.max(0, reload - dt);
     feelRadiation(dt);
     redstone.step(dt, feet);
+    runBlasters(dt);
     battle.step(Math.min(dt, 0.05));
     for (let left = Math.min(dt, 0.05); left > 0.001; left -= 1 / 60) balls.step(Math.min(left, 1 / 60));
     if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();
-      if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && target?.block !== TARGET && !sawing()) survival.mine(target, dt);
+      if (survival && !driving && !WEAPONS[bar[selected]].fires && !foe && !beast && !person && target?.block !== TARGET && !sawing()) survival.mine(target, dt);
       else if (survival) survival.mining = null;
     } else if (held === 0 && survival && playing) {
       if (foe) {
         survival.mining = null;
         survival.strike(foe.enemy);
-      } else if (beast) {
+      } else if (beast || person) {
         survival.mining = null;
-        survival.strikeBeast(animals, beast);
+        if (beast && (meant || beast.wild || beast.mad)) survival.strikeBeast(animals, beast);
+        else if (person?.distance < 3.4 && (meant || person.person.mad)) survival.strikeVillager(villagers, person.person);
       } else survival.mine(cabin && target && !cabin.can(target.cell) ? null : target, dt);
     } else if (held !== null && (heldFor += dt) >= REPEAT) {
       heldFor = 0;
@@ -2951,7 +3057,7 @@ renderer.setAnimationLoop(now => {
   const light = drawSky();
   if (playing) {
     animals.update(player, Math.min(dt, 0.05), survival && fight);
-    villagers.update(player, !!survival?.night, Math.min(dt, 0.05));
+    villagers.update(player, !!survival?.night, Math.min(dt, 0.05), survival && fight);
   }
   drawModels(light);
   drawAnimals(light);

@@ -5,6 +5,7 @@ import { HAIRDOS } from "./hairdos.js";
 import { WATER, LAVA, ROAD, BUSH, ARCADE, COUNTER, OVEN, SINK, BOOKSHELF, FRIDGE, BED, CHAIR, SOFA, SPIN_CHAIR, ROCKING_CHAIR, TV, COMPUTER, WASHER, PHONE, PIANO, GUITAR, CONSOLE, schoolThing, cozyThing, named, TOY_BLOCKS, TOY_CAR, BALL, TEDDY } from "./blocks.js";
 import { SPECIES } from "./animals.js";
 import { H } from "./world.js";
+import { moveAxis } from "./physics.js";
 
 const NAMES = "Mia Leo Zoe Max Ruby Finn Ivy Omar Luna Kai Nora Theo Aisha Sam Priya Hugo Yuki Ella Mateo Rosa Jin Clara Dev Freya Noah Amara Otis Lily Ravi Hana Felix Sofia Eli Maya Arlo Nina Tariq June Milo Dara".split(" ");
 const PETS = { Dog: ["Labrador retriever", "Beagle", "Siberian husky", "Poodle", "Dalmatian"], Cat: ["Orange tabby", "Black cat", "Calico", "Tuxedo cat"], Rabbit: ["Lop rabbit", "White rabbit"], Chicken: ["Silkie"], Duck: ["Pekin duck"], Goat: ["Pygmy goat"], Pig: ["Potbelly pig"] };
@@ -436,7 +437,91 @@ export class Villagers {
     if (v.act.name === "pet" && pet.spot) v.yaw = Math.atan2(v.pos[0] - pet.spot[0], v.pos[2] - pet.spot[2]);
   }
 
-  update(player, night, dt) {
+  // ---------- When you hurt them, in Survival ----------
+  // Gets somebody ready to be hit.
+  ready(v) {
+    if (!v.full) Object.assign(v, { health: 20, full: 20, vel: [0, 0, 0], flash: 0, mad: false });
+    return v;
+  }
+  anger(v) {
+    this.ready(v);
+    v.lost = 0;
+    if (v.mad) return;
+    if (v.act && v.goal?.seat) v.pos = v.goal.stand.map((n, i) => i === 1 ? n : n + 0.5); // get up first
+    Object.assign(v, { mad: true, bite: 0.6, look: 0, sees: false, was: v.job || v.sells ? { act: v.act, pos: [...v.goal.stand], yaw: v.yaw } : null, act: null, path: [], vel: [0, 0, 0] });
+    this.fight?.spotted(v);
+  }
+  // Back to what they were doing.
+  calm(v, away = false) {
+    if (!v.mad) return;
+    Object.assign(v, { mad: false, health: v.full, path: [], act: null, left: 0 });
+    if (v.was) Object.assign(v, { act: v.was.act, yaw: v.was.yaw, pos: v.was.pos.map((n, i) => i === 1 ? n : n + 0.5) });
+    else if (v.plays) this.play(v, !away);
+    else if (away) this.appear(v);
+    else this.choose(v, this.night);
+    if (v.act || v.path.length) return;
+    v.goal = { ...this.outside(v, v.pos.map(Math.floor)), look: null };
+    this.begin(v);
+  }
+  // Returns true if they've had enough. Then they run off to another part of town.
+  strike(v, damage) {
+    this.anger(v);
+    v.health -= damage;
+    v.flash = 0.2;
+    if (v.health > 0) return false;
+    this.calm(v, true);
+    return true;
+  }
+  rage(v, player, dt) {
+    const { town } = v.home, cell = v.pos.map((n, i) => Math.floor(n + (i === 1 ? 0.3 : 0))), to = player.pos.map((n, i) => n - v.pos[i]), flat = Math.hypot(to[0], to[2]);
+    v.flash = Math.max(0, v.flash - dt);
+    v.bite = Math.max(0, v.bite - dt);
+    v.look -= dt;
+    if (v.look <= 0) {
+      v.look = 0.25;
+      const eyes = [v.pos[0], v.pos[1] + 1.5, v.pos[2]], way = [to[0], player.pos[1] + 1.1 - eyes[1], to[2]], far = Math.hypot(...way) || 1;
+      v.sees = !this.world.raycast(eyes, way.map(n => n / far), far, true);
+    }
+    v.lost = v.sees ? 0 : v.lost + dt;
+    if (!this.fight || flat > 28 || v.lost > 9 || Math.max(Math.abs(v.pos[0] - town.x), Math.abs(v.pos[2] - town.z)) > town.half + 20) return this.calm(v);
+    if (flat > 0.1) v.yaw = turn(v.yaw, Math.atan2(-to[0], -to[2]), dt * 10);
+    if (flat < 1.35 && Math.abs(to[1]) < 1.5 && v.sees && !v.bite) {
+      v.bite = 1.3;
+      if (!this.slapped) { this.slapped = 0.6; this.fight.bite(v, 1); } // never a whole crowd at once
+    }
+    if (v.swims) {
+      const far = Math.hypot(...to), go = Math.min(3 * dt, Math.max(0, far - 0.9)), next = v.pos.map((n, i) => n + to[i] / (far || 1) * go);
+      if (this.free(...next.map(Math.floor), true)) v.pos = next;
+      else v.lost += dt * 2; // you're on dry land
+      return;
+    }
+    // Straight at you, or around the walls when something's in the way
+    let goal = [player.pos[0], player.pos[2]];
+    if (v.sees && Math.abs(to[1]) < 1.6) v.path = [];
+    else {
+      if (!this.planned) {
+        this.planned = 0.5;
+        const land = this.free(...cell) ? this.reach(cell) : null, end = player.pos.map((n, i) => Math.floor(n + (i === 1 ? 0.3 : 0)));
+        v.path = land?.has(end) ? land.to(end).slice(1) : [];
+      }
+      while (v.path.length && Math.hypot(v.path[0][0] + 0.5 - v.pos[0], v.path[0][2] + 0.5 - v.pos[2]) < 0.3) v.path.shift();
+      if (v.path.length) goal = [v.path[0][0] + 0.5, v.path[0][2] + 0.5];
+    }
+    const dx = goal[0] - v.pos[0], dz = goal[1] - v.pos[2], away = Math.hypot(dx, dz) || 1, speed = flat < 0.95 ? 0 : 3.7;
+    if (v.wall && v.grounded && speed) v.vel[1] = 8.4;
+    v.vel = [dx / away * speed, this.world.get(...cell) === WATER ? 2.5 : Math.max(v.vel[1] - 26 * dt, -30), dz / away * speed];
+    v.grounded = false;
+    moveAxis(this.world, v, 1, v.vel[1] * dt);
+    const hitX = moveAxis(this.world, v, 0, v.vel[0] * dt), hitZ = moveAxis(this.world, v, 2, v.vel[2] * dt);
+    v.wall = hitX || hitZ;
+    v.walked += speed * dt * 2.6;
+    v.trail = [...v.pos];
+    if (v.pet) v.pet.spot = v.trail;
+  }
+
+  // In Survival, fight has { spotted(villager), bite(villager, harm) } for when they're angry with you.
+  update(player, night, dt, fight = null) {
+    Object.assign(this, { fight, night, slapped: Math.max(0, (this.slapped ?? 0) - dt), planned: Math.max(0, (this.planned ?? 0) - dt) });
     this.list = [];
     let planned = false; // only one person works out a way each time, to keep things quick
     for (const home of this.towns) {
@@ -446,6 +531,9 @@ export class Villagers {
       for (const v of home.people) {
         this.list.push(v);
         v.clock += dt;
+        if (v.stunned > 0) { v.stunned -= dt; continue; }
+        if (v.mad) { this.rage(v, player, dt); if (v.pet) this.follow(v, dt); continue; }
+        if (v.flash) v.flash = 0;
         if (v.job) { this.barber(v); if (v.job) continue; }
         if (v.sells) { if (this.world.get(...v.sells) === TILL && this.free(...v.goal.stand)) continue; v.sells = null; v.left = 0; }
         if (v.act) {
@@ -525,10 +613,12 @@ export class Villagers {
   }
 
   doing(v) {
+    if (v.mad) return "very angry with you";
     if (!v.act) return v.swims ? "out for a swim" : "out for a walk";
     return v.act.name === "pet" ? `${v.act.doing} ${v.pet.name} the ${v.pet.type.name}` : v.act.doing;
   }
   talk(v) {
+    if (v.mad) return `${v.name} is much too angry to talk!`;
     if (v.act?.name === "chat" || v.act && v.act.pose !== "sleep" && !v.goal.seat && !v.goal.look && !v.pet) v.wave = 1.5;
     return `${v.name}: "${(v.act ? v.line : pick(v.swims ? SWIMMING : WALKING)).replaceAll("$P", v.pet?.name ?? "")}"`;
   }

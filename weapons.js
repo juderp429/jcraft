@@ -13,6 +13,7 @@ export const SHOTS = {
   pebble: { speed: 28, gravity: 16, damage: 2, parts: [[0.14, 0.14, 0.14, STONE, 0, 0, 0]], sound: "twang" },
   dart: { speed: 32, gravity: 6, damage: 2, parts: [[0.03, 0.26, 0.03, WOOD, 0, 0, 0], [0.09, 0.09, 0.09, RED, 0, -0.14, 0]], effect: "sleep", sound: "whoosh", stick: true },
   thrown: { speed: 27, gravity: 9, spin: 16, sound: "whoosh" }, // looks like the weapon it came from
+  loaded: { speed: 13, gravity: 18, damage: 1, spin: 7, life: 8, sound: "pop" }, // out of a blaster box
   spear: { speed: 30, gravity: 11, sound: "whoosh", stick: true },
   boomerang: { speed: 20, gravity: 0, spin: 18, returns: true, life: 2.4, sound: "whoosh" },
   snowball: { speed: 24, gravity: 16, damage: 1, parts: [[0.2, 0.2, 0.2, 0xffffff, 0, 0, 0]], splat: 0xffffff, sound: "whoosh" },
@@ -197,7 +198,7 @@ export class Battle {
 
   fire(name, pos, dir, { harm, parts, speed = 0, push = 1, mine = true } = {}) {
     const kind = SHOTS[name], v = kind.speed + speed;
-    if (this.shots.length >= MOST) this.shots.shift();
+    if (this.shots.length >= MOST) this.drop(this.shots[0]);
     const shot = { kind, pos: [...pos], from: [...pos], vel: dir.map(d => d * v), harm: harm ?? kind.damage ?? 0, parts: kind.parts ?? parts, push, age: 0, life: kind.life ?? 5, fuse: kind.fuse ?? Infinity, rest: false, spin: 0, mine, color: kind.splat === "rainbow" ? RAINBOW[Math.floor(Math.random() * 7)] : null };
     this.shots.push(shot);
     if (kind.sound) this.hooks.sound(kind.sound, pos);
@@ -290,6 +291,7 @@ export class Battle {
     if (kind.returns) { s.age = Math.max(s.age, 0.7); vel.forEach((v, i) => { vel[i] = -v * 0.6; }); if (s.age > 1.6) this.drop(s); return; }
     if (kind.effect === "pull") this.hooks.pull(stop);
     if (kind.boom || kind.burst) return this.end(s);
+    if (s.land) s.cell = wall.cell.map((c, i) => c + wall.normal[i]);
     this.splat(s, stop);
     if (kind.stick) { s.rest = true; s.life = s.age + 4; } else this.drop(s);
   }
@@ -323,7 +325,9 @@ export class Battle {
   }
   drop(s) {
     const i = this.shots.indexOf(s);
-    if (i >= 0) this.shots.splice(i, 1);
+    if (i < 0) return;
+    this.shots.splice(i, 1);
+    s.land?.(s.cell ?? null); // cell: where it came down, or null if it hit somebody
   }
   end(s) { // its time is up
     this.drop(s);

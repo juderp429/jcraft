@@ -74,7 +74,7 @@ And three fly:
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 There are also 1.8 billion made-up species, each worked out from its own number. Saws cut down whole trees, and a table saw turns wood into planks. There are nuclear reactors, atomic bombs, and glowing green things that you need a hazmat suit for. Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.
-There are nearly 600 building blocks: 16 kinds of wood, 18 kinds of stone, wool, glass, lights and more in 16 colors, metals, things from nature, and sweets. Many come as slabs, stairs, fences or walls. Hold Space to climb ladders, vines and rope. Ice is slippery, and clouds and jelly are bouncy. T makes a dispenser pop out a ball, and makes a drill dig a tunnel.
+There are nearly 600 building blocks: 16 kinds of wood, 18 kinds of stone, wool, glass, lights and more in 16 colors, metals, things from nature, and sweets. Many come as slabs, stairs, fences or walls. Hold Space to climb ladders, vines and rope. Ice is slippery, and clouds and jelly are bouncy. Load a blaster box with T, and it shoots or pours out whatever you put in: blocks, balls, weapons, eggs, water or lava. T makes a dispenser pop out a ball, and makes a drill dig a tunnel.
 
 Every city has a clothing shop, where you can try on shirts, pants, dresses, hats, shoes and sunglasses with T. The changing room picks a surprise outfit for you. Nearly every city and village has a sports field with players on it: soccer, football, ice hockey, baseball, basketball, tennis, beach volleyball or golf. You can also build a whole one yourself: pick it in the inventory (search for "court", "field", "rink" or "arena"), go to open ground and press S. There are rinks and big arenas with a crowd, too.
 
@@ -82,6 +82,7 @@ Every city has a barber shop, where barbers give people new hairdos. Press T on 
 People live in every city and village. They watch TV, cook, read, shop, garden, chat, go to the movies and look after their pets. Press T to talk to one.
 Merfolk and divers swim around the underwater cities, with pet fish, turtles, octopuses and dolphins.
 In Survival, prehistoric animals can hurt you. Hunters such as the T. rex chase you on sight. The others attack if you hit them or stand too close.
+People and all other animals are friendly in Survival until you hit them or pour water or lava on them. Then they come after you. Get far away, or out of sight, and they calm down. People never die: when they've had enough, they run away.
 Theaters show six 3D movies: sit close to hear the soundtrack, and press T on the screen to change the movie.
 Lava lakes lie in deep caves: look for a pair of lamp posts beside a tunnel,
 or for secret stairs under three odd bricks in the floor of a town building. Chests in the buildings hold iron, coal and berries in Survival.

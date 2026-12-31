@@ -333,9 +333,18 @@ export class Survival {
     this.give(BONE, bones);
     this.hooks.say(`You beat the ${beast.type.name}! You got ${bones} bone${bones === 1 ? "" : "s"}.`);
   }
+  // Hitting one of the people in a city or village
+  strikeVillager(villagers, v) {
+    if (this.hitClock > 0) return;
+    this.hitClock = 0.4;
+    this.shove(villagers, v, SWORD_DAMAGE[this.tools.sword]);
+  }
+  shove(villagers, v, damage) {
+    if (villagers.strike(v, damage)) this.hooks.say(`${v.name} has had enough and ran away!`);
+  }
   bitten(beast, harm) {
     if (this.health <= 0 || this.hooks.shield?.()) return;
-    this.damage(this.tools.armor ? harm / 2 : harm, `The ${beast.type.name} got you.`);
+    this.damage(this.tools.armor ? harm / 2 : harm, beast.type ? `The ${beast.type.name} got you.` : `${beast.name} got you.`);
   }
 
   // Also used by guardians and vehicles.

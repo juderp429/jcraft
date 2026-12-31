@@ -350,6 +350,10 @@ export class Animals {
       const health = Math.round(2 + Math.min(3, type.size) * 6);
       Object.assign(a, { wild: true, pest: true, hunts: false, land: false, health, full: health, mad: false, rest: 1, look: Math.random(), lost: 0, bite: 0 });
     }
+    if (!a.wild) { // peaceful, unless you hurt it
+      const health = Math.round(2 + Math.min(3, type.size) * 6);
+      Object.assign(a, { mild: true, hunts: false, land: false, health, full: health, mad: false, rest: 0, look: Math.random(), lost: 0, bite: 0 });
+    }
     if (move === "swim") {
       const bed = this.bed(Math.floor(x), Math.floor(z)), room = WATER_TOP + 1 - bed - tall;
       if (room < 0.4) return null; // too shallow for this one
@@ -408,7 +412,7 @@ export class Animals {
       if (fled || flat > 30 || a.lost > 6) this.calm(a);
       return;
     }
-    if (a.pest || a.rest || fled || this.list.filter(o => o.mad && !o.pest).length >= CROWD) return;
+    if (a.pest || a.mild || a.rest || fled || this.list.filter(o => o.mad && !o.pest && !o.mild).length >= CROWD) return;
     const near = a.hunts ? 16 + a.type.size * 2 : a.half + 1.8;
     if (flat < near && up < 9 && (a.hunts || Math.random() < 0.25) && clear()) this.anger(a);
   }
@@ -423,7 +427,7 @@ export class Animals {
     if (!close || up > 1.2 || a.bite || !clear()) return;
     a.bite = 1.5;
     a.lunge = 0.3;
-    if (a.pest) return this.nip(a);
+    if (a.pest || a.mild && a.type.size < 0.7) return this.nip(a);
     this.fight.bite(a, a.type.size < 0.7 ? 1 : a.type.size < 2 ? 2 : 3);
   }
   // Half a heart, and never from a whole swarm at once.
@@ -436,6 +440,7 @@ export class Animals {
   strike(a, damage) {
     a.health -= damage;
     a.flash = 0.2;
+    a.lost = 0;
     this.anger(a);
     if (a.health > 0) return false;
     this.list.splice(this.list.indexOf(a), 1);
@@ -482,7 +487,7 @@ export class Animals {
     a.flash = Math.max(0, a.flash - dt);
     a.lunge = Math.max(0, a.lunge - dt);
     a.wait -= dt;
-    if (a.wild) this.temper(a, dt);
+    if (a.wild || a.mad) this.temper(a, dt);
     if (a.wait <= 0) { // choose what to do next
       const resting = a.move === "walk" && Math.random() < 0.45;
       a.wait = 2 + Math.random() * 4;

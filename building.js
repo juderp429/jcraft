@@ -231,5 +231,7 @@ shape(U, "Anvil", [[2, 0, 4, 14, 3, 12], [5, 3, 6, 11, 8, 10], [0, 8, 4, 16, 14,
 shape(U, "Cauldron", [[0, 2, 0, 16, 5, 16], [0, 5, 0, 2, 16, 16], [14, 5, 0, 16, 16, 16], [2, 5, 0, 14, 16, 2], [2, 5, 14, 14, 16, 16], [1, 0, 1, 4, 2, 4], [12, 0, 1, 15, 2, 4], [1, 0, 12, 4, 2, 15], [12, 0, 12, 15, 2, 15]], "smooth", 0x44464e, { iron: 3 }, { says: ["Bubble, bubble! It's soup.", "Glub, glub!"], use: "Press T to stir it" });
 shape(U, "Drill", [[1, 2, 6, 15, 13, 16], [6, 13, 9, 10, 15, 13], [0, 0, 7, 4, 3, 15], [12, 0, 7, 16, 3, 15]], "hazard", 0xffffff, { iron: 4, coal: 2 }, { does: "drill", use: "Press T to dig a tunnel" });
 LIST.at(-1).shape.push(...[[4, 4, 4, 12, 12, 6], [5, 5, 2, 11, 11, 4], [6, 6, 0, 10, 10, 2], [7, 7, -2, 9, 9, 0]].map(b => [...b, tile("ripples"), 0xc4ccd4])); // the pointy end
+shape(U, "Blaster box", [[1, 2, 0, 15, 13, 11], [3, 13, 1, 13, 16, 10], [0, 0, 1, 4, 2, 11], [12, 0, 1, 16, 2, 11]], "polished", 0x5a8ad8, { 3: 6, iron: 3 }, { bag: 200, blasts: true, faces: true, use: "Press T to load it. It shoots or pours out what's inside" });
+LIST.at(-1).shape.push(...[[4, 4, 11, 12, 12, 14], [3, 3, 14, 13, 13, 16]].map(b => [...b, tile("polished"), 0xf0a030]), [5, 5, 15.8, 11, 11, 16.1, tile("smooth"), 0x24262c]); // the end things come out of
 
 export const BUILDING = LIST;
