@@ -540,9 +540,17 @@ function stepPlayer(dt) {
   player.slowed = Math.max(0, (player.slowed ?? 0) - dt); // by ice, webs and thorns
   const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (player.slowed ? 0.4 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  player.trance = Math.max(0, (player.trance ?? 0) - dt); // a Hypno Cobra has caught your eye
+  let pullX = 0, pullZ = 0, will = 1;
+  if (player.trance) {
+    const dx = player.lure[0] - player.pos[0], dz = player.lure[2] - player.pos[2], far = Math.hypot(dx, dz) || 1, turn = Math.atan2(-dx, -dz) - player.yaw;
+    player.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 1.6); // gently, so you can still turn away
+    will = 0.25;
+    if (far > 1.5) { pullX = dx / far * 1.6; pullZ = dz / far * 1.6; }
+  }
   const ease = 1 - Math.exp(-dt * (player.grounded ? (BLOCKS[blockAt(-0.1)]?.slip ? 1.6 : 14) : 5));
-  vel[0] += ((right * cos - forward * sin) * speed - vel[0]) * ease;
-  vel[2] += ((-right * sin - forward * cos) * speed - vel[2]) * ease;
+  vel[0] += ((right * cos - forward * sin) * speed * will + pullX - vel[0]) * ease;
+  vel[2] += ((-right * sin - forward * cos) * speed * will + pullZ - vel[2]) * ease;
   if (flying) {
     const lift = keys.has("Space") - running();
     vel[1] += (lift * 9 - vel[1]) * (1 - Math.exp(-dt * 10));
@@ -1866,16 +1874,36 @@ function lump(key) {
   if (lumps[key]) return lumps[key];
   const b = BLOCKS[key];
   if (b?.shape) return (lumps[key] = b.shape.slice(0, 40).map(([a, c, d, e, f, g, , color]) => [(e - a) / 32, (f - c) / 32, (g - d) / 32, color ?? 0xb0a090, (a + e) / 64 - 0.25, (c + f) / 64 - 0.25, (d + g) / 64 - 0.25]));
-  let color = { coal: 0x2a2a2e, iron: 0xd8d0c8, berries: 0xc02848, [DUST]: 0xd02020 }[key] ?? 0xb0a090;
-  if (b?.tiles) { // the color of its side
-    const dye = new THREE.Color(b.tints?.[1] ?? 0xffffff), size = sheet.height, { data } = sheet.getContext("2d").getImageData(b.tiles[1] * size, 0, size, size), sum = [0, 0, 0];
-    let seen = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 100) { seen++; for (const k of [0, 1, 2]) sum[k] += data[i + k]; }
-    const [r, g, bl] = sum.map((n, k) => Math.round(n / (seen || 1) * new THREE.Color(dye).convertLinearToSRGB().toArray()[k]));
-    color = r << 16 | g << 8 | bl;
-  }
+  const color = { coal: 0x2a2a2e, iron: 0xd8d0c8, berries: 0xc02848, [DUST]: 0xd02020 }[key] ?? (b?.tiles ? sideColor(b, 1) : 0xb0a090);
   return (lumps[key] = [[0.45, 0.45, 0.45, color, 0, 0, 0]]);
 }
+// The average color of one side of a block
+function sideColor(b, side) {
+  const dye = new THREE.Color(b.tints?.[side] ?? 0xffffff).convertLinearToSRGB().toArray(), { data } = sheet.getContext("2d").getImageData(b.tiles[side] * CELL + PAD, 0, TILE, TILE), sum = [0, 0, 0];
+  let seen = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 100) { seen++; for (const k of [0, 1, 2]) sum[k] += data[i + k]; }
+  const [r, g, bl] = sum.map((n, k) => Math.round(n / (seen || 1) * dye[k]));
+  return r << 16 | g << 8 | bl;
+}
+const groundColors = {}; // block -> the color of its top
+// A Camo Chameleon slowly turns the color of whatever it's standing on. Returns how brightly to draw it.
+function camouflage(model, e, light) {
+  let y = Math.floor(e.pos[1] + 0.2), block = 0;
+  for (let down = 0; down < 4 && !block; down++) { block = world.get(Math.floor(e.pos[0]), --y, Math.floor(e.pos[2])); if (BLOCKS[block]?.thin) block = 0; }
+  const b = BLOCKS[block], camo = e.camo ?? 1;
+  if (b?.tiles) e.ground = groundColors[block] ??= new THREE.Color(sideColor(b, 0));
+  const t = performance.now(), change = 1 - Math.exp(-Math.min(1, (t - (e.dyed ?? 0)) / 1000) * 3); // about a second to change
+  e.dyed = t;
+  let n = 0;
+  model.traverse(part => {
+    if (!part.isMesh) return;
+    const own = part.userData.own ??= part.userData.color.clone(), now = part.userData.skin ??= own.clone();
+    if (e.ground) now.lerp(mixed.copy(e.ground).multiplyScalar(0.94 + n++ * 7 % 5 * 0.03), change); // the skin it's hiding in
+    part.userData.color.copy(own).lerp(now, camo);
+  });
+  return Math.max(light, 0.6) * (1 - camo) + light * camo;
+}
+const mixed = new THREE.Color();
 function runBlasters(dt) {
   if ((blastClock -= dt) > 0) return;
   blastClock = 0.45;
@@ -1967,7 +1995,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030][enemy] })) };
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {
@@ -2333,7 +2361,7 @@ function drawModels(light) {
       model.userData.animate(e, performance.now() / 1000);
       e.sunk = (e.sunk ?? 0) + ((e.buried ? 1.75 : 0) - (e.sunk ?? 0)) * 0.2; // only the tip of its tail shows
       model.position.y -= e.sunk;
-      tint(model, Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
+      tint(model, FOES[e.kind] === "Camo Chameleon" ? camouflage(model, e, light) : Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
       continue;
     }
     const { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
@@ -2689,7 +2717,7 @@ function loadWorld(entry) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, ...foeHooks }, guards) : null;
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, riding: () => !!riding(), ...foeHooks }, guards) : null;
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
@@ -3065,6 +3093,7 @@ renderer.setAnimationLoop(now => {
   drawWords();
   drawCockpit(light);
   drawAim();
+  $("trance").classList.toggle("on", playing && player.trance > 0);
   if (playing) touchdown();
   drawHand(light, dt);
   effects.draw(battle.shots, playing ? dt : 0);

@@ -36,6 +36,12 @@
     #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #d0202066; }
     #hurt.on { animation: hurt .4s; }
     @keyframes hurt { from { opacity: 1; } }
+    #trance { position: fixed; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .6s; }
+    #trance::before { content: ""; position: absolute; left: 50%; top: 50%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(#8a2be266 0 15deg, #ff4ad033 15deg 30deg); -webkit-mask: radial-gradient(transparent 12%, #000 45%); mask: radial-gradient(transparent 12%, #000 45%); }
+    #trance.on { opacity: .8; }
+    #trance.on::before { animation: swirl 14s linear infinite; }
+    @keyframes swirl { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #trance.on::before { animation: none; } }
     .screen { position: fixed; inset: 0; display: grid; place-items: safe center; padding: 16px; background: #0a1a2699; overflow: auto; }
     [hidden] { display: none !important; }
     .panel { width: 100%; max-width: 420px; padding: 24px; background: #1b2a22; border-radius: 8px; }
@@ -101,6 +107,7 @@
 <body>
   <div id="crosshair"></div>
   <div id="minebar" class="needs-survival"><div id="mining"></div></div>
+  <div id="trance"></div>
   <div id="hurt"></div>
   <div id="top"><div id="when" class="needs-survival"></div><div id="say" role="status"></div></div>
   <div id="hud"><div id="prompt"></div><div id="bars" class="needs-survival">

@@ -39,9 +39,12 @@ const FOE_KINDS = [
   { name: "Ember Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly" },
   { name: "Thunder Cloud", half: 0.45, tall: 1.1, strong: 0.8, fast: 0.85, harm: 2, moves: "fly" },
   { name: "Panda King", half: 0.45, tall: 2.5, strong: 1.9, fast: 0.75, harm: 2, wait: 1.5, throws: ["bamboo", 14, 4] },
+  { name: "Hypno Cobra", half: 0.45, tall: 2.3, strong: 1.1, fast: 0.85, harm: 3, wait: 1.8 },
+  { name: "Boulder Brute", half: 0.45, tall: 2.6, strong: 2.1, fast: 0.6, harm: 2, wait: 1.7, throws: ["rock", 16, 3] },
+  { name: "Camo Chameleon", half: 0.45, tall: 1.4, strong: 0.9, fast: 0.95, harm: 1.5, wait: 1.7 },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
-const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17;
+const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21;
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
 const DIGGABLE = [SAND, RED_ROCK];
@@ -283,7 +286,7 @@ export class Survival {
 
   // You wake up at the start with your tools and buildings, but only part of your materials.
   revive() {
-    this.player.slowed = 0;
+    this.player.slowed = this.player.trance = 0;
     this.health = HITS;
     this.food = FULL;
     this.air = BREATH;
@@ -525,7 +528,7 @@ export class Survival {
       kind, egg, pos, vel: [0, 0, 0],
       half, tall, phase: Math.random() * 6, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
       health, full: health, speed: Math.min(3 + 0.2 * level, 4.4) * fast,
-      bite: 0.5, reload: 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
+      bite: 0.5, reload: kind === COBRA ? 0.5 : 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
     });
   }
 
@@ -550,6 +553,7 @@ export class Survival {
 
     if (!e.stunned) {
       let go = flat > (this.practice ? 2.2 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      if (e.charm > 0) go *= 0.5; // no hurry: you're coming to it
       if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
       if (moves === "hop") { // jumps along, with a little rest between jumps
         if (e.grounded) e.rest = (e.rest ?? 0.3) - dt;
@@ -787,7 +791,14 @@ export class Survival {
         this.hooks.sound?.("zap", e.pos);
       } else this.hooks.shoot?.(throws[0], eyes.map((v, i) => v + dir[i] * 0.7), dir, length);
     }
-    const reach = Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
+    if (e.kind === COBRA && prey === player && !this.practice) this.charm(e, eyes, length, clear, dt);
+    if (e.kind === CHAMELEON) { // hard to see until it's close, or you hit it
+      const hide = length > 5 && !e.stunned && !e.flash && !e.throwing, was = e.camo ?? 1;
+      if (!hide) e.shy = 1.6; else e.shy = Math.max(0, (e.shy ?? 0) - dt);
+      e.camo = Math.max(0, Math.min(1, was + (e.shy ? -4 : 1) * dt));
+      if (was === 1 && e.camo < 1) { e.bite = Math.max(e.bite, 0.9); this.hooks.sound?.("pop", e.pos); } // a moment to react
+    }
+    const reach = e.kind === CHAMELEON ? 3.8 : Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
     e.close = clear && length < reach && e.kind !== CLOUD; // clouds only use lightning
     if (e.close) {
       e.dig = null;
@@ -797,6 +808,17 @@ export class Survival {
         if (prey === player && this.hooks.shield?.()) return;
         if (prey === player) {
           if (e.kind === PIRATE) this.rob(e);
+          if (e.kind === CHAMELEON) { // its tongue
+            e.throwing = 0.4;
+            e.tongue = length;
+            this.hooks.sound?.("whoosh", e.pos);
+          }
+          if (e.kind === COBRA) { // the bite wakes you up
+            e.charm = player.trance = 0;
+            e.reload = 5 + Math.random() * 2;
+            e.throwing = 0.4;
+            this.hooks.sound?.("hit", e.pos);
+          }
           this.damage(this.tools.armor ? harm / 2 : harm, `The ${name} got you.`);
         }
         else {
@@ -824,6 +846,27 @@ export class Survival {
       this.hooks.changeBlock(e.dig.cell, 0);
       e.dig = null;
       e.best = length;
+    }
+  }
+
+  // A Hypno Cobra catches your eye from far off. Then you walk towards it, until it bites. Look away, hide or hit it to break free.
+  charm(e, eyes, length, clear, dt) {
+    const { player } = this, flat = Math.hypot(eyes[0] - player.pos[0], eyes[2] - player.pos[2]) || 1;
+    const looking = (-Math.sin(player.yaw) * (eyes[0] - player.pos[0]) - Math.cos(player.yaw) * (eyes[2] - player.pos[2])) / flat; // 1: straight at it
+    if (e.charm > 0) {
+      e.charm -= dt;
+      if (e.charm > 0 && !e.stunned && clear && length < 14 && looking > 0.3 && !this.hooks.riding?.()) {
+        player.trance = 0.25;
+        player.lure = [...eyes];
+        return;
+      }
+      e.charm = player.trance = 0;
+      e.reload = 4 + Math.random() * 2;
+      this.hooks.say("You snapped out of it!");
+    } else if (!e.reload && !e.stunned && clear && length > 2.5 && length < 11 && looking > 0.75 && !(player.trance > 0) && !this.hooks.riding?.()) {
+      e.charm = 5;
+      this.hooks.sound?.("hypno", e.pos);
+      this.hooks.say("The Hypno Cobra is mesmerizing you! Look away or hit it!");
     }
   }
 

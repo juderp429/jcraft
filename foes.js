@@ -156,6 +156,72 @@ export function panda() {
   } });
 }
 
+// The Hypno Cobra: a tall snake with swirls on its hood that spin while it's mesmerizing you
+export function cobra() {
+  const skin = 0x3a1f6e, belly = 0xe8c84a, dark = 0x22103f, pink = 0xff4ad0, aqua = 0x4affea, white = 0xffffff;
+  const coil = [[0, 0.5, 0.62], [0.42, 0.32, 0.56], [0.5, -0.02, 0.52], [0.2, -0.26, 0.5], [-0.2, -0.24, 0.48], [-0.46, 0.04, 0.44], [-0.44, 0.44, 0.38], [-0.2, 0.74, 0.3], [0.14, 0.9, 0.22], [0.42, 0.98, 0.14]].map(([x, z, w], i) => joint(x, 0, z, [B(w, w * 0.6, w, i % 2 ? dark : skin, x, w * 0.3, z)]));
+  // A square spiral: bars that get shorter towards the middle
+  const swirl = (x, y, z, size, color, from = 0) => joint(x, y, z, Array.from({ length: 7 }, (_, k) => { const long = size * (1 - k * 0.13), side = size * (0.5 - k * 0.062), [a, b] = [[0, 1], [1, 0], [0, -1], [-1, 0]][(k + from) % 4]; return lit(a ? size * 0.09 : long, a ? long : size * 0.09, 0.03, k % 2 ? white : color, x + a * side, y + b * side, z); }));
+  const spins = [swirl(-0.34, 1.72, -0.16, 0.44, pink), swirl(0.34, 1.72, -0.16, 0.44, aqua, 2)];
+  const eyeSwirls = both(i => [swirl(i * 0.15, 2.2, -0.63, 0.19, i > 0 ? pink : aqua, i + 1)]);
+  const jaw = joint(0, 2.02, -0.3, [B(0.34, 0.08, 0.4, belly, 0, 1.98, -0.42), B(0.05, 0.03, 0.34, 0xff3050, 0, 2.03, -0.68), ...both(i => [B(0.04, 0.03, 0.1, 0xff3050, i * 0.04, 2.03, -0.88)])]);
+  const head = joint(0, 2, 0, [B(0.48, 0.26, 0.56, skin, 0, 2.17, -0.3), B(0.4, 0.1, 0.4, dark, 0, 2.33, -0.24), ...both(i => [B(0.22, 0.22, 0.04, dark, i * 0.15, 2.2, -0.6), B(0.06, 0.2, 0.06, white, i * 0.13, 1.99, -0.54)]), ...eyeSwirls, jaw]);
+  const neck = joint(0, 0.4, 0.2, [B(0.4, 0.55, 0.4, skin, 0, 0.6, 0.18), B(0.38, 0.5, 0.36, skin, 0, 1.05, 0.06), B(0.36, 1, 0.3, skin, 0, 1.6, 0.02), ...[0.5, 0.7, 0.9, 1.1, 1.3].map((y, i) => B(0.28, 0.14, 0.05, i % 2 ? 0xc8a030 : belly, 0, y, -0.03 - (i > 2 ? 0.11 : 0))),
+    ...both(i => [B(0.5, 0.62, 0.1, skin, i * 0.36, 1.72, -0.02), B(0.3, 0.9, 0.08, dark, i * 0.24, 1.66, 0.01), B(0.56, 0.5, 0.06, dark, i * 0.36, 1.72, 0.04)]), B(0.2, 0.7, 0.05, belly, 0, 1.68, -0.15), ...spins, head]);
+  return group([...coil, neck], { animate(e, t) {
+    const charms = e.charm > 0, bites = e.throwing > 0;
+    coil.forEach((c, i) => { c.position.x = c.userData.x ??= c.position.x; c.position.x += Math.sin(e.walked * 1.5 - i * 0.8) * 0.05; });
+    neck.rotation.z = Math.sin(t * (charms ? 2.2 : 1.3)) * (charms ? 0.16 : 0.06); // sways from side to side
+    neck.rotation.x = bites ? -0.55 : 0;
+    jaw.rotation.x = bites ? -0.6 : Math.max(0, Math.sin(t * 3)) * -0.08;
+    for (const [i, s] of [...spins, ...eyeSwirls].entries()) s.rotation.z = (i % 2 ? 1 : -1) * t * (charms ? 3 : 0.4);
+  } });
+}
+
+// The Boulder Brute: a heap of rocks and boulders that got up and walked. It pulls rocks out of its back to throw.
+export function brute() {
+  const rocks = [0x8a8e94, 0x74787e, 0x5e6268, 0x9ca0a4], moss = 0x6a9a40, hot = 0xffa030;
+  // A boulder: two boxes turned against each other, so it looks lumpy
+  const rock = (x, y, z, w, k = 0, h = w) => [tilt(B(w, h, w * 0.95, rocks[k % 4], x, y, z), 0, k * 0.5, k % 2 ? 0.12 : -0.1), tilt(B(w * 0.82, h * 1.08, w * 0.86, rocks[(k + 1) % 4], x, y, z), 0.2, k * 0.5 + 0.8, 0.15)];
+  const legs = both(i => [joint(i * 0.33, 0.75, 0, [...rock(i * 0.33, 0.62, 0, 0.36, i + 2), ...rock(i * 0.35, 0.2, -0.05, 0.46, i + 3, 0.38)])]);
+  const arm = (i, held) => joint(i * 0.72, 1.75, 0, [...rock(i * 0.76, 1.68, 0, 0.5, i + 1), ...rock(i * 0.88, 1.24, -0.06, 0.34, i + 2), ...rock(i * 0.92, 0.82, -0.12, 0.54, i + 4), ...held]);
+  const ammo = joint(0.92, 0.82, -0.12, rock(0.92, 0.84, -0.62, 0.46, 2));
+  const arms = [arm(-1, []), arm(1, [ammo])];
+  const head = joint(0, 2.05, -0.1, [...rock(0, 2.3, -0.16, 0.54, 3, 0.46), B(0.5, 0.12, 0.14, rocks[2], 0, 2.45, -0.46), ...both(i => [lit(0.12, 0.09, 0.06, hot, i * 0.13, 2.34, -0.5)]), B(0.34, 0.07, 0.05, 0x2c2e32, 0, 2.15, -0.48), ...[-0.1, 0.02, 0.12].map(x => B(0.06, 0.06, 0.04, rocks[3], x, 2.17, -0.5)), B(0.36, 0.06, 0.34, moss, 0.04, 2.56, -0.1)]);
+  return group([...legs, ...arms, head, ...rock(0, 1.5, 0, 1.02, 1, 0.9), ...rock(0, 0.98, 0, 0.72, 2, 0.5), ...rock(-0.3, 1.95, 0.25, 0.42, 3), ...rock(0.3, 1.9, 0.3, 0.38, 5), ...rock(0, 1.5, 0.52, 0.5, 4),
+    B(0.3, 0.06, 0.3, moss, -0.3, 2.2, 0.25), lit(0.07, 0.34, 0.05, hot, -0.12, 1.55, -0.58), tilt(lit(0.07, 0.3, 0.05, hot, 0.02, 1.36, -0.58), 0, 0, 0.8), tilt(lit(0.07, 0.24, 0.05, hot, 0.1, 1.62, -0.58), 0, 0, -0.9)], { animate(e, t) {
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.1 + i * Math.PI) * 0.45; });
+    arms[0].rotation.x = e.bite > 0.8 ? 1.7 : Math.sin(e.walked * 1.1) * 0.35;
+    arms[1].rotation.x = e.throwing > 0 ? 2.2 : 0.2 + Math.sin(t * 1.6) * 0.06;
+    ammo.visible = !(e.throwing > 0) && e.reload < 1.8; // a new rock for every throw
+    head.rotation.z = Math.sin(t * 1.3) * 0.06;
+  } });
+}
+
+// The Camo Chameleon: takes on the color of the ground it's on (game.js does that), and grabs at you with a very long tongue
+export function chameleon() {
+  const green = 0x58c83a, dark = 0x2f8a34, stripe = 0xf8d030, orange = 0xf07828, pink = 0xff5a90;
+  const legs = [-0.34, 0.38].flatMap(z => both(i => [joint(i * 0.26, 0.6, z, [tilt(B(0.16, 0.34, 0.18, dark, i * 0.36, 0.48, z), 0, 0, i * 0.5), B(0.14, 0.36, 0.16, green, i * 0.42, 0.2, z), ...[-0.07, 0.07].map(x => B(0.09, 0.08, 0.26, dark, i * 0.42 + x, 0.04, z - 0.06))])]));
+  // A curled tail: each piece turns a bit more than the one before
+  const tail = joint(0, 0.75, 0.6, Array.from({ length: 11 }, (_, k) => { const a = k * 0.62, r = 0.36 - k * 0.026; return B(0.24 - k * 0.014, 0.17, 0.17, k % 2 ? dark : k % 4 ? green : stripe, 0, 0.72 + Math.sin(a - 1.57) * r + 0.3 - 0.06 * k * 0.2, 0.72 + Math.cos(a - 1.57) * r + 0.12); }));
+  const eyeballs = both(i => [joint(i * 0.27, 1.12, -0.82, [B(0.2, 0.26, 0.26, dark, i * 0.28, 1.12, -0.82), B(0.1, 0.17, 0.17, stripe, i * 0.38, 1.12, -0.84), B(0.05, 0.08, 0.08, 0x101014, i * 0.44, 1.12, -0.86)])]);
+  const tongue = new THREE.Group(), stem = B(0.09, 0.07, 1, pink, 0, 0, -0.5), tip = B(0.2, 0.16, 0.2, 0xff2a68, 0, 0, -1);
+  tongue.add(stem, tip);
+  tongue.position.set(0, 0.9, -1.15);
+  const head = joint(0, 0.95, -0.55, [B(0.5, 0.42, 0.56, green, 0, 1, -0.8), B(0.38, 0.28, 0.24, green, 0, 0.94, -1.14), B(0.52, 0.06, 0.62, orange, 0, 0.84, -0.86), tilt(B(0.14, 0.44, 0.4, dark, 0, 1.34, -0.52), 0.5), tilt(B(0.08, 0.3, 0.3, orange, 0, 1.5, -0.44), 0.5), ...eyeballs]);
+  return group([...legs, tail, head, tongue, B(0.5, 0.52, 1.1, green, 0, 0.78, 0.02), B(0.4, 0.2, 0.9, orange, 0, 0.5, 0.02), ...[-0.36, -0.04, 0.28].map(z => B(0.52, 0.4, 0.13, stripe, 0, 0.82, z)), ...[-0.4, -0.2, 0, 0.2, 0.4].map(z => tilt(B(0.07, 0.16, 0.14, dark, 0, 1.08, z), 0.5))], { animate(e, t) {
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.8 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5; });
+    eyeballs.forEach((eye, i) => { eye.rotation.x = Math.sin(t * (1.1 + i * 0.6) + i * 2) * 0.6; }); // each looks its own way
+    tail.rotation.x = Math.sin(t * 1.4) * 0.08;
+    const out = e.throwing > 0 ? Math.sin(Math.min(1, e.throwing / 0.4) * Math.PI) * Math.max(0.3, (e.tongue ?? 2) - 1.2) : 0;
+    tongue.visible = out > 0.05;
+    tongue.rotation.x = Math.atan2(0.5, 3);
+    stem.scale.z = out || 0.01;
+    stem.position.z = -out / 2;
+    tip.position.z = -out;
+  } });
+}
+
 export const NEW_FOES = [golem, slime, witch, pirate, eel, scorpion, spider, ghost];
 
 // The thorny vines that a Thorn Witch grows. They come up slowly, so there's time to step away.
