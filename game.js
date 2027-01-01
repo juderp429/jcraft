@@ -20,7 +20,7 @@ import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FUL
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT, INVASIVE, MADE_UP, madeUp, anyNumber } from "./animals.js";
-import { animalModel, animalMaterial, moveLimbs } from "./creatures.js";
+import { animalModel, animalMaterial, moveLimbs, seatOf } from "./creatures.js";
 import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcade } from "./fun.js";
 import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
@@ -519,6 +519,7 @@ const inHand = () => (!riding() && RIDES[bar[selected]] && ridesOf(bar[selected]
 let inside = false; // looking out from the driver's seat
 
 function respawn() {
+  if (mount) hopOff(true);
   driving = null;
   closeCabin();
   const x = world.w / 2, z = world.d / 2;
@@ -539,10 +540,107 @@ let flying = false, lastSpace = -Infinity;
 function tapSpace(now) { // now: when the key was pressed, which is right even if the game is running slowly
   const twice = now - lastSpace < 400;
   lastSpace = twice ? -Infinity : now;
-  if (!twice || survival || riding()) return;
+  if (!twice || survival || riding() || mount) return;
   flying = !flying;
   if (flying) player.vel[1] = 0;
   say(flying ? "You're flying! Space goes up, Shift goes down. Press Space twice to stop." : "You stopped flying.");
+}
+// ---------- Riding animals ----------
+let mount = null, outsideView = true; // the animal you're riding, and whether you see it from behind
+const rideWords = { fly: "Space up · Shift down", swim: "Space up · Shift down", walk: "Space jump · Shift run" };
+const grown = type => Math.max(1, 0.95 / type.size); // little animals grow while you ride them
+const seatUp = type => seatOf(type) * grown(type);
+const eyeUp = () => (mount ? seatUp(mount.type) + 0.95 : EYE);
+function rideable() { // the animal you're looking at, or the closest one
+  const close = a => Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) - a.half < 3 && Math.abs(a.pos[1] - player.pos[1]) < 3.5;
+  if (pet && close(pet.animal)) return pet.animal;
+  return null;
+}
+function hopOn(a) {
+  mount = a;
+  Object.assign(a, { ridden: true, mad: false, stunned: 0, happy: 0.6, lean: 0 });
+  player.pos = [a.pos[0], a.pos[1] + 0.02, a.pos[2]];
+  if (blocked(world, player)) player.pos[1] += 1;
+  player.vel = [0, 0, 0];
+  player.yaw = a.yaw;
+  player.pitch = -0.2;
+  flying = a.move === "fly";
+  held = null;
+  if (survival) survival.mining = null;
+  sound(a.type.size > 1.1 && /Dinosaur|Lion|Tiger|Bear|Prehistoric/.test(a.type.kin) ? "roar" : "boing", player.pos);
+  say(`${grown(a.type) > 1.4 ? "Wow, it grew! " : ""}You're riding the ${a.type.name}! W goes, ${rideWords[a.move] ?? rideWords.walk}, V changes the view, F gets off.`);
+}
+function hopOff(force = false) {
+  if (!mount) return true;
+  if (!force && flying) {
+    let low = 0;
+    while (low < 4 && !world.solid(Math.floor(player.pos[0]), Math.floor(player.pos[1] - 0.05) - low, Math.floor(player.pos[2])) && !waterAt(-low)) low++;
+    if (low > 3) { say("You're too high up! Fly lower first."); return false; }
+  }
+  const a = mount;
+  mount = null;
+  flying = false;
+  a.ridden = false;
+  a.pos = [...player.pos];
+  if (a.move === "fly") a.pos[1] += 0.5;
+  a.vel = [0, 0, 0];
+  animals.calm(a, 25);
+  const side = [Math.cos(player.yaw), -Math.sin(player.yaw)];
+  for (const far of [a.half + 0.7, -a.half - 0.7]) { // next to it, if there's room
+    const spot = [player.pos[0] + side[0] * far, player.pos[1] + 0.05, player.pos[2] + side[1] * far];
+    if (!blocked(world, { ...player, pos: spot })) { player.pos = spot; break; }
+  }
+  player.vel = [0, 0, 0];
+  return true;
+}
+const rideSpeed = ({ type, move }) => (type.traits.has("slow") ? 2.6 : Math.min(11, (move === "fly" ? 9 : 5.2) + type.size * 2.2 + (/Horse|Zebra|Cheetah|Ostrich|raptors|Antelope/.test(`${type.kin} ${type.name}`) ? 2.5 : 0)));
+function mountBite() { // click: it fights whatever is in front of it. Returns false if there's nothing there.
+  const { type } = mount, reach = 2.4 + type.size * 1.3, ahead = [-Math.sin(player.yaw), -Math.cos(player.yaw)];
+  let best = null, least = reach;
+  for (const f of battle.hooks.foes()) {
+    if (f === mount) continue;
+    const dx = f.pos[0] - player.pos[0], dz = f.pos[2] - player.pos[2], far = Math.hypot(dx, dz) - f.half;
+    if (far < least && (far < 1 || (dx * ahead[0] + dz * ahead[1]) / (Math.hypot(dx, dz) || 1) > 0.3) && Math.abs(f.pos[1] - player.pos[1]) < 2.5 + type.size) { best = f; least = far; }
+  }
+  if (!best && !outsideView) return false;
+  if (mount.lunge > 0 || performance.now() < (mount.ready ?? 0)) return true;
+  mount.lunge = 0.3;
+  mount.ready = performance.now() + 550;
+  sound(type.size > 1.1 ? "stomp" : "whoosh", player.pos);
+  if (best) {
+    battle.hooks.harm(best, Math.round(2 + Math.min(5, type.size) * 3.5), player.pos, 1);
+    sound("hit", best.pos);
+  }
+  return true;
+}
+let rider = null; // you, sitting on it
+function drawRider(light) {
+  rider ??= Object.assign(villagerModel({ shirt: 0xd8402c, trim: 0xf8d040, trousers: 0x2a4a8a, skin: 0xe0b088, hair: 0x4a2c18 }), { name: "rider" });
+  if (!rider.parent) scene.add(rider);
+  rider.visible = !!mount && outsideView;
+  if (!rider.visible) return;
+  const { legs, arms } = rider.userData, bob = Math.abs(Math.sin(mount.walked)) * 0.05 * Math.min(2, mount.type.size) * (mount.speed > 0.3 ? 1 : 0);
+  rider.position.set(mount.pos[0], mount.pos[1] + seatUp(mount.type) - 0.66 + bob, mount.pos[2]);
+  rider.rotation.y = mount.yaw;
+  const wide = Math.min(0.9, 0.25 + mount.type.size * 0.35);
+  legs.forEach((leg, i) => { leg.rotation.set(0.9, 0, (i ? 1 : -1) * wide); });
+  arms.forEach((arm, i) => { arm.rotation.set(0.95 + Math.sin(mount.walked + i) * 0.08, 0, 0); });
+  tint(rider, Math.max(light, 0.45), false);
+}
+// Hens lay eggs now and then
+const EGG = SPACE_FROM + MORE.findIndex(b => b.name === "Chicken egg");
+let laying = 20, laid = [];
+function layEggs(dt) {
+  if ((laying -= dt) > 0) return;
+  laying = 18 + Math.random() * 25;
+  laid = laid.filter(cell => world.get(...cell) === EGG);
+  const hens = animals.list.filter(a => /hen$|leghorn|Orpington|Silkie/.test(a.type.name) && !a.ridden && Math.hypot(a.pos[0] - player.pos[0], a.pos[2] - player.pos[2]) < 32);
+  if (!hens.length || laid.length > 9) return;
+  const hen = hens[Math.floor(Math.random() * hens.length)], cell = hen.pos.map(Math.floor);
+  if (world.get(...cell) || !OPAQUE[world.get(cell[0], cell[1] - 1, cell[2])]) return;
+  changeBlock(cell, EGG);
+  laid.push(cell);
+  sound("pop", hen.pos);
 }
 const springy = block => block === TRAMPOLINE || !!BLOCKS[block]?.spring;
 function stepPlayer(dt) {
@@ -551,7 +649,8 @@ function stepPlayer(dt) {
   const swimming = liquidAt(0.4);
   pep = Math.max(0, pep - dt);
   player.slowed = Math.max(0, (player.slowed ?? 0) - dt); // by ice, webs and thorns
-  const speed = (flying ? FLY : running() ? RUN : WALK) * (pep ? 1.6 : 1) * (player.slowed ? 0.4 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
+  const steed = mount && rideSpeed(mount) * (mount.move === "swim" ? (swimming ? 1.5 : 0.25) : flying ? (keys.has("KeyW") ? 1.3 : 1) : running() ? 1.5 : 1) / (swimming && !flying ? 0.75 : 1);
+  const speed = (steed || (flying ? FLY : running() ? RUN : WALK)) * (pep ? 1.6 : 1) * (player.slowed ? 0.4 : 1) * (swimming && !flying ? 0.75 : 1) / (Math.hypot(forward, right) || 1);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   player.trance = Math.max(0, (player.trance ?? 0) - dt); // a Hypno Cobra has caught your eye
   let pullX = 0, pullZ = 0, will = 1;
@@ -570,12 +669,14 @@ function stepPlayer(dt) {
     if (player.pos[1] > FLY_TOP) vel[1] = Math.min(vel[1], 0);
   } else if (swimming) {
     const up = keys.has("Space");
-    if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
+    if (mount?.move === "swim") vel[1] += (((up && liquidAt(1.1)) * 6 - running() * 6) - vel[1]) * (1 - Math.exp(-dt * 6));
+    else if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
     else vel[1] += ((up ? 4.5 : -1.8) - vel[1]) * (1 - Math.exp(-dt * 6));
   } else if (BLOCKS[blockAt(0.1)]?.climb || BLOCKS[blockAt(0.9)]?.climb) { // a ladder: Space goes up, and without it you slide down slowly
     vel[1] = keys.has("Space") ? 4.6 : Math.max(vel[1] - GRAVITY * dt, running() ? -5 : -2);
   } else {
-    if (keys.has("Space") && player.grounded) vel[1] = JUMP;
+    if (keys.has("Space") && player.grounded) vel[1] = JUMP * (mount ? (mount.type.traits.has("hop") ? 1.45 : 1.15) : 1);
+    else if (mount && player.wall && player.grounded && (forward || right)) vel[1] = JUMP * 0.95; // steps up by itself
     vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
   }
   if (floating && (flying || swimming)) floating = 0;
@@ -593,9 +694,16 @@ function stepPlayer(dt) {
     sound("boing", player.pos);
   }
   if (player.grounded && floating < 1) floating = 0;
-  if (player.grounded && !swimming) survival?.fall(down, GRAVITY);
+  if (player.grounded && !swimming && !mount) survival?.fall(down, GRAVITY);
   const hitX = moveAxis(world, player, 0, vel[0] * dt), hitZ = moveAxis(world, player, 2, vel[2] * dt);
   player.wall = hitX || hitZ;
+  if (mount) {
+    const far = Math.hypot(vel[0], vel[2]), gap = player.yaw - mount.yaw;
+    mount.yaw += Math.atan2(Math.sin(gap), Math.cos(gap)) * Math.min(1, dt * 9);
+    mount.pos = [...player.pos];
+    mount.speed = far;
+    mount.walked += (flying ? 9 : far * 2.4 / Math.sqrt(mount.type.size * grown(mount.type))) * dt;
+  }
 }
 
 // ---------- Driving ----------
@@ -649,10 +757,13 @@ function dropVehicle() {
   return true;
 }
 function useVehicle() {
+  if (mount) return hopOff();
   if (cabin) return driveFromCabin();
   if (!driving) {
     const inHands = inHand();
     if (inHands && !dropVehicle()) return;
+    const animal = !inHands && rideable();
+    if (animal) return hopOn(animal);
     driving = inHands ?? nearbyVehicle();
     if (!driving) return;
     flying = false;
@@ -724,7 +835,7 @@ let target = null, foe = null, pet = null, person = null, beast = null; // beast
 const look = new THREE.Vector3();
 function aim() {
   if (cabin) return aimInside();
-  camera.position.set(player.pos[0], player.pos[1] + EYE, player.pos[2]);
+  camera.position.set(player.pos[0], player.pos[1] + eyeUp(), player.pos[2]);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.getWorldDirection(look);
   if (driving && inside) {
@@ -736,6 +847,15 @@ function aim() {
   if (driving) { // follow from behind, but stay in front of walls
     const { back } = KINDS[driving.kind], from = [driving.pos[0], driving.showY + driving.tall + 0.4, driving.pos[2]];
     const away = look.toArray().map(v => -v);
+    let room = 0;
+    while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
+    camera.position.set(...from.map((v, i) => v + away[i] * room));
+    target = foe = pet = person = beast = lifting = null;
+    outline.visible = false;
+    return;
+  }
+  if (mount && outsideView) { // from behind, like a vehicle
+    const from = [player.pos[0], player.pos[1] + seatUp(mount.type) + 1, player.pos[2]], back = 3 + mount.type.size * grown(mount.type) * 2.4, away = look.toArray().map(v => -v);
     let room = 0;
     while (room < back && !world.solid(...from.map((v, i) => Math.floor(v + away[i] * (room + 0.5))))) room += 0.1;
     camera.position.set(...from.map((v, i) => v + away[i] * room));
@@ -1099,6 +1219,9 @@ function ringBell([x, y, z]) {
     return say(survival ? "DONG! This calls the FINAL BOSS. Got good weapons and food? Ring it again if you're ready!" : "DONG! Ring it again to call the final boss. He can't hurt you in Creative.");
   }
   rung = -Infinity;
+  callBoss();
+}
+function callBoss() {
   const far = Math.hypot(look.x, look.z) || 1, a = Math.floor(player.pos[0] + look.x / far * 13), c = Math.floor(player.pos[2] + look.z / far * 13);
   let up = Math.floor(player.pos[1]) + 6;
   while (up > player.pos[1] - 8 && !world.solid(a, up - 1, c)) up--;
@@ -2043,6 +2166,7 @@ const overlapsYou = ([x, y, z]) => player.pos[0] + player.half > x && player.pos
 // ---------- Spawn eggs ----------
 function hatch({ species, type, enemy }, cell) {
   const spot = [cell[0] + 0.5, cell[1] + 0.01, cell[2] + 0.5];
+  if (enemy === DOOMZOLT) return !army.boss ? callBoss() : army.boss.rise > 0 || say("Doomzolt is already here!"); // he comes up out of the ground in front of you
   if (enemy !== undefined) {
     if (army.enemies.length >= 40) return say("That's plenty of enemies for now!");
     army.arrive(spot, enemy, true);
@@ -2088,9 +2212,9 @@ class Eggs extends Map {
     return number >= 1 && number <= MADE_UP ? number : 0;
   }
 }
-const EGGS = new Eggs([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: `${type.name} spawn egg` }])));
+const EGGS = new Eggs([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: type.enemy === DOOMZOLT ? "Doomzolt spawn egg (final boss)" : `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
-const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second) : RIDES[key] ? portrait(RIDES[key]) : undefined);
+const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second, EGGS.get(key).type.enemy === DOOMZOLT) : RIDES[key] ? portrait(RIDES[key]) : undefined);
 const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
 const covered = new Map(); // slot -> what was there before a vehicle
 function saveBar() {
@@ -2183,15 +2307,16 @@ function drawHud() {
   if (lifting) prompt = `${near === lifting ? `${prompt} · ` : ""}K pick up the ${KINDS[lifting.kind].name}`;
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
   if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)}${person.person.mad ? ` · ♥ ${Math.ceil(person.person.health)}/${person.person.full} · Click to fight` : ` · T to ${person.person.job ? "get a hairdo" : "talk"}`}`;
-  if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it`;
+  if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it · F to ride it`;
   if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
-  if (!carrying && !lifting && !near && (survival || weaponInHand()) && (pet?.animal.wild || pet?.animal.mad)) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"}`;
+  if (!carrying && !lifting && !near && (survival || weaponInHand()) && (pet?.animal.wild || pet?.animal.mad)) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"} · F to ride it`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;
   if (!prompt && ballInHand()) { const { verb, walk } = sportOf(bar[selected]); prompt = `Hold left click to aim · Let go to ${verb} · Walk to ${walk}`; }
   if (aiming) prompt = goingIn ? sportOf(bar[selected]).yes ?? `It's going in! Let go to ${sportOf(bar[selected]).verb}!` : plan?.near ? "Wait for green, then let go fast!" : sportOf(bar[selected]).no ?? `Point at ${sportOf(bar[selected]).at} until the dots turn green`;
   const loose = !carrying && !aiming && movingBall();
   if (loose) prompt = `T to ${sportOf(loose.block).catch} the ball`;
+  if (mount && (outsideView || !prompt)) prompt = `Riding the ${mount.type.name} · W go · ${rideWords[mount.move] ?? rideWords.walk} · Click to ${mount.type.size > 0.7 ? "bite" : "bonk"} · V view · F get off`;
   if (cabin) {
     prompt = `Inside the ${KINDS[cabin.v.kind].name} · S add things · F drive · G get out · T storage`;
     if (target && cabin.isDoor(target.cell)) prompt = "Press T to get out";
@@ -2522,10 +2647,12 @@ function drawAnimals(light) {
     if (a.happy > 0) model.position.y += Math.abs(Math.sin(a.happy * 7)) * 0.15;
     model.rotation.set(a.lean ?? 0, a.yaw, 0, "YXZ"); // lean: a fish jumping out of the water
     if (a.lunge > 0) for (const [i, way] of [[0, -Math.sin(a.yaw)], [2, -Math.cos(a.yaw)]]) model.position.setComponent(i, a.pos[i] + way * Math.sin(a.lunge / 0.3 * Math.PI) * 0.5);
-    model.scale.setScalar(a.flash > 0 ? 1.12 : 1);
+    a.grow = (a.grow ?? 1) + ((a.ridden ? grown(a.type) : 1) - (a.grow ?? 1)) * 0.12;
+    model.scale.setScalar((a.flash > 0 ? 1.12 : 1) * a.grow);
     const moving = a.speed > 0.1 || a.move !== "walk";
     moveLimbs(model, a.walked, moving, a.move === "fly", a.type.size);
   }
+  drawRider(light);
 }
 
 const people = new Map(); // villager -> { model, pet, act, held, screen }
@@ -2794,6 +2921,8 @@ function loadWorld(entry) {
   vehicles = loadVehicles(world);
   covered.clear();
   flying = false;
+  mount = null;
+  laid = [];
   driving = null;
   closeCabin();
   lifting = null;
@@ -3009,6 +3138,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyL") leaveTo("guide");
   if (e.code === "KeyT") useThing();
   if (e.code === "KeyV" && driving) inside = !inside;
+  if (e.code === "KeyV" && mount) outsideView = !outsideView;
   if (e.code === "KeyZ") undoCourt();
   if (e.code === "KeyM") setMusic(true);
   if (e.code === "KeyN") setMusic(false);
@@ -3038,6 +3168,7 @@ document.addEventListener("mousedown", e => {
   held = 0;
   heldFor = 0;
   if (driving) return attack();
+  if (mount && mountBite()) return;
   aim();
   meant = !!(beast || person);
   if (ballInHand() && !foe && !(beast?.wild || beast?.mad || person?.person.mad)) {
@@ -3108,7 +3239,7 @@ function step() {
     if (!v.gone && near(v) && world.loaded(v.pos[0], v.pos[2])) stepVehicle(world, v, null, STEP);
   }
   for (const g of guards) if (near(g)) stepGuard(world, g, army, STEP);
-  army.update(STEP, running(), waterAt(EYE) && !(riding() && KINDS[riding().kind].dives), blockAt(0.1) === LAVA);
+  army.update(STEP, running(), waterAt(eyeUp()) && mount?.move !== "swim" && !(riding() && KINDS[riding().kind].dives), blockAt(0.1) === LAVA);
 }
 bar.forEach((block, i) => setSlot(i, block));
 loadWorld(listWorlds()[0] ?? null); // the one played last is ready, so it opens at once
@@ -3137,6 +3268,7 @@ renderer.setAnimationLoop(now => {
     feelRadiation(dt);
     redstone.step(dt, feet);
     runBlasters(dt);
+    layEggs(dt);
     battle.step(Math.min(dt, 0.05));
     stepBeams(dt);
     for (let left = Math.min(dt, 0.05); left > 0.001; left -= 1 / 60) balls.step(Math.min(left, 1 / 60));

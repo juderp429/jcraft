@@ -143,6 +143,7 @@ Invasive snail and slug|worm|g|0.24|slow|Golden apple snail c8b070 e0b030 shell;
 Invasive worm|worm|g|0.22||Asian jumping worm 8a5a50 e8d0c8 back;Hammerhead worm c8a050 4a3018 head stripes;New Zealand flatworm 5a3a40 d8b8a8 belly
 Invasive sea creature|starfish|bw|0.34||Northern Pacific sea star f0b040 9a50b0 tips;Purple sea star 8a4ab0 d0a0e8 spots
 Invasive jelly|tentacle|w|0.35|jelly|Warty comb jelly d8f0f8 c0a0f0;Australian spotted jellyfish 88b0e0 ffffff spots huge
+Farm chicken|bird|gt|0.36|comb tail|Baby chick f8dc4c f0a030 chick small;Brown hen a8683c e8c898;Speckled hen f2eee4 4a3c34 spots;Black hen 26242a 3a5a50;Golden hen e8ae50 f8dc98;Big red rooster b8381c 1c4a3a bigtail
 `;
 
 export const SPECIES = LIST.trim().split("\n").map(line => {
@@ -153,7 +154,7 @@ export const SPECIES = LIST.trim().split("\n").map(line => {
       const [, type, main, second, extra = ""] = /^(.*?) ([0-9a-f]{6}) ([0-9a-f]{6})(?: (.*))?$/.exec(text);
       const traits = new Set([...features.split(" "), ...extra.split(" ")].filter(Boolean));
       const scale = traits.has("huge") ? 1.9 : traits.has("small") || traits.has("tiny") ? 0.65 : 1;
-      return { name: type, main: parseInt(main, 16), second: parseInt(second, 16), traits, size: Number(size) * scale, plan };
+      return { name: type, main: parseInt(main, 16), second: parseInt(second, 16), traits, size: Number(size) * scale, plan, kin: name };
     }),
   };
 });
@@ -164,7 +165,7 @@ const INVADERS = ["Cane toad", "African clawed frog", "Egyptian goose", "America
 export const INVASIVE = SPECIES.flatMap(s => s.types.filter(t => /^(Invasive|Feral|Asian carp|Spotted lanternfly|Lanternfly)/.test(s.name) || INVADERS.includes(t.name)).map(t => [s, t]));
 const PESTS = new Set(INVASIVE.map(([, type]) => type)), NIP = 0.5; // in Survival, each bite or sting takes half a heart
 
-const BARRELEYE = SPECIES.find(s => s.name === "Barreleye"), BUTTERFLY = SPECIES.find(s => s.name === "Butterfly");
+const BARRELEYE = SPECIES.find(s => s.name === "Barreleye"), BUTTERFLY = SPECIES.find(s => s.name === "Butterfly"), CHICKEN = SPECIES.find(s => s.name === "Farm chicken");
 
 // Prehistoric creatures live only in their own lands.
 const ANCIENT = /^(Dinosaur|Prehistoric|Trilobite)/;
@@ -173,7 +174,7 @@ const ANCIENT = /^(Dinosaur|Prehistoric|Trilobite)/;
 // 1.8 billion of them. Each number always makes the same creature, and no two numbers make the same one.
 // None are stored: a creature is worked out from its number when it's needed.
 export const MADE_UP = 1800000000;
-const BODIES = SPECIES.filter(s => !ANCIENT.test(s.name) && !/^(Invasive|Feral|Asian carp|Spotted lanternfly|Lanternfly|Barreleye)/.test(s.name));
+const BODIES = SPECIES.filter(s => !ANCIENT.test(s.name) && !/^(Invasive|Feral|Asian carp|Spotted lanternfly|Lanternfly|Barreleye|Farm chicken)/.test(s.name));
 const MARKS = [["Spotted", "spots"], ["Striped", "stripes"], ["Patchy", "patches"], ["Stripe-backed", "back"]], SIZES = [["Little ", 0.7], ["", 1], ["Giant ", 1.5]];
 const SHADES = [["red", 0xd03028], ["orange", 0xe87c28], ["gold", 0xe0b030], ["yellow", 0xf0e050], ["lime", 0xa8d838], ["green", 0x3c9c40], ["mint", 0x98e0b8], ["teal", 0x209890], ["cyan", 0x40d0e0], ["sky blue", 0x80b8f0], ["blue", 0x3060d8], ["navy", 0x203068],
   ["violet", 0x7048d0], ["purple", 0x903098], ["lilac", 0xc8a0e0], ["pink", 0xf088b8], ["magenta", 0xd82888], ["maroon", 0x702030], ["brown", 0x7a5030], ["tan", 0xc8a070], ["cream", 0xe8dcc0], ["white", 0xe8e8e8], ["grey", 0x888c90], ["black", 0x28282c]];
@@ -192,7 +193,7 @@ export function madeUp(number) {
   const main = tint.reduce((color, t, i) => color + (Math.max(0, Math.min(255, (SHADES[r.main][1] >> 16 - i * 8 & 255) + t * 2 - 15)) << 16 - i * 8), 0);
   const traits = new Set([...base.types[r.shade % base.types.length].traits].filter(t => !PLAIN.has(t))).add(MARKS[r.marks][1]);
   const name = `${SIZES[r.size][0]}${MARKS[r.marks][0]} ${SHADES[r.main][0]} and ${SHADES[r.second][0]} ${base.name}`.toLowerCase();
-  const type = { name: `${name[0].toUpperCase()}${name.slice(1)} #${number.toLocaleString("en")}`, main, second: SHADES[r.second][1], traits, size: base.size * SIZES[r.size][1], plan: base.plan, number };
+  const type = { name: `${name[0].toUpperCase()}${name.slice(1)} #${number.toLocaleString("en")}`, main, second: SHADES[r.second][1], traits, size: base.size * SIZES[r.size][1], plan: base.plan, kin: base.name, number };
   const animal = { species: { ...base, name: "Made-up species", types: [type] }, type };
   if (made.size > 400) made.delete(made.keys().next().value);
   made.set(number, animal);
@@ -216,6 +217,7 @@ const LAND_LIFE = {
   "Flying Reptile Cliffs": ["Prehistoric flying reptile", "Prehistoric bird", "Prehistoric flying reptile"],
 };
 
+const FLOCK = 7; // chickens near you, on grass and in towns
 const FLUTTER = 9; // butterflies near you in grassy places, as well as the other animals
 const NEAR = 24, FAR = 62, MOST = 30; // how close and far animals appear, and how many at once
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
@@ -252,11 +254,12 @@ export class Animals {
     this.clock -= dt;
     if (this.clock <= 0) {
       this.clock = 0.4;
-      const flutter = this.list.reduce((n, a) => n + (a.species === BUTTERFLY), 0);
+      const flutter = this.list.reduce((n, a) => n + (a.species === BUTTERFLY || a.species === CHICKEN), 0), chickens = this.list.reduce((n, a) => n + (a.species === CHICKEN), 0);
       for (let tries = 0; tries < 6 && this.list.length - flutter < MOST; tries++) this.arrive(player);
-      if (flutter < FLUTTER) this.flutter(player);
+      if (flutter - chickens < FLUTTER) this.flutter(player);
+      if (chickens < FLOCK - 2) this.flock(player);
     }
-    for (const a of this.list) if (a.stunned > 0) a.stunned -= dt; else this.step(a, dt);
+    for (const a of this.list) if (a.ridden) a.lunge = Math.max(0, a.lunge - dt); else if (a.stunned > 0) a.stunned -= dt; else this.step(a, dt);
   }
 
   // Brings one of these to the player. Returns false if there's nowhere for it, such as a fish on dry land.
@@ -295,6 +298,7 @@ export class Animals {
   at(eyes, dir, reach) {
     let best = null, least = reach;
     for (const a of this.list) {
+      if (a.ridden) continue;
       const to = [a.pos[0] - eyes[0], a.pos[1] + a.tall / 2 - eyes[1], a.pos[2] - eyes[2]], along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2];
       if (along < 0 || along - a.half > least) continue;
       const off = Math.hypot(...to.map((v, i) => v - dir[i] * along));
@@ -335,6 +339,19 @@ export class Animals {
       const spot = homeAt(this.world, x, z);
       if (spot?.home !== "g" || tries < 8 && !BLOCKS[this.world.get(x, spot.y, z)]?.plant) continue;
       for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) this.add(BUTTERFLY, pickOne(BUTTERFLY.types), "fly", [x + 0.5 + i * 0.8, spot.y, z + 0.5 + (i % 2) * 0.8]);
+      return;
+    }
+  }
+
+  // A hen or a rooster with her chicks
+  flock(player) {
+    for (let tries = 0; tries < 10; tries++) {
+      const angle = Math.random() * Math.PI * 2, far = 10 + Math.random() * 20, x = Math.floor(player.pos[0] + Math.cos(angle) * far), z = Math.floor(player.pos[2] + Math.sin(angle) * far);
+      if (x < 3 || z < 3 || x >= this.world.w - 3 || z >= this.world.d - 3 || this.world.landAt(x, z)) continue;
+      const spot = homeAt(this.world, x, z);
+      if (!spot || !/[gt]/.test(spot.home)) continue;
+      const [chick, ...grown] = CHICKEN.types, chicks = Math.floor(Math.random() * 4);
+      for (let i = 0; i <= chicks + 1; i++) this.add(CHICKEN, i < 2 ? pickOne(grown) : chick, "walk", [x + 0.5 + (i % 3) * 0.7, spot.y, z + 0.5 + Math.floor(i / 3) * 0.7]);
       return;
     }
   }

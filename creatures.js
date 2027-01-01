@@ -1,37 +1,21 @@
-// The shapes of the animals. Each is built from boxes, from its plan and features in animals.js. All of them face -z.
+// The shapes of the animals, from their plans and features in animals.js. All of them face -z.
+// PLANS are made of boxes, for the stuffed toys. LIVE ones are the real animals: see sculpt.js, mammals.js and wildlife.js.
 
 import * as THREE from "./vendor/three.module.min.js";
+import { sculpt } from "./sculpt.js";
+import { quad } from "./mammals.js";
+import { theropod, primate, bird, fish, flop, snake, ray, tentacle, crab, worm, bug } from "./wildlife.js";
 
-const SHADES = [0.78, 0.78, 1, 0.5, 0.88, 0.88]; // +x, -x, top, bottom, back, front
 const DARK = 0x18181c, BONE = 0xe8dcc0, BEAK = 0xf0a030;
 export const animalMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-// Turns boxes [x0, y0, z0, x1, y1, z1, colour] into one shape.
-function shapeOf(boxes, scale) {
-  const pos = [], color = [], index = [], c = new THREE.Color();
-  for (const [x0, y0, z0, x1, y1, z1, paint] of boxes) {
-    const w = x1 - x0, h = y1 - y0, d = z1 - z0, geometry = new THREE.BoxGeometry(w, h, d), points = geometry.attributes.position.array, base = pos.length / 3;
-    c.set(paint);
-    for (let i = 0; i < points.length; i += 3) {
-      pos.push((points[i] + x0 + w / 2) * scale, (points[i + 1] + y0 + h / 2) * scale, (points[i + 2] + z0 + d / 2) * scale);
-      const s = SHADES[Math.floor(i / 12)];
-      color.push(c.r * s, c.g * s, c.b * s);
-    }
-    for (const i of geometry.index.array) index.push(base + i);
-    geometry.dispose();
-  }
-  const shape = new THREE.BufferGeometry();
-  shape.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  shape.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-  shape.setIndex(index);
-  shape.computeBoundingSphere();
-  return shape;
-}
-
 const both = (x0, y0, z0, x1, y1, z1, c) => [[x0, y0, z0, x1, y1, z1, c], [-x1, y0, z0, -x0, y1, z1, c]];
 
-// Adds the markings to a body box.
-function mark([x0, y0, z0, x1, y1, z1], has, second) {
+// Adds the markings to a body box. Living animals have them painted on instead.
+let living = false;
+function mark(box, has, second) {
+  if (living) { box.look = { has, second }; return []; }
+  const [x0, y0, z0, x1, y1, z1] = box;
   const out = [], w = x1 - x0, h = y1 - y0, d = z1 - z0, e = 0.008;
   if (has("spots")) for (let i = 0; i < 9; i++) {
     const z = z0 + d * (0.06 + 0.1 * i), y = y0 + h * [0.25, 0.65, 0.42][i % 3], s = Math.min(h, d) * 0.13;
@@ -279,11 +263,11 @@ const PLANS = {
       boxes.push([-hw * 0.75, y + 0.02, -L - 0.15, hw * 0.75, y + h * 0.85, -L, has("head") ? second : DARK === main ? second : has("belly") ? second : main], ...both(hw * 0.35, y + h * 0.8, -L - 0.32, hw * 0.5, y + h * 0.95, -L - 0.1, DARK), ...both(hw * 0.5, y + h * 0.45, -L - 0.16, hw * 0.78, y + h * 0.7, -L - 0.12, DARK));
       if (has("bighorn")) boxes.push([-0.03, y + h * 0.5, -L - 0.45, 0.03, y + h * 0.75, -L - 0.12, main], [-0.03, y + h * 0.6, -L - 0.45, 0.03, y + h * 1.4, -L - 0.38, main]);
       if (has("jaws")) boxes.push(...both(0.05, y + 0.03, -L - 0.4, 0.1, y + 0.08, -L - 0.12, end));
-      if (has("long")) boxes.push([-hw * 0.6, y + 0.02, L, hw * 0.6, y + h * 0.8, L + 0.5, main], ...mark([-hw * 0.6, y + 0.02, L, hw * 0.6, y + h * 0.8, L + 0.5], has, second));
+      if (has("long")) { const back = [-hw * 0.6, y + 0.02, L, hw * 0.6, y + h * 0.8, L + 0.5, main]; boxes.push(back, ...mark(back, has, second)); }
       if (has("back")) boxes.push([-0.012, y + h, -L, 0.012, y + h + 0.012, L, second]);
     } else {
       boxes.push(...both(0.05, y + h * 0.6, -L - 0.04, 0.1, y + h + (spider ? 0 : 0.07), -L + 0.01, DARK));
-      if (spider) boxes.push([-0.19, y, L, 0.19, y + 0.3, L + 0.38, has("belly") ? main : end], ...(has("belly") ? [[-0.07, y + 0.08, L + 0.375, 0.07, y + 0.22, L + 0.39, second]] : mark([-0.19, y, L, 0.19, y + 0.3, L + 0.38], has, second)));
+      if (spider) { const back = [-0.19, y, L, 0.19, y + 0.3, L + 0.38, has("belly") ? main : end]; boxes.push(back, ...(has("belly") ? [[-0.07, y + 0.08, L + 0.375, 0.07, y + 0.22, L + 0.39, second]] : mark(back, has, second))); }
       if (has("sting")) boxes.push([-0.05, y + 0.05, L, 0.05, y + 0.13, L + 0.3, main], [-0.05, y + 0.1, L + 0.24, 0.05, y + 0.42, L + 0.32, main], [-0.04, y + 0.36, L + 0.02, 0.04, y + 0.43, L + 0.3, second]);
       if (has("shell")) boxes.push([-hw + 0.02, y + h, -L + 0.06, hw - 0.02, y + h + 0.2, L + 0.12, second]);
       if (has("long")) boxes.push([-hw * 0.6, y, L, hw * 0.6, y + h * 0.8, L + 0.45, main], [-hw, y, L + 0.4, hw, y + 0.05, L + 0.58, second]);
@@ -357,6 +341,7 @@ const PLANS = {
   },
 };
 
+const LIVE = { quad, theropod, primate, bird, fish, flop, snake, ray, tentacle, crab, worm, bug };
 const cache = new Map(); // type name -> shapes, shared by every animal of that type
 // All the boxes of an animal standing still, for the stuffed ones: [x0, y0, z0, x1, y1, z1, colour]
 export function animalBoxes(type) {
@@ -380,8 +365,10 @@ const madeUps = []; // the made-up species in the cache, oldest first
 export function animalModel(type) {
   let shapes = cache.get(type.name);
   if (!shapes) {
-    const { boxes, limbs } = PLANS[type.plan](trait => type.traits.has(trait), type.main, type.second);
-    shapes = { body: shapeOf(boxes, type.size), limbs: limbs.map(l => ({ ...l, shape: shapeOf(l.boxes, type.size) })) };
+    living = true;
+    const { boxes, limbs } = LIVE[type.plan]?.(type) ?? PLANS[type.plan](trait => type.traits.has(trait), type.main, type.second);
+    living = false;
+    shapes = { body: sculpt(boxes, type.size), limbs: limbs.map(l => ({ ...l, shape: sculpt(l.boxes, type.size, l.at) })) };
     cache.set(type.name, shapes);
     if (type.number) madeUps.push(type.name);
     if (madeUps.length > 200) { // there are far too many to keep
@@ -392,21 +379,38 @@ export function animalModel(type) {
   }
   const model = new THREE.Group();
   model.add(new THREE.Mesh(shapes.body, animalMaterial));
-  model.userData.limbs = shapes.limbs.map(({ at, axis, way, leg, shape }) => {
+  model.userData.limbs = shapes.limbs.map(({ at, axis, way, leg, fold, shape }) => {
     const mesh = new THREE.Mesh(shape, animalMaterial);
     mesh.position.set(...at.map(v => v * type.size));
     if (axis === "still") mesh.rotation.y = way;
     model.add(mesh);
-    return { mesh, axis, way, leg, x: at[0] * type.size };
+    return { mesh, axis, way, leg, fold, x: at[0] * type.size };
   });
   return model;
 }
 
+// How high you sit on it: the top of its back.
+export function seatOf(type) {
+  animalModel(type);
+  const shapes = cache.get(type.name);
+  if (shapes.seat === undefined) {
+    const at = shapes.body.attributes.position.array, near = type.size * 0.12;
+    let top = 0;
+    for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i]) < near && Math.abs(at[i + 2]) < near * 1.3) top = Math.max(top, at[i + 1]);
+    shapes.seat = type.traits.has("sail") || type.traits.has("plates") ? top * 0.72 : top || type.size * 0.6;
+  }
+  return shapes.seat;
+}
+
+// A folded wing lies along the body: its tip points back, and its feathers down.
+const FOLDED = new Map([1, -1].map(way => [way, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -0.28, way).normalize(), new THREE.Vector3(-way, 0, 0), new THREE.Vector3(0, -1, -0.28 * way).normalize()))]));
 // Moves legs, wings and tails. `beat` counts steps.
 export function moveLimbs(model, beat, moving, flying, size) {
-  for (const { mesh, axis, way, leg, x } of model.userData.limbs) {
+  for (const { mesh, axis, way, leg, fold, x } of model.userData.limbs) {
     const swing = moving ? Math.sin(beat) : 0;
-    if (axis === "wing") mesh.rotation.z = flying ? way * (0.15 + Math.sin(beat * 1.6) * 0.75) : -way * 1.35;
+    if (fold && !flying) { mesh.quaternion.copy(FOLDED.get(way)); mesh.scale.x = 0.74; }
+    else if (fold) { mesh.rotation.set(0, 0, way * (0.15 + Math.sin(beat * 1.6) * 0.75)); mesh.scale.x = 1; }
+    else if (axis === "wing") mesh.rotation.z = flying ? way * (0.15 + Math.sin(beat * 1.6) * 0.75) : -way * 1.35;
     else if (axis === "glide") mesh.rotation.z = way * Math.sin(beat * 0.8) * 0.4;
     else if (axis === "slide") mesh.position.x = x + (moving ? Math.sin(beat * 2 - way * 0.9) * 0.05 * size : 0);
     else if (axis !== "still") mesh.rotation[axis] = leg && flying ? 1.2 : swing * way * 0.55;

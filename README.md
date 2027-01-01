@@ -22,7 +22,7 @@ A small 3D block-building game that runs in the browser.
 | B or I | Inventory: blocks, furniture and plants |
 | Z | Take away the sports field you just built |
 | L | Animal guide: see every type and bring one to you |
-| F | Drive a vehicle, or get out |
+| F | Drive a vehicle, or get out. Look at an animal or a dinosaur and press F to ride it |
 | G | Walk around inside a vehicle, and add things to it |
 | V | Look from inside or outside a vehicle |
 | N | Music off |
@@ -147,6 +147,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `vehicles.js`: how vehicles move
 - `cabin.js`: the rooms inside vehicles
 - `boss.js`: Doomzolt, the final boss
+- `sculpt.js`, `mammals.js`, `wildlife.js`: the smooth shapes of the living animals
 - `animals.js`: the list of animals, where they live and how they move
 - `creatures.js`: 3D shapes of the animals
 - `plants.js`: the list of plants and their shapes

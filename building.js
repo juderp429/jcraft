@@ -237,5 +237,6 @@ shape(U, "Boss bell", [[1, 0, 6, 3, 16, 10], [13, 0, 6, 15, 16, 10], [1, 14, 6, 
 LIST.at(-1).shape.push(...[[7, 12, 7, 9, 14, 9], [5.5, 10, 5.5, 10.5, 12, 10.5], [4.5, 6, 4.5, 11.5, 10, 11.5], [3.8, 5, 3.8, 12.2, 6, 12.2]].map(b => [...b, tile("smooth"), 0xf0c030]), [7.2, 3.6, 7.2, 8.8, 5, 8.8, tile("smooth"), 0xff4020]);
 shape(U, "Doomzolt trophy", [[3, 0, 3, 13, 3, 13], [5, 3, 5, 11, 5, 11]], "polished", 0x3a2a5a, null, { glow: true, says: ["You beat Doomzolt! Champion of jcraft!", "It still growls a little.", "So shiny!"], use: "You get it for beating the final boss. Press T to admire it" });
 LIST.at(-1).shape.push(...[[5, 5, 5.5, 11, 10, 10.5], [5.5, 6, 3.5, 10.5, 8, 5.5], [3, 9, 7, 5, 13, 9], [11, 9, 7, 13, 13, 9], [5, 10, 5.5, 11, 11.4, 10.5], [5, 11.4, 5.5, 6.4, 13, 7], [7.3, 11.4, 5.5, 8.7, 13.6, 7], [9.6, 11.4, 5.5, 11, 13, 7]].map(b => [...b, tile("smooth"), 0xf0c030]), ...[5.8, 8.6].map(x => [x, 8.2, 5.2, x + 1.6, 9.2, 5.6, tile("smooth"), 0xff3050]));
+shape(U, "Chicken egg", [[6.2, 0.4, 6.2, 9.8, 4.2, 9.8], [6.8, 0, 6.8, 9.2, 5, 9.2], [7.2, 5, 7.2, 8.8, 5.5, 8.8]], "smooth", 0xf6ead6, null, { thin: true, food: 4, meal: "Egg", still: true, use: "Hens lay them. Press T to eat it" });
 
 export const BUILDING = LIST;

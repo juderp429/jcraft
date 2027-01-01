@@ -166,7 +166,7 @@ export function partsImage(parts, side = false) {
 }
 
 // A spawn egg in an animal's colours.
-export function eggImage(main, second) {
+export function eggImage(main, second, crown = false) {
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), css = c => `#${c.toString(16).padStart(6, "0")}`;
   canvas.width = canvas.height = TILE;
   for (let y = 1; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -175,6 +175,9 @@ export function eggImage(main, second) {
     ctx.fillStyle = css((x * 7 + y * 5) % 11 < 2 || (x * 3 + y * 11) % 13 === 0 ? second : main);
     ctx.fillRect(x, y, 1, 1);
     if (x < 6 && y < 7 && x + y < 10) { ctx.fillStyle = "#ffffff50"; ctx.fillRect(x, y, 1, 1); }
+  }
+  if (crown) { // a gold crown and glowing eyes, for the final boss
+    for (const [color, x, y, w, h] of [["#f0c030", 3, 2, 10, 3], ["#f0c030", 3, 0, 2, 2], ["#f0c030", 7, 0, 2, 2], ["#f0c030", 11, 0, 2, 2], ["#ff3050", 7, 3, 2, 1], ["#ff5a20", 4, 8, 3, 2], ["#ff5a20", 9, 8, 3, 2]]) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
   }
   return canvas.toDataURL();
 }
