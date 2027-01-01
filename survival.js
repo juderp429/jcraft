@@ -42,9 +42,12 @@ const FOE_KINDS = [
   { name: "Hypno Cobra", half: 0.45, tall: 2.3, strong: 1.1, fast: 0.85, harm: 3, wait: 1.8 },
   { name: "Boulder Brute", half: 0.45, tall: 2.6, strong: 2.1, fast: 0.6, harm: 2, wait: 1.7, throws: ["rock", 16, 3] },
   { name: "Camo Chameleon", half: 0.45, tall: 1.4, strong: 0.9, fast: 0.95, harm: 1.5, wait: 1.7 },
+  { name: "Twister", half: 0.45, tall: 2.1, strong: 0.8, fast: 1.1, wait: 3 },
+  { name: "Jack-o'-Boomer", half: 0.45, tall: 2, strong: 0.9, harm: 3 },
+  { name: "Hornet Queen", half: 0.45, tall: 1.3, strong: 1.1, fast: 1.05, moves: "fly" },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
-const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21;
+const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
 const DIGGABLE = [SAND, RED_ROCK];
@@ -362,11 +365,12 @@ export class Survival {
     if (enemy.kind === SLIME && !enemy.small) return this.split(enemy);
     if (enemy.health > 0) return;
     this.enemies.splice(this.enemies.indexOf(enemy), 1);
+    this.enemies = this.enemies.filter(e => e.minion !== enemy); // her little hornets leave with her
     if (enemy.loot) {
       for (const block of enemy.loot) this.give(block, 1);
       this.hooks.say(`You beat the pirate and got back: ${enemy.loot.map(b => BLOCKS[b].name).join(", ")}!`);
     }
-    if (enemy.egg || enemy.twins && --enemy.twins.left) return;
+    if (enemy.egg || enemy.minion || enemy.twins && --enemy.twins.left) return;
     this.beaten++;
     if (this.beaten >= this.raidSize) this.hooks.say("You beat them all! You're safe until the next attack.");
   }
@@ -553,6 +557,7 @@ export class Survival {
 
     if (!e.stunned) {
       let go = flat > (this.practice ? 2.2 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      if (e.swell > 0) go = 0;
       if (e.charm > 0) go *= 0.5; // no hurry: you're coming to it
       if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
       if (moves === "hop") { // jumps along, with a little rest between jumps
@@ -711,6 +716,7 @@ export class Survival {
     const { world } = this, flat = Math.hypot(dx, dz) || 1, wet = y => world.get(Math.floor(e.pos[0]), Math.floor(y), Math.floor(e.pos[2])) === WATER;
     const far = Math.hypot(dx, dy + 0.6, dz) || 1;
     e.dash = Math.max(0, (e.dash ?? 0) - dt);
+    if (e.kind === HORNET && !e.small && !this.practice) this.callHornets(e, dt);
     if (e.kind === CLOUD) this.storm(e, prey, flat, dt);
     else if (e.sees && !e.stunned && !e.dash && !e.reload && far < 14) {
       if (e.kind === DRAGON && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
@@ -731,7 +737,7 @@ export class Survival {
       if (e.dash) { to = [dx / far, (dy + 0.6) / far, dz / far]; fast *= e.kind === BAT ? 2 : 1.9; if (e.close) e.dash = Math.min(e.dash, 0.25); }
       else if (!e.sees) to = [dx / flat, Math.max(-1, Math.min(1, flat < 1.2 ? dy : dy + 1.5)), dz / flat]; // on its way to you
       else {
-        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3] }[e.kind];
+        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
         const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === CLOUD ? 0 : e.kind === BAT ? 0.9 : 0.3;
         to = [dx / flat * out - dz / flat * round, Math.max(-1, Math.min(1, dy + high)), dz / flat * out + dx / flat * round];
         if (e.kind === CLOUD && e.swell > 0) to = [0, 0, 0];
@@ -751,6 +757,44 @@ export class Survival {
     e.pos[1] = Math.max(1, e.pos[1]);
     this.fight(e, prey, dx, dy, dz, e.tall * 0.6, dt);
   }
+  // The queen calls up to three little hornets. They're gone when she's beaten.
+  callHornets(e, dt) {
+    e.call = Math.max(0, (e.call ?? 2.5) - dt);
+    if (e.call || !e.sees || e.stunned || this.enemies.filter(o => o.minion === e).length >= 3) return;
+    e.call = 6;
+    e.throwing = 0.6;
+    this.arrive([e.pos[0], e.pos[1] + 0.2, e.pos[2]], HORNET);
+    Object.assign(this.enemies.at(-1), { minion: e, small: true, half: 0.25, tall: 0.6, health: 3, full: 3, vel: [(Math.random() - 0.5) * 8, 3, (Math.random() - 0.5) * 8] });
+    this.hooks.sound?.("buzz", e.pos);
+    this.hooks.say("Bzzzz! The Hornet Queen called a little hornet!");
+  }
+  // A Jack-o'-Boomer stops next to you and swells up. Get away, or hit it to let the air out. Returns true while it's busy.
+  boom(e, length, dt) {
+    if (!(e.swell > 0)) {
+      if (length > 2.7 || e.reload || e.stunned || !e.sees) return;
+      e.swell = 1.2;
+      this.hooks.sound?.("fuse", e.pos);
+      return;
+    }
+    if (e.stunned) { e.swell = 0; e.reload = 2; return; }
+    e.swell -= dt;
+    if (e.swell > 0) return;
+    e.reload = 3 + Math.random();
+    const middle = [e.pos[0], e.pos[1] + 1.3, e.pos[2]], { player } = this;
+    this.hooks.sound?.("boom", e.pos);
+    this.hooks.puff?.(middle, 0xff8a20, 40, 7, 0.18, 0.8);
+    this.hooks.puff?.(middle, 0xffe8a0, 24, 5, 0.1, 0.9, true); // pumpkin seeds
+    if (length > 3.4) return;
+    const shielded = this.hooks.riding?.();
+    this.sting(e, FOE_KINDS[BOOMER].harm);
+    if (!shielded && !this.practice) this.throwPlayer(e, 9, 6);
+  }
+  throwPlayer(e, out, up) {
+    const { player } = this, dx = player.pos[0] - e.pos[0], dz = player.pos[2] - e.pos[2], far = Math.hypot(dx, dz) || 1;
+    player.vel = [dx / far * out, up, dz / far * out];
+    player.grounded = false;
+  }
+
   // A Thunder Cloud marks a spot under itself, and a moment later lightning hits it. Step away in time!
   storm(e, prey, flat, dt) {
     if (e.stunned) { e.swell = 0; return; }
@@ -792,6 +836,10 @@ export class Survival {
       } else this.hooks.shoot?.(throws[0], eyes.map((v, i) => v + dir[i] * 0.7), dir, length);
     }
     if (e.kind === COBRA && prey === player && !this.practice) this.charm(e, eyes, length, clear, dt);
+    if (e.kind === BOOMER) { // it only hurts by going boom
+      if (prey === player) this.boom(e, Math.hypot(dx, dy, dz), dt);
+      if (prey === player && clear && length < 3) { e.dig = null; e.stuck = 0; return; }
+    }
     if (e.kind === CHAMELEON) { // hard to see until it's close, or you hit it
       const hide = length > 5 && !e.stunned && !e.flash && !e.throwing, was = e.camo ?? 1;
       if (!hide) e.shy = 1.6; else e.shy = Math.max(0, (e.shy ?? 0) - dt);
@@ -808,6 +856,11 @@ export class Survival {
         if (prey === player && this.hooks.shield?.()) return;
         if (prey === player) {
           if (e.kind === PIRATE) this.rob(e);
+          if (e.kind === TWISTER && !this.practice) { // up you go!
+            this.throwPlayer(e, 7, 14);
+            this.hooks.sound?.("whoosh", e.pos);
+            this.hooks.say("Whoooosh! The Twister threw you into the air!");
+          }
           if (e.kind === CHAMELEON) { // its tongue
             e.throwing = 0.4;
             e.tongue = length;

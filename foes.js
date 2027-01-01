@@ -222,6 +222,54 @@ export function chameleon() {
   } });
 }
 
+// The Twister: an angry little tornado with things spinning round in it
+export function twister() {
+  const grays = [0xb8c4d0, 0x98a6b4, 0xd4dce4, 0x8494a4], eye = 0xfff06a;
+  const rings = Array.from({ length: 9 }, (_, k) => { const w = 0.26 + k * 0.125, y = 0.12 + k * 0.23; return joint(0, y, 0, [B(w, 0.15, w, grays[k % 4], 0, y, 0), tilt(B(w * 0.92, 0.12, w * 0.92, grays[(k + 1) % 4], 0, y + 0.06, 0), 0, 0.78), B(0.14, 0.1, w * 0.5, 0xf4f8fc, w * 0.5, y, 0)]); });
+  const bits = [[0x58a840, 0.7, 0.6, 0.2], [0x8a5a30, 0.85, 1.1, 0.24], [0xd03038, 0.95, 1.6, 0.18], [0x58a840, 1, 1.9, 0.16], [0xe8b030, 0.8, 0.9, 0.16]].map(([c, r, y, w], k) => { const g = joint(0, y, 0, [tilt(B(w, w, w, c, r, y, 0), 0.5, 0.5, 0.3)]); g.rotation.y = k * 1.3; return g; });
+  const face = joint(0, 1.6, 0, [...both(i => [B(0.3, 0.26, 0.06, 0x2c3440, i * 0.24, 1.66, -0.68), tilt(lit(0.2, 0.13, 0.05, eye, i * 0.24, 1.65, -0.72), 0, 0, i * 0.35)]), B(0.46, 0.16, 0.06, 0x2c3440, 0, 1.32, -0.64), ...[-0.14, 0, 0.14].map(x => B(0.07, 0.09, 0.05, 0xffffff, x, 1.35, -0.67))]);
+  return group([...rings, ...bits, face], { animate(e, t) {
+    rings.forEach((ring, k) => { ring.rotation.y = t * (9 - k * 0.5) + k; ring.position.x = Math.sin(t * 3 + k * 0.5) * 0.02 * k; ring.position.z = Math.cos(t * 2.6 + k * 0.5) * 0.02 * k; });
+    bits.forEach((bit, k) => { bit.rotation.y = t * (4 + k * 0.4) + k * 1.3; });
+    face.position.x = Math.sin(t * 3 + 3.5) * 0.14;
+  } });
+}
+
+// The Jack-o'-Boomer: a pumpkin head on a body of vines. It swells up, glows and goes boom
+export function boomer() {
+  const orange = 0xf08020, deep = 0xc8600f, vine = 0x4a8a2c, leaf = 0x6ab83c, fire = 0xffe060;
+  const legs = both(i => [joint(i * 0.17, 0.5, 0, [B(0.15, 0.5, 0.15, vine, i * 0.17, 0.25, 0), B(0.22, 0.1, 0.34, 0x3a6a22, i * 0.17, 0.05, -0.06)])]);
+  const arms = both(i => [joint(i * 0.28, 0.98, 0, [tilt(B(0.11, 0.55, 0.11, vine, i * 0.38, 0.76, -0.06), 0, 0, i * 0.35), B(0.24, 0.08, 0.2, leaf, i * 0.48, 0.5, -0.08)])]);
+  const glow = [...both(i => [tilt(lit(0.2, 0.2, 0.05, fire, i * 0.2, 1.62, -0.48), 0, 0, 0.78)]), tilt(lit(0.1, 0.1, 0.05, fire, 0, 1.47, -0.48), 0, 0, 0.78), lit(0.56, 0.1, 0.05, fire, 0, 1.28, -0.48), ...[-0.22, 0, 0.22].map(x => lit(0.1, 0.1, 0.05, fire, x, 1.35 - Math.abs(x) * 0.2 + (x ? 0.06 : -0.14), -0.48))];
+  const fuse = lit(0.13, 0.13, 0.13, 0xff5030, 0.1, 2.24, 0);
+  const head = joint(0, 1.05, 0, [B(0.92, 0.78, 0.9, orange, 0, 1.46, 0), B(1.02, 0.6, 0.6, orange, 0, 1.46, 0), B(0.6, 0.6, 1, deep, 0, 1.46, 0.04), ...[-0.3, 0, 0.3].map(x => B(0.06, 0.8, 0.92, deep, x, 1.46, 0)), tilt(B(0.14, 0.34, 0.14, vine, 0.04, 1.98, 0), 0, 0, -0.2), B(0.34, 0.05, 0.24, leaf, -0.2, 1.88, 0.05), fuse, ...glow]);
+  return group([...legs, ...arms, head, B(0.34, 0.56, 0.26, vine, 0, 0.78, 0), B(0.38, 0.1, 0.3, leaf, 0, 0.98, 0)], { animate(e, t) {
+    const full = e.swell > 0 ? 1 - e.swell / 1.2 : 0; // 0 to 1 as it gets ready
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.6 + i * Math.PI) * 0.7; });
+    arms.forEach((arm, i) => { arm.rotation.x = 1.3 + Math.sin(t * 5 + i * 2) * 0.25 + full; });
+    head.scale.setScalar(1 + full * 0.4 + (full ? Math.sin(t * 14) * 0.03 : 0));
+    head.rotation.z = Math.sin(t * 2.4) * 0.07;
+    fuse.visible = full > 0;
+  } });
+}
+
+// The Hornet Queen, and the little hornets she calls
+export function hornet() {
+  const all = new THREE.Group(), gold = 0xf8c020, black = 0x24202a, wingColor = 0xd8f0ff, eye = 0xff3060;
+  const wings = both(i => [joint(i * 0.16, 1, 0, [B(0.95, 0.03, 0.42, wingColor, i * 0.66, 1.03, -0.05), B(0.66, 0.03, 0.34, 0xb8dcf4, i * 0.5, 0.99, 0.32)])]);
+  const tail = joint(0, 0.75, 0.3, [0.58, 0.64, 0.56, 0.44, 0.3].map((w, k) => B(w, w * 0.9, 0.22, k % 2 ? black : gold, 0, 0.72 - k * 0.07, 0.42 + k * 0.2)).concat([tilt(B(0.1, 0.1, 0.4, black, 0, 0.36, 1.42), 0.4), lit(0.06, 0.06, 0.14, 0x9aff50, 0, 0.27, 1.64)]));
+  const crown = [B(0.4, 0.1, 0.36, 0xffe060, 0, 1.2, -0.52), ...[-0.15, 0, 0.15].map(x => B(0.08, x ? 0.14 : 0.22, 0.08, 0xffe060, x, x ? 1.3 : 1.34, -0.66)), lit(0.08, 0.08, 0.04, eye, 0, 1.2, -0.71)];
+  const body = [B(0.46, 0.46, 0.46, black, 0, 0.82, 0), B(0.5, 0.16, 0.4, gold, 0, 0.98, 0), B(0.48, 0.44, 0.42, gold, 0, 0.92, -0.5), ...both(i => [lit(0.16, 0.24, 0.16, eye, i * 0.2, 0.98, -0.66), tilt(B(0.05, 0.36, 0.05, black, i * 0.14, 1.28, -0.74), -0.6, 0, i * -0.3), tilt(B(0.08, 0.16, 0.08, black, i * 0.1, 0.68, -0.72), 0, 0, i * 0.4), ...[-0.12, 0.05, 0.2].map(z => tilt(B(0.06, 0.4, 0.06, black, i * 0.26, 0.46, z), 0, 0, i * 0.3))])];
+  all.add(...wings, tail, ...body, ...crown);
+  return group([all], { animate(e, t) {
+    all.scale.setScalar(e.small ? 0.42 : 1);
+    for (const part of crown) part.visible = !e.small;
+    wings.forEach((wing, i) => { wing.rotation.z = (i ? 1 : -1) * Math.sin(t * 45 + e.phase) * 0.5; });
+    tail.rotation.x = e.dash > 0 ? 0.9 : Math.sin(t * 2.5) * 0.12 + 0.1; // the sting comes forward
+    all.rotation.x = e.throwing > 0 ? 0.5 : 0;
+  } });
+}
+
 export const NEW_FOES = [golem, slime, witch, pirate, eel, scorpion, spider, ghost];
 
 // The thorny vines that a Thorn Witch grows. They come up slowly, so there's time to step away.
