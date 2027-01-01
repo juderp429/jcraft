@@ -2,7 +2,7 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 
-import { NEW_FOES, panda, cobra, brute, chameleon, twister, boomer, hornet, pentadrake } from "./foes.js";
+import { NEW_FOES, panda, cobra, brute, chameleon, twister, boomer, hornet, pentadrake, turtle } from "./foes.js";
 import { bossModel } from "./boss.js";
 import { SEA_SKY_FOES } from "./seaskyfoes.js";
 
@@ -80,6 +80,7 @@ const ENEMIES = [
   () => hornet(),
   () => bossModel(),
   () => pentadrake(),
+  () => turtle(),
 ];
 export const enemyModel = (kind = 0) => ENEMIES[kind]();
 

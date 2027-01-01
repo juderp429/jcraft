@@ -48,12 +48,14 @@ const FOE_KINDS = [
   { name: "Hornet Queen", half: 0.45, tall: 1.3, strong: 1.1, fast: 1.05, moves: "fly" },
   BOSS,
   { name: "Pentadrake", half: 0.45, tall: 2.7, strong: 2.4, fast: 0.65, harm: 2, wait: 1.8, throws: ["breath", 15, 3.2] },
+  { name: "Turbo Turtle", half: 0.45, tall: 1.15, strong: 1.1, fast: 1.5, wait: 1.3 },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26;
+const PENTADRAKE = 26, TURTLE = 27;
+const TURBO = { rev: 0.7, go: 1.9, dizzy: 1.7, speed: 13, harm: 2 }; // seconds getting ready, spinning and dizzy
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
 const DIGGABLE = [SAND, RED_ROCK];
@@ -377,7 +379,13 @@ export class Survival {
       }
       return this.hooks.win?.(enemy);
     }
-    enemy.health -= damage;
+    const stage = enemy.turbo?.stage;
+    if (stage === "rev" || stage === "go") { // its shell is really hard
+      enemy.health -= damage * 0.3;
+      this.hooks.sound?.("hit", enemy.pos);
+      this.hooks.say("CLONK! Its shell is too hard. Wait until it's dizzy!");
+      if (enemy.health > 0) return;
+    } else enemy.health -= damage * (stage === "dizzy" ? 1.5 : 1);
     enemy.flash = 0.15;
     const dx = enemy.pos[0] - from.pos[0], dz = enemy.pos[2] - from.pos[2], d = Math.hypot(dx, dz) || 1;
     enemy.vel = [dx / d * 7, 4, dz / d * 7];
@@ -564,7 +572,7 @@ export class Survival {
       kind, egg, pos, vel: [0, 0, 0],
       half, tall, phase: Math.random() * 6, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,
       health, full: health, speed: Math.min(3 + 0.2 * level, 4.4) * fast,
-      bite: 0.5, reload: kind === COBRA ? 0.5 : 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
+      bite: 0.5, reload: kind === COBRA || kind === TURTLE ? 0.5 : 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
     });
     if (kind === DOOMZOLT) startBoss(this, this.enemies.at(-1));
   }
@@ -587,6 +595,7 @@ export class Survival {
     e.throwing = Math.max(0, e.throwing - dt);
     if (moves === "swim" && world.get(...e.pos.map(Math.floor)) === WATER) return this.stepSwimmer(e, prey, dx, dy, dz, dt);
     if (e.kind === PENTADRAKE) this.takeOff(e, dy, flat, dt);
+    if (e.kind === TURTLE && this.turbo(e, prey, dx, dy, dz, flat, dt)) return;
     if (moves === "fly" || e.air > 0) return this.stepFlyer(e, prey, dx, dy, dz, dt);
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
@@ -867,6 +876,67 @@ export class Survival {
     this.hooks.sound?.("whoosh", e.pos);
     this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xd8d8d0, 24, 4, 0.2, 0.7);
   }
+  // A Turbo Turtle tucks into its shell, spins at you and bounces off walls. Then it's dizzy. Returns true while it's busy.
+  turbo(e, prey, dx, dy, dz, flat, dt) {
+    const { world, player } = this, wet = world.get(...e.pos.map(Math.floor)) === WATER;
+    if (!e.turbo) {
+      if (!e.sees || e.reload || e.stunned || !e.grounded || wet || flat > 11 || Math.abs(dy) > 2.5) return false;
+      e.turbo = { stage: "rev", left: TURBO.rev, hit: 0, puff: 0 };
+      this.hooks.sound?.("fuse", e.pos);
+    }
+    const u = e.turbo;
+    u.left -= dt;
+    u.hit = Math.max(0, u.hit - dt);
+    if (u.left <= 0) {
+      if (u.stage === "rev") { // straight to where you are now, so step aside!
+        Object.assign(u, { stage: "go", left: TURBO.go, dir: [dx / (flat || 1), dz / (flat || 1)] });
+        this.hooks.sound?.("whoosh", e.pos);
+      } else if (u.stage === "go") Object.assign(u, { stage: "dizzy", left: TURBO.dizzy });
+      else {
+        e.turbo = null;
+        e.reload = 1.8 + Math.random() * 1.5;
+        return false;
+      }
+    }
+    if (wet && u.stage === "go") u.left = 0;
+    const going = u.stage === "go";
+    if (going && flat > 4 && u.dir[0] * dx + u.dir[1] * dz < flat * 0.3) { // drifts back around like a race car instead of zooming off
+      const turn = (u.dir[0] * dz - u.dir[1] * dx > 0 ? 1 : -1) * dt * 3.2, cos = Math.cos(turn), sin = Math.sin(turn);
+      u.dir = [u.dir[0] * cos - u.dir[1] * sin, u.dir[0] * sin + u.dir[1] * cos];
+    }
+    if (u.stage === "dizzy") for (const i of [0, 2]) e.vel[i] *= Math.exp(-dt * 5);
+    else { e.vel[0] = going ? u.dir[0] * TURBO.speed : 0; e.vel[2] = going ? u.dir[1] * TURBO.speed : 0; }
+    e.vel[1] = wet ? 2 : Math.max(e.vel[1] - 26 * dt, -40);
+    e.grounded = false;
+    moveAxis(world, e, 1, e.vel[1] * dt);
+    const hitX = moveAxis(world, e, 0, e.vel[0] * dt), hitZ = moveAxis(world, e, 2, e.vel[2] * dt);
+    if (going && (hitX || hitZ)) { // boing!
+      if (hitX) u.dir[0] *= -1;
+      if (hitZ) u.dir[1] *= -1;
+      this.hooks.sound?.("hit", e.pos);
+      this.hooks.puff?.([e.pos[0], e.pos[1] + 0.4, e.pos[2]], 0xffb040, 10, 3, 0.1, 0.4);
+    }
+    if (u.stage !== "dizzy" && (u.puff -= dt) <= 0) {
+      u.puff = 0.06;
+      this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], going ? 0xff6a20 : 0xc8c8b8, 2, 1.6, 0.14, 0.45);
+    }
+    if (going && !u.hit && flat < 1.15 && Math.abs(dy) < 1.3) {
+      u.hit = TURBO.go; // once for each spin
+      this.hooks.sound?.("hit", e.pos);
+      u.dir = u.dir.map(d => -d); // bounces off you as well
+      if (prey !== player) {
+        prey.health -= 2;
+        prey.flash = 0.15;
+        if (prey.health <= 0) this.hooks.say("The guardian has been knocked out until morning!");
+      } else {
+        const safe = this.hooks.riding?.();
+        this.sting(e, TURBO.harm);
+        if (!safe && !this.practice && this.health > 0) this.throwPlayer(e, 9, 6);
+      }
+    }
+    return true;
+  }
+
   // Where the head that a Pentadrake is using has its mouth
   mouth(e) {
     const side = (e.head - 2) * 0.6, high = 2.5 - Math.abs(e.head - 2) * 0.27, sin = Math.sin(e.yaw), cos = Math.cos(e.yaw);

@@ -270,6 +270,42 @@ export function hornet() {
   } });
 }
 
+// The Turbo Turtle: an evil racing turtle with a spiky shell. It tucks in and spins at you.
+export function turtle() {
+  const shell = 0x24362a, rim = 0x8a1a1a, skin = 0x6a8a2a, dark = 0x3a4e18, bone = 0xf0e8d0, hot = 0xff3a1a, steel = 0x8a929c;
+  const legs = [-0.34, 0.36].flatMap(z => both(i => [joint(i * 0.4, 0.34, z, [B(0.24, 0.2, 0.26, skin, i * 0.48, 0.26, z), B(0.22, 0.22, 0.28, dark, i * 0.54, 0.11, z - 0.04), ...[-0.07, 0, 0.07].map(x => B(0.05, 0.06, 0.1, bone, i * 0.54 + x, 0.04, z - 0.22))])]));
+  const jaw = joint(0, 0.48, -0.62, [B(0.28, 0.07, 0.3, dark, 0, 0.42, -0.82), ...both(i => [B(0.05, 0.1, 0.05, bone, i * 0.09, 0.49, -0.93)])]);
+  const head = joint(0, 0.5, -0.5, [B(0.22, 0.2, 0.3, dark, 0, 0.5, -0.56), B(0.38, 0.3, 0.36, skin, 0, 0.62, -0.78), tilt(B(0.2, 0.16, 0.16, 0xc8a83a, 0, 0.56, -0.99), 0.5), ...both(i => [tilt(lit(0.13, 0.1, 0.03, 0xffe030, i * 0.105, 0.67, -0.97), 0, 0, i * 0.3), lit(0.04, 0.08, 0.03, 0xd01010, i * 0.09, 0.665, -0.985), tilt(B(0.18, 0.06, 0.08, 0x1a2410, i * 0.11, 0.755, -0.96), 0, 0, i * 0.45), tilt(B(0.05, 0.2, 0.05, bone, i * 0.13, 0.84, -0.7), 0.5, 0, i * -0.3)]), jaw]);
+  const tail = joint(0, 0.35, 0.6, [B(0.14, 0.12, 0.26, skin, 0, 0.33, 0.74), B(0.08, 0.08, 0.16, bone, 0, 0.35, 0.92)]);
+  const spike = (x, y, z, a, b) => {
+    const g = tilt(new THREE.Group(), a, 0, b);
+    g.add(B(0.16, 0.14, 0.16, 0x4a4038, 0, 0, 0), B(0.1, 0.16, 0.1, bone, 0, 0.13, 0), B(0.05, 0.1, 0.05, bone, 0, 0.25, 0));
+    g.position.set(x, y, z);
+    return g;
+  };
+  const flames = both(i => [joint(i * 0.3, 0.56, 0.84, [lit(0.13, 0.13, 0.26, 0xff8a20, i * 0.3, 0.56, 0.96), lit(0.07, 0.07, 0.36, 0xffe060, i * 0.3, 0.56, 1.02)])]);
+  const cracks = [[0.03, 0.02, 0.9, 0, 0.965, 0], [0.7, 0.02, 0.03, 0, 0.965, 0.2], [0.7, 0.02, 0.03, 0, 0.965, -0.2], [0.02, 0.26, 0.03, 0.475, 0.72, 0.16], [0.02, 0.26, 0.03, -0.475, 0.72, 0.16], [0.02, 0.26, 0.03, 0.475, 0.72, -0.18], [0.02, 0.26, 0.03, -0.475, 0.72, -0.18]].map(a => lit(...a.slice(0, 3), hot, ...a.slice(3)));
+  const body = joint(0, 0.5, 0, [B(1.08, 0.14, 1.24, rim, 0, 0.44, 0.02), B(0.9, 0.1, 1.04, 0xb8a860, 0, 0.34, 0.02), B(0.94, 0.3, 1.08, shell, 0, 0.64, 0.02), B(0.74, 0.18, 0.86, 0x2e4636, 0, 0.86, 0.02), ...cracks, ...flames,
+    ...both(i => [B(0.2, 0.2, 0.3, steel, i * 0.3, 0.56, 0.68), B(0.22, 0.22, 0.06, 0x3a3e46, i * 0.3, 0.56, 0.83), spike(i * 0.5, 0.66, -0.3, 0, i * -1.2), spike(i * 0.5, 0.66, 0.34, 0, i * -1.2)]),
+    ...[-0.3, 0.02, 0.34].map(z => spike(0, 1.02, z, 0, 0)), ...both(i => [spike(i * 0.28, 0.98, -0.14, 0, i * -0.4), spike(i * 0.28, 0.98, 0.2, 0, i * -0.4)])]);
+  const all = new THREE.Group();
+  all.add(...legs, head, tail, body);
+  return group([all], { animate(e, t) {
+    const stage = e.turbo?.stage, tucked = stage === "rev" || stage === "go", dizzy = stage === "dizzy";
+    e.tuck = (e.tuck ?? 0) + ((tucked ? 1 : 0) - (e.tuck ?? 0)) * 0.25;
+    const out = Math.max(0.05, 1 - e.tuck);
+    for (const part of [...legs, head, tail]) part.scale.setScalar(out);
+    legs.forEach((leg, i) => { leg.rotation.x = dizzy ? Math.sin(t * 14 + i * 2) * 0.5 : Math.sin(e.walked * 1.6 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7; });
+    all.rotation.y = tucked ? t * (stage === "go" ? 26 : 9 + (0.7 - e.turbo.left) * 20) : 0;
+    all.position.y = -0.22 * e.tuck;
+    all.rotation.z = dizzy ? Math.sin(t * 7) * 0.14 : 0;
+    head.rotation.set(dizzy ? 0.25 : 0, 0, dizzy ? Math.sin(t * 6) * 0.5 : Math.sin(t * 2) * 0.05);
+    jaw.rotation.x = e.bite > 0.7 || dizzy ? -0.5 : Math.min(0, Math.sin(t * 3)) * 0.15;
+    flames.forEach((f, i) => { f.scale.set(1, 1, (stage === "go" ? 2 : tucked ? 1.4 : 0.6) + Math.sin(t * 30 + i * 2) * 0.25); });
+    tail.rotation.y = Math.sin(t * 5) * 0.3;
+  } });
+}
+
 // A soft round glow. It adds light to whatever is behind it.
 let haze = null;
 function halo(color, size, x, y, z) {
