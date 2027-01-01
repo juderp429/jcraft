@@ -29,11 +29,11 @@ export function tint(model, light, hurt, frozen = false) {
   model.traverse(part => {
     if (!part.isMesh) return;
     part.material.color.copy(hurt ? HURT : frozen ? ICE : part.userData.color);
-    if (!part.userData.glow && !hurt) part.material.color.multiplyScalar(light);
+    if (!part.userData.glow && !hurt) part.material.color.multiplyScalar(Math.max(light, part.userData.shine ?? 0)); // shine: how bright it stays in the dark
   });
 }
 export function dispose(model) {
-  model.traverse(part => { if (part.isMesh) { part.geometry.dispose(); part.material.dispose(); } });
+  model.traverse(part => { if (part.isMesh) part.geometry.dispose(); if (part.isMesh || part.isSprite) part.material.dispose(); });
 }
 
 // The kinds of enemy.

@@ -1740,7 +1740,41 @@ const battleHooks = {
     for (const i of [0, 1, 2]) player.vel[i] = (pos[i] - player.pos[i]) * (i === 1 ? 1.4 : 2.2) + (i === 1 ? 7 : 0);
   },
 };
+// Lightning: a bright zigzag from one place to another that's gone in a blink
+const beams = [];
+const BEAM = new THREE.BoxGeometry(1, 1, 1), BEAM_COLORS = [0xffe23a, 0xffffff].map(color => new THREE.MeshBasicMaterial({ color, fog: false }));
+function beam(from, to) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), far = a.distanceTo(b), steps = Math.max(3, Math.round(far * 1.6)), g = new THREE.Group();
+  const jagged = (start, end, n, wide, thick) => {
+    let last = start;
+    for (let i = 1; i <= n; i++) {
+      const next = start.clone().lerp(end, i / n);
+      if (i < n) next.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(wide));
+      for (const [k, size] of [[0, thick], [1, thick * 0.5]]) {
+        const part = new THREE.Mesh(BEAM, BEAM_COLORS[k]);
+        part.position.copy(last).lerp(next, 0.5);
+        part.lookAt(next);
+        part.scale.set(size, k ? thick * 1.15 : size * 0.8, last.distanceTo(next) + thick * 0.5);
+        g.add(part);
+      }
+      if (thick > 0.1 && Math.random() < 0.35) jagged(next, next.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(1.8)), 3, 0.4, 0.05); // a little fork
+      last = next;
+    }
+  };
+  jagged(a, b, steps, 0.8, 0.13);
+  scene.add(g);
+  beams.push({ g, left: 0.28 });
+  effects.puff(to, 0xfff06a, 14, 3, 0.1, 0.4, true);
+}
+function stepBeams(dt) {
+  for (const b of [...beams]) {
+    b.left -= dt;
+    b.g.visible = b.left > 0.2 || Math.floor(b.left * 30) % 2 === 0; // flickers
+    if (b.left <= 0) { scene.remove(b.g); beams.splice(beams.indexOf(b), 1); }
+  }
+}
 const foeHooks = {
+  beam,
   occupied: cell => redstoneHooks.occupied(cell),
   sound, puff: (...args) => effects.puff(...args),
   shoot(name, from, dir, far) { // aims a little higher the farther away you are
@@ -2396,10 +2430,10 @@ function drawModels(light) {
   for (const e of enemies) {
     const model = make(e, () => enemyModel(e.kind));
     if (model.userData.animate) {
-      model.userData.animate(e, performance.now() / 1000);
+      model.userData.animate(e, performance.now() / 1000, light);
       e.sunk = (e.sunk ?? 0) + ((e.buried ? 1.75 : 0) - (e.sunk ?? 0)) * 0.2; // only the tip of its tail shows
       model.position.y -= e.sunk;
-      tint(model, FOES[e.kind] === "Camo Chameleon" ? camouflage(model, e, light) : Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
+      tint(model, FOES[e.kind] === "Camo Chameleon" ? camouflage(model, e, light) : Math.max(light, FOES[e.kind] === "Pentadrake" ? 0.4 : 0.6), e.flash > 0, e.frozen > 0);
       continue;
     }
     const { arms } = model.userData, hit = e.dig ? Math.sin(performance.now() / 70) * 0.4 : 0;
@@ -3084,6 +3118,7 @@ renderer.setAnimationLoop(now => {
     redstone.step(dt, feet);
     runBlasters(dt);
     battle.step(Math.min(dt, 0.05));
+    stepBeams(dt);
     for (let left = Math.min(dt, 0.05); left > 0.001; left -= 1 / 60) balls.step(Math.min(left, 1 / 60));
     if (held === 0 && playing && (driving || !cabin && WEAPONS[bar[selected]])) {
       attack();

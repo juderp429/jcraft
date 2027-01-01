@@ -64,7 +64,7 @@ Survival enemies come in twenty-six kinds: Spark Zoltblocks (punk lizards crackl
 - **Twister**: a small tornado that throws you into the air.
 - **Jack-o'-Boomer**: a pumpkin that stops next to you, swells up and goes boom. Run, or hit it to stop it. It doesn't break blocks.
 - **Hornet Queen**: flies, and calls up to three little hornets. Beat her and they all leave.
-- **Pentadrake**: a dragon with five heads. One shoots poison, one ice, one fire, one wind and one venom.
+- **Pentadrake**: a dragon with five heads that walks and flies, and glows at night. One shoots poison, one ice, one fire, one lightning and one venom.
 
 **Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
 

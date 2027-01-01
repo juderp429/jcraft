@@ -51,7 +51,7 @@ const FOE_KINDS = [
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
-const BREATHS = ["poisonspit", "icebreath", "firebreath", "windblast", "venomspit"]; // what each of a Pentadrake's heads shoots
+const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
 const PENTADRAKE = 26;
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
@@ -479,7 +479,6 @@ export class Survival {
     if (!this.practice) {
       if (kind.poison) { this.poison = kind.poison; this.hooks.say("You're poisoned! It hurts a little every second."); }
       if (kind.venom) { this.weak = kind.venom; this.hooks.say("Venom! Your hits are weak for a moment."); }
-      if (kind.wind) { const far = Math.hypot(vel[0], vel[2]) || 1; this.player.vel = [vel[0] / far * 11, 9, vel[2] / far * 11]; this.player.grounded = false; this.hooks.say("Whoosh! The wind blew you away!"); }
     }
     this.slow(kind.slow ?? 0);
     if (kind === SHOTS.web && !this.practice) this.hooks.say("You're stuck in a sticky web! You'll be slow for a moment.");
@@ -587,7 +586,8 @@ export class Survival {
     e.reload = Math.max(0, e.reload - dt);
     e.throwing = Math.max(0, e.throwing - dt);
     if (moves === "swim" && world.get(...e.pos.map(Math.floor)) === WATER) return this.stepSwimmer(e, prey, dx, dy, dz, dt);
-    if (moves === "fly") return this.stepFlyer(e, prey, dx, dy, dz, dt);
+    if (e.kind === PENTADRAKE) this.takeOff(e, dy, flat, dt);
+    if (moves === "fly" || e.air > 0) return this.stepFlyer(e, prey, dx, dy, dz, dt);
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
     if (!e.stunned) {
@@ -627,7 +627,7 @@ export class Survival {
       const high = e.pos[1] - (Math.floor(e.pos[1] - 0.05) - gap + 1);
       if (!e.stunned) e.vel[1] = wall ? 3 : high < 0.85 ? 1.5 : high > 1.3 ? -2 : 0;
       else e.vel = e.vel.map(v => v * Math.exp(-dt * 4));
-    } else e.vel[1] = Math.max(e.vel[1] - 26 * dt, -40);
+    } else e.vel[1] = Math.max(e.vel[1] - 26 * dt, e.kind === PENTADRAKE ? -5 : -40); // it glides down
     e.grounded = false;
     moveAxis(world, e, 1, e.vel[1] * dt);
     const x0 = e.pos[0], z0 = e.pos[2];
@@ -753,7 +753,7 @@ export class Survival {
     e.dash = Math.max(0, (e.dash ?? 0) - dt);
     if (e.kind === HORNET && !e.small && !this.practice) this.callHornets(e, dt);
     if (e.kind === CLOUD) this.storm(e, prey, flat, dt);
-    else if (e.sees && !e.stunned && !e.dash && !e.reload && far < 14) {
+    else if (e.kind !== PENTADRAKE && e.sees && !e.stunned && !e.dash && !e.reload && far < 14) {
       if (e.kind === DRAGON && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
         const from = [e.pos[0], e.pos[1] + 1.1, e.pos[2]], ray = [dx, dy, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
         e.shots = (e.shots ?? 0) + 1;
@@ -772,7 +772,7 @@ export class Survival {
       if (e.dash) { to = [dx / far, (dy + 0.6) / far, dz / far]; fast *= e.kind === BAT ? 2 : 1.9; if (e.close) e.dash = Math.min(e.dash, 0.25); }
       else if (!e.sees) to = [dx / flat, Math.max(-1, Math.min(1, flat < 1.2 ? dy : dy + 1.5)), dz / flat]; // on its way to you
       else {
-        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
+        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
         const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === CLOUD ? 0 : e.kind === BAT ? 0.9 : 0.3;
         to = [dx / flat * out - dz / flat * round, Math.max(-1, Math.min(1, dy + high)), dz / flat * out + dx / flat * round];
         if (e.kind === CLOUD && e.swell > 0) to = [0, 0, 0];
@@ -851,6 +851,52 @@ export class Survival {
     if (Math.hypot(player.pos[0] - x, player.pos[2] - z) < 1.1 && Math.abs(player.pos[1] - y) < 2.5) this.sting(e, FOE_KINDS[e.kind].harm);
   }
 
+  // A Pentadrake walks for a bit, then flies for a bit. It also takes off when something is in its way.
+  takeOff(e, dy, flat, dt) {
+    const wet = [0, 1.5, 3].some(h => this.world.get(Math.floor(e.pos[0]), Math.floor(e.pos[1] - h), Math.floor(e.pos[2])) === WATER);
+    if (e.air > 0) {
+      e.air -= dt;
+      if (e.air <= 0 && (wet || dy > 2 || flat > 16 || e.wall)) e.air = 1; // not a good place to land
+      if (e.air <= 0) { e.air = 0; e.walk = 5 + Math.random() * 3; }
+      return;
+    }
+    e.walk = (e.walk ?? 2.5) - dt;
+    if (e.stunned || e.walk > 0 && !wet && !(e.wall && e.grounded) && dy < 3 && flat < 20) return;
+    e.air = 7 + Math.random() * 3;
+    e.vel[1] = 5;
+    this.hooks.sound?.("whoosh", e.pos);
+    this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xd8d8d0, 24, 4, 0.2, 0.7);
+  }
+  // Where the head that a Pentadrake is using has its mouth
+  mouth(e) {
+    const side = (e.head - 2) * 0.6, high = 2.5 - Math.abs(e.head - 2) * 0.27, sin = Math.sin(e.yaw), cos = Math.cos(e.yaw);
+    return [e.pos[0] + cos * side - sin * 1.3, e.pos[1] + high, e.pos[2] - sin * side - cos * 1.3];
+  }
+  // Its mouth sparks first. Then it picks a spot, and a moment later lightning hits it: keep moving and it misses!
+  lightning(e, dt) {
+    const { charge } = e, { player } = this, from = this.mouth(e);
+    if (e.stunned) { e.charge = null; return; }
+    if (Math.floor(charge.left * 12) !== Math.floor((charge.left - dt) * 12)) this.hooks.puff?.(from, 0xfff06a, 4, 1.4, 0.08, 0.3);
+    charge.left -= dt;
+    e.throwing = 0.3;
+    if (charge.left < 0.3) charge.at ??= [player.pos[0], player.pos[1] + 0.9, player.pos[2]];
+    if (charge.left > 0) return;
+    e.charge = null;
+    const ray = charge.at.map((v, i) => v - from[i]), far = Math.hypot(...ray) || 1, dir = ray.map(v => v / far);
+    if (this.world.raycast(from, dir, far, true)) { // something is in the way, so it hits that
+      let stop = 0;
+      while (stop < far && !this.world.solid(...from.map((v, i) => Math.floor(v + dir[i] * stop)))) stop += 0.1;
+      this.hooks.beam?.(from, from.map((v, i) => v + dir[i] * stop));
+    } else {
+      this.hooks.beam?.(from, charge.at);
+      if (Math.hypot(player.pos[0] - charge.at[0], player.pos[2] - charge.at[2]) < 0.9 && Math.abs(player.pos[1] + 0.9 - charge.at[1]) < 1.6) {
+        this.pelted({ kind: { by: "Pentadrake" }, harm: 2 });
+        if (!this.practice && this.health > 0) this.hooks.say("ZAP! Lightning! Keep moving when its mouth sparks.");
+      }
+    }
+    this.hooks.sound?.("zap", e.pos);
+  }
+
   // Throwing, hitting, and breaking blocks when there's no other way.
   fight(e, prey, dx, dy, dz, eyeHeight, dt) {
     const { world, player } = this, { moves, throws, harm = 1, wait = 1.1, name } = FOE_KINDS[e.kind];
@@ -859,6 +905,7 @@ export class Survival {
     const eyes = [e.pos[0], e.pos[1] + eyeHeight, e.pos[2]], clear = !world.raycast(eyes, dir, length, true);
     e.bite = Math.max(0, e.bite - dt);
     e.sees = clear && length < 13;
+    if (e.charge) this.lightning(e, dt);
     if (moves === "swim") return;
     if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > (throws[0] === "breath" ? 0 : 2.5)) {
       e.reload = throws[2] + Math.random();
@@ -870,9 +917,12 @@ export class Survival {
         this.hooks.sound?.("zap", e.pos);
       } else if (throws[0] === "breath") { // a different head each time
         e.head = ((e.head ?? Math.floor(Math.random() * 5)) + 1) % 5;
-        const side = (e.head - 2) * 0.6, from = [eyes[0] + Math.cos(e.yaw) * side - Math.sin(e.yaw) * 1.3, eyes[1], eyes[2] - Math.sin(e.yaw) * side - Math.cos(e.yaw) * 1.3];
+        const from = this.mouth(e);
         const to = player.pos.map((v, i) => v + (i === 1 ? 1.1 : 0) - from[i]), far = Math.hypot(...to) || 1;
-        this.hooks.shoot?.(BREATHS[e.head], from, to.map(v => v / far), far);
+        if (BREATHS[e.head] === "lightning") {
+          e.charge = { left: 0.8, at: null };
+          this.hooks.sound?.("fuse", e.pos);
+        } else this.hooks.shoot?.(BREATHS[e.head], from, to.map(v => v / far), far);
       } else this.hooks.shoot?.(throws[0], eyes.map((v, i) => v + dir[i] * 0.7), dir, length);
     }
     if (e.kind === COBRA && prey === player && !this.practice) this.charm(e, eyes, length, clear, dt);

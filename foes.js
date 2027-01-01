@@ -270,10 +270,26 @@ export function hornet() {
   } });
 }
 
-// The Pentadrake: a dragon with five heads. From left to right: poison, ice, fire, wind and venom
+// A soft round glow. It adds light to whatever is behind it.
+let haze = null;
+function halo(color, size, x, y, z) {
+  if (!haze) {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }), c = canvas.getContext("2d"), fade = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, alpha] of [[0, 1], [0.2, 0.62], [0.5, 0.2], [0.8, 0.04], [1, 0]]) fade.addColorStop(at, `rgba(255,255,255,${alpha})`);
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 64, 64);
+    haze = new THREE.CanvasTexture(canvas);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haze, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
+  s.scale.setScalar(size);
+  s.position.set(x, y, z);
+  return s;
+}
+
+// The Pentadrake: a dragon with five heads. From left to right: poison, ice, fire, lightning and venom
 export function pentadrake() {
   const hide = 0x2c4a5a, dark = 0x1a2e3c, belly = 0xd8c890, gold = 0xe8b030, bone = 0xf0e8d8;
-  const colors = [[0x58b030, 0x2f6a1c, 0xb8ff40], [0x8ad8f0, 0x4a90b8, 0xe0ffff], [0xe04a20, 0x8a2414, 0xffd040], [0xd8e0e8, 0x98a8b8, 0xffffff], [0x8a3ac0, 0x4a1a70, 0xff60f0]];
+  const colors = [[0x58b030, 0x2f6a1c, 0xb8ff40], [0x8ad8f0, 0x4a90b8, 0xe0ffff], [0xe04a20, 0x8a2414, 0xffd040], [0xf8d820, 0x3a4050, 0xffffff], [0x8a3ac0, 0x4a1a70, 0xff60f0]];
   const legs = [-0.42, 0.5].flatMap(z => both(i => [joint(i * 0.42, 0.75, z, [B(0.34, 0.5, 0.42, hide, i * 0.46, 0.62, z), B(0.28, 0.42, 0.3, dark, i * 0.48, 0.24, z), ...[-0.09, 0.09].map(x => B(0.1, 0.1, 0.24, bone, i * 0.48 + x, 0.05, z - 0.2))])]));
   const wings = both(i => [joint(i * 0.4, 1.3, 0.15, [tilt(B(1.2, 0.1, 0.1, dark, i * 0.95, 1.6, 0.1), 0, 0, i * 0.5), ...[0, 1, 2].map(k => tilt(B(0.4, 0.9 - k * 0.16, 0.05, k % 2 ? 0x1f6a70 : 0x2a8a8a, i * (0.62 + k * 0.36), 1.2 + k * 0.22, 0.14), 0, 0, i * 0.16))])]);
   const tail = joint(0, 0.85, 0.8, [0.46, 0.38, 0.3, 0.22, 0.15].map((w, k) => B(w, w, 0.34, k % 2 ? dark : hide, 0, 0.84 - k * 0.1, 0.95 + k * 0.3)).concat([0, 1, 2, 3].map(k => B(0.07, 0.18, 0.12, gold, 0, 1.12 - k * 0.13, 0.95 + k * 0.3)), [tilt(B(0.34, 0.08, 0.34, gold, 0, 0.42, 2.35), 0, 0.785)]));
@@ -284,13 +300,45 @@ export function pentadrake() {
     const mouth = lit(0.16, 0.1, 0.06, eye, x, y - 0.05, z - 0.3);
     const head = joint(x, y, z + 0.1, [B(0.38, 0.28, 0.36, main, x, y + 0.06, z), B(0.28, 0.16, 0.28, main, x, y + 0.02, z - 0.28), ...both(i => [tilt(lit(0.09, 0.07, 0.04, eye, x + i * 0.11, y + 0.12, z - 0.19), 0, 0, i * 0.4), tilt(B(0.07, 0.26, 0.07, k === 2 ? gold : bone, x + i * 0.14, y + 0.3, z + 0.1), 0.5), B(0.04, 0.03, 0.04, dark, x + i * 0.07, y + 0.1, z - 0.42)]), B(0.06, 0.16, 0.26, deep, x, y + 0.25, z), jaw, mouth]);
     const g = joint(from, 1.1, -0.45, [...neck, head]);
-    return Object.assign(g, { jaw, mouth, head });
+    const glow = halo(main, 1.7, x - from, y - 1.1, z + 0.45), line = neck.map((part, n) => { // a bright stripe down the front of the neck
+      const s = lit(0.07, 0.3, 0.03, eye, part.position.x, part.position.y, part.position.z - 0.155 + n * 0.01);
+      g.add(s);
+      return s;
+    });
+    g.add(glow);
+    return Object.assign(g, { jaw, mouth, head, neck, glow, line, skin: head.children.filter(part => part.isMesh && !part.userData.glow) });
   });
-  const all = new THREE.Group();
-  all.add(...legs, ...wings, tail, ...heads, B(0.98, 0.72, 1.4, hide, 0, 0.98, 0.1), B(0.7, 0.14, 1.2, belly, 0, 0.6, 0.06), B(1.1, 0.5, 0.5, dark, 0, 1.08, -0.35), B(0.84, 0.44, 0.08, belly, 0, 0.92, -0.62), ...[-0.3, 0, 0.3, 0.6].map(z => tilt(B(0.1, 0.26, 0.16, gold, 0, 1.44, z), 0.3)));
-  return group([all], { animate(e, t) {
-    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45; });
-    wings.forEach((wing, i) => { wing.rotation.z = (i ? 1 : -1) * (0.15 + Math.sin(t * 2.4) * 0.18); });
+  const all = new THREE.Group(), aura = halo(0x30c8d0, 4.4, 0, 2.1, 0.5), skins = wings.flatMap(w => w.children.slice(1)), day = skins.map(part => part.userData.color.clone()), night = new THREE.Color();
+  const fireflies = Array.from({ length: 15 }, (_, i) => halo(colors[i % 5][2], 0.24, 0, 0, 0)); // little lights that circle it at night
+  const gems = [-0.3, -0.1, 0.1, 0.3].map((x, i) => tilt(lit(0.1, 0.1, 0.03, colors[[4, 3, 1, 0][i]][2], x, 0.93, -0.675), 0, 0, 0.785));
+  all.add(aura, ...fireflies, ...gems, ...legs, ...wings, tail, ...heads, B(0.98, 0.72, 1.4, hide, 0, 0.98, 0.1), B(0.7, 0.14, 1.2, belly, 0, 0.6, 0.06), B(1.1, 0.5, 0.5, dark, 0, 1.08, -0.35), B(0.84, 0.44, 0.08, belly, 0, 0.92, -0.62), ...[-0.3, 0, 0.3, 0.6].map(z => tilt(B(0.1, 0.26, 0.16, gold, 0, 1.44, z), 0.3)));
+  return group([all], { animate(e, t, light = 1) {
+    const dark = Math.max(0, Math.min(1, (1 - light) / 0.6)); // 1 in the middle of the night
+    heads.forEach((neck, k) => {
+      const beat = 0.5 + Math.sin(t * 2.2 - k * 1.1) * 0.5;
+      neck.glow.material.opacity = dark * (0.5 + beat * 0.35);
+      neck.glow.visible = dark > 0.02;
+      neck.neck.forEach((part, n) => { part.userData.shine = dark * (0.62 + Math.sin(t * 4 - n * 1.1 - k) * 0.38); }); // light runs up its necks
+      neck.line.forEach(part => { part.visible = dark > 0.1; });
+      for (const part of neck.skin) part.userData.shine = dark * (0.85 + beat * 0.15);
+    });
+    skins.forEach((part, i) => { // wings like the northern lights
+      part.userData.color.copy(day[i]).lerp(night.setHSL(0.5 + Math.sin(t * 0.7 + (i % 3) * 0.7) * 0.28, 0.85, 0.55), dark);
+      part.userData.shine = dark;
+    });
+    tail.children.forEach((part, i) => { part.userData.shine = dark * (0.45 + Math.sin(t * 3 - i) * 0.25); });
+    aura.visible = dark > 0.02;
+    aura.material.opacity = dark * (0.32 + Math.sin(t * 1.3) * 0.08);
+    aura.material.color.setHSL(0.55 + Math.sin(t * 0.5) * 0.2, 0.8, 0.5);
+    fireflies.forEach((fly, i) => {
+      const a = t * (0.5 + (i % 4) * 0.12) + i * 2.4, far = 1.5 + Math.sin(t * 0.8 + i) * 0.4;
+      fly.position.set(Math.cos(a) * far, 1.5 + Math.sin(t * 0.9 + i * 1.7) * 1.2, Math.sin(a) * far);
+      fly.visible = dark > 0.02;
+      fly.material.opacity = dark * (0.65 + Math.sin(t * 5 + i * 2) * 0.35);
+    });
+    const flies = e.air > 0 || !e.grounded && e.pos;
+    legs.forEach((leg, i) => { leg.rotation.x = flies ? 0.7 : Math.sin(e.walked * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45; }); // tucked in to fly
+    wings.forEach((wing, i) => { wing.rotation.z = (i ? 1 : -1) * (flies ? Math.sin(t * 9) * 0.5 : 0.15 + Math.sin(t * 2.4) * 0.18); wing.scale.setScalar(flies ? 1.9 : 1.3); });
     tail.rotation.y = Math.sin(t * 1.5) * 0.35;
     heads.forEach((neck, k) => {
       const spits = e.throwing > 0 && e.head === k, bites = e.bite > 0.9;
