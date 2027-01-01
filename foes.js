@@ -270,6 +270,64 @@ export function hornet() {
   } });
 }
 
+// The Poison Piranha: a big-jawed fish that spits poison under water
+export function piranha() {
+  const all = new THREE.Group(), scale = 0x2a5a3a, dark = 0x16301f, belly = 0xc03828, toxic = 0x9aff30, purple = 0x7a30b0, bone = 0xfff8e0;
+  const teeth = (y, z, up) => [-0.17, -0.085, 0, 0.085, 0.17].map(x => tilt(B(0.065, 0.13, 0.045, bone, x, y, z), up ? 0.12 : -0.12)).concat(both(i => [0.1, 0.22].map(k => B(0.045, 0.11, 0.06, bone, i * 0.19, y, z + k))));
+  const jaw = joint(0, 0.36, -0.22, [B(0.46, 0.16, 0.5, belly, 0, 0.24, -0.44), B(0.4, 0.05, 0.3, 0x50101c, 0, 0.33, -0.44), ...teeth(0.37, -0.66, true)]);
+  const tail = joint(0, 0.5, 0.42, [B(0.2, 0.3, 0.26, scale, 0, 0.5, 0.52), tilt(B(0.06, 0.44, 0.2, purple, 0, 0.7, 0.76), -0.6), tilt(B(0.06, 0.44, 0.2, purple, 0, 0.3, 0.76), 0.6)]);
+  const fins = both(i => [joint(i * 0.24, 0.36, -0.02, [tilt(B(0.3, 0.05, 0.22, purple, i * 0.38, 0.32, 0.04), 0, i * -0.4, i * -0.4)])]);
+  const sacs = both(i => [lit(0.05, 0.17, 0.2, toxic, i * 0.245, 0.4, -0.18)]); // where the poison is
+  all.add(jaw, tail, ...fins, ...sacs, B(0.46, 0.66, 0.66, scale, 0, 0.55, 0.04), B(0.36, 0.48, 0.3, scale, 0, 0.53, 0.36), B(0.48, 0.24, 0.6, belly, 0, 0.27, 0.06), B(0.48, 0.34, 0.42, scale, 0, 0.62, -0.42), B(0.34, 0.14, 0.1, dark, 0, 0.58, -0.64), ...teeth(0.43, -0.63, false),
+    ...both(i => [B(0.03, 0.2, 0.2, 0xfff060, i * 0.245, 0.66, -0.42), lit(0.03, 0.12, 0.08, 0xd01020, i * 0.258, 0.65, -0.44), tilt(B(0.1, 0.07, 0.3, dark, i * 0.22, 0.79, -0.43), 0.35), ...[[0.1, 0.1], [0.24, 0.3], [0.34, 0.02]].map(([z, y]) => lit(0.02, 0.07, 0.07, toxic, i * (z > 0.3 ? 0.19 : 0.24), 0.45 + y, z))]),
+    ...[-0.2, 0, 0.2, 0.38].map((z, k) => tilt(B(0.06, 0.36 - k * 0.05, 0.14, purple, 0, 0.98 - k * 0.06, z), 0.45)), tilt(B(0.05, 0.22, 0.18, purple, 0, 0.08, 0.2), -0.5));
+  return group([all], { animate(e, t) {
+    const fast = e.dash > 0 ? 26 : 13, spits = e.throwing > 0;
+    all.rotation.y = Math.sin(t * fast) * 0.1;
+    tail.rotation.y = Math.sin(t * fast - 1) * 0.55;
+    fins.forEach((fin, i) => { fin.rotation.z = Math.sin(t * 9 + i * 3) * 0.35; });
+    jaw.rotation.x = spits ? -0.75 : e.dash > 0 ? -0.35 - Math.abs(Math.sin(t * 14)) * 0.4 : -0.12 - Math.max(0, Math.sin(t * 5)) * 0.15;
+    sacs.forEach(sac => sac.scale.setScalar(spits ? 1.5 : 1 + Math.sin(t * 4) * 0.15));
+  } });
+}
+
+// The Screech Eagle: a huge dark eagle that screams rings of sound
+export function eagle() {
+  const all = new THREE.Group(), feather = 0x3a2a24, dark = 0x1e1614, white = 0xf0ece0, gold = 0xf0b020, blue = 0x50e8ff;
+  const wings = both(i => {
+    const tip = joint(i * 0.95, 0.8, 0.05, [B(0.75, 0.07, 0.5, feather, i * 1.3, 0.8, 0.05), ...[0, 1, 2, 3].map(k => tilt(B(0.17, 0.05, 0.66 - k * 0.07, k % 2 ? feather : dark, i * (1.08 + k * 0.19), 0.78, 0.46 - k * 0.05), 0, i * (0.1 + k * 0.12))), ...[0, 1, 2, 3].map(k => tilt(lit(0.12, 0.055, 0.1, blue, i * (1.11 + k * 0.215), 0.78, 0.76 - k * 0.085), 0, i * (0.1 + k * 0.12)))]);
+    const wing = joint(i * 0.24, 0.8, 0.05, [B(0.74, 0.1, 0.56, feather, i * 0.6, 0.8, 0.05), B(0.78, 0.13, 0.12, dark, i * 0.6, 0.81, -0.22), ...[0, 1, 2, 3].map(k => B(0.17, 0.05, 0.62, k % 2 ? dark : feather, i * (0.34 + k * 0.185), 0.78, 0.46)), tip]);
+    tip.position.set(i * 0.71, 0, 0);
+    return [Object.assign(wing, { tip })];
+  });
+  const jaw = joint(0, 1.06, -0.72, [B(0.14, 0.05, 0.24, 0xc88a10, 0, 1.03, -0.84), B(0.08, 0.03, 0.16, 0xc02040, 0, 1.06, -0.8)]);
+  const head = joint(0, 1, -0.42, [B(0.34, 0.32, 0.3, white, 0, 1, -0.4), B(0.38, 0.34, 0.38, white, 0, 1.16, -0.58), B(0.18, 0.13, 0.28, gold, 0, 1.14, -0.86), B(0.14, 0.15, 0.08, gold, 0, 1.06, -1.01), ...both(i => [tilt(lit(0.04, 0.09, 0.12, 0xff3020, i * 0.195, 1.19, -0.66), 0.3), tilt(B(0.1, 0.07, 0.26, dark, i * 0.17, 1.28, -0.66), 0.35), tilt(B(0.07, 0.24, 0.07, white, i * 0.1, 1.38, -0.4), 0.9), tilt(B(0.05, 0.2, 0.05, dark, i * 0.1, 1.45, -0.28), 1)]), jaw]);
+  const legs = both(i => [joint(i * 0.15, 0.52, 0.12, [B(0.16, 0.22, 0.18, feather, i * 0.15, 0.44, 0.12), B(0.08, 0.18, 0.08, gold, i * 0.15, 0.28, 0.1), ...[-0.07, 0, 0.07].map(x => B(0.045, 0.06, 0.2, gold, i * 0.15 + x, 0.18, 0.03)), ...[-0.07, 0, 0.07].map(x => B(0.03, 0.1, 0.05, dark, i * 0.15 + x, 0.14, -0.08))])]);
+  const tail = joint(0, 0.78, 0.5, [-0.18, 0, 0.18].map(x => tilt(B(0.18, 0.05, 0.55, white, x * 1.2, 0.76, 0.76), 0, x * 1.4)));
+  const throat = [0, 1, 2].map(k => lit(0.3 - k * 0.07, 0.045, 0.03, blue, 0, 0.9 - k * 0.1, -0.52 + k * 0.02));
+  all.add(...wings, head, ...legs, tail, tilt(B(0.48, 0.46, 1, feather, 0, 0.74, 0.06), 0.1), B(0.4, 0.4, 0.2, dark, 0, 0.76, -0.4), ...throat);
+  return group([all], { animate(e, t) {
+    const dives = e.dash > 0, screams = e.scream > 0 || e.throwing > 0, flap = dives ? 0.75 : Math.sin(t * 6.5 + e.phase) * 0.5;
+    wings.forEach((wing, i) => { const side = i ? 1 : -1; wing.rotation.z = side * flap; wing.rotation.y = dives ? side * -0.7 : 0; wing.tip.rotation.z = side * (dives ? 0 : Math.sin(t * 6.5 + e.phase - 0.9) * 0.45); });
+    all.rotation.x = dives ? -0.55 : screams ? 0.3 : 0.08;
+    head.rotation.x = e.scream > 0 ? 0.5 : screams ? -0.45 : Math.sin(t * 1.7) * 0.06; // head back to breathe in, then forward
+    jaw.rotation.x = e.scream > 0 ? -0.35 : screams ? -0.95 : 0;
+    legs.forEach(leg => { leg.rotation.x = dives ? 0.9 : -0.5; });
+    throat.forEach((part, k) => { part.visible = !(e.scream > 0) || Math.floor(t * 14) % 3 === k; });
+    tail.rotation.x = Math.sin(t * 2) * 0.1;
+  } });
+}
+// One ring of an eagle's scream, facing -z. It grows as it flies.
+export function screamRing() {
+  const parts = [[1, 0xa8f6ff, 0.85], [0.82, 0x40c8ff, 0.5]].flatMap(([far, color, opacity]) => Array.from({ length: 18 }, (_, i) => {
+    const a = i / 18 * Math.PI * 2, part = tilt(lit(far * 0.37, 0.07, 0.07, color, Math.cos(a) * far, Math.sin(a) * far, 0), 0, 0, a + Math.PI / 2);
+    Object.assign(part.material, { transparent: true, opacity, depthWrite: false });
+    part.userData.fade = opacity;
+    return part;
+  }));
+  return group(parts);
+}
+
 // The Turbo Turtle: an evil racing turtle with a spiky shell. It tucks in and spins at you.
 export function turtle() {
   const shell = 0x24362a, rim = 0x8a1a1a, skin = 0x6a8a2a, dark = 0x3a4e18, bone = 0xf0e8d0, hot = 0xff3a1a, steel = 0x8a929c;

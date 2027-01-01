@@ -25,7 +25,7 @@ import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcad
 import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
-import { thornsModel } from "./foes.js";
+import { thornsModel, screamRing } from "./foes.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, merModel, diverModel, heldModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage, partsImage, eggImage } from "./textures.js";
 
@@ -2060,7 +2060,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0x3a2a24, 0x2a5a3a][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x50e8ff, 0x9aff30][enemy] })) };
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {
@@ -2405,7 +2405,7 @@ $("craft-find").addEventListener("input", drawCrafting);
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...army.thorns, ...guards, ...vehicles.filter(close)]);
+  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...army.thorns, ...army.screams, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -2441,6 +2441,13 @@ function drawModels(light) {
     arms[0].rotation.x = 1.3 + hit;
     arms[1].rotation.x = 1.3 - hit;
     tint(model, Math.max(light, 0.6), e.flash > 0, e.frozen > 0);
+  }
+  for (const s of army.screams) {
+    const model = make(s, screamRing);
+    model.lookAt(model.position.x - s.dir[0], model.position.y - s.dir[1], model.position.z - s.dir[2]);
+    model.scale.setScalar(s.size || 0.01);
+    if (s.far <= 0) model.visible = false;
+    for (const part of model.children) part.material.opacity = part.userData.fade * Math.min(1, (16 - s.far) / 7);
   }
   for (const t of army.thorns) {
     const model = make(t, thornsModel), up = Math.min(1, t.age < 1 ? 0.12 + t.age * 0.2 : 0.32 + (t.age - 1) * 5, Math.max(0.05, (3.2 - t.age) * 3));

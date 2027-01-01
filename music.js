@@ -103,6 +103,7 @@ export class Music {
     if (kind === "shot") this.rumble(at, 0.09, 0.4, 2200);
     if (kind === "laser") this.slide("sawtooth", 1500, 220, at, 0.18, 0.16, 5000);
     if (kind === "hypno") for (let i = 0; i < 4; i++) this.slide("sine", i % 2 ? 620 : 330, i % 2 ? 330 : 620, at + i * 0.4, 0.42, 0.16, 2400);
+    if (kind === "scream") { this.slide("sawtooth", 2500, 1150, at, 0.75, 0.16, 5200); this.slide("square", 2560, 1120, at + 0.02, 0.7, 0.07, 4200); for (let i = 0; i < 7; i++) this.slide("triangle", 2300 - i * 130, 1900 - i * 130, at + i * 0.1, 0.11, 0.1, 5200); }
     if (kind === "zap") { this.slide("square", 1900, 90, at, 0.22, 0.14, 6000); this.rumble(at, 0.2, 0.2, 6000); }
     if (kind === "fire") this.rumble(at, 0.14, 0.13, 900);
     if (kind === "rocket") { this.rumble(at, 0.9, 0.5, 1300); this.slide("sawtooth", 120, 320, at, 0.7, 0.12, 900); }

@@ -49,12 +49,15 @@ const FOE_KINDS = [
   BOSS,
   { name: "Pentadrake", half: 0.45, tall: 2.7, strong: 2.4, fast: 0.65, harm: 2, wait: 1.8, throws: ["breath", 15, 3.2] },
   { name: "Turbo Turtle", half: 0.45, tall: 1.15, strong: 1.1, fast: 1.5, wait: 1.3 },
+  { name: "Screech Eagle", half: 0.45, tall: 1.5, fast: 1.15, moves: "fly" },
+  { name: "Poison Piranha", half: 0.35, tall: 1, strong: 0.7, fast: 1.3, moves: "swim" }, // never leaves the water
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26, TURTLE = 27;
+const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29;
+const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
 const TURBO = { rev: 0.7, go: 1.9, dizzy: 1.7, speed: 13, harm: 2 }; // seconds getting ready, spinning and dizzy
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
@@ -163,6 +166,7 @@ export class Survival {
     this.searched = s.searched?.length === 3 && s.searched.every(Number.isFinite) ? s.searched : null; // [day, x, z] when piles last appeared
     this.won = number(s.won, 0) || undefined; // the day you beat the final boss
     this.enemies = [];
+    this.screams = [];
     this.thorns = []; // { pos, yaw, age, wait }: vines grown by Thorn Witches
     this.hungerClock = this.healClock = this.hitClock = this.drownClock = this.burnClock = 0;
     this.air = BREATH;
@@ -293,6 +297,7 @@ export class Survival {
     this.hooks.hurt();
     if (this.health > 0) return;
     this.enemies = [];
+    this.screams = [];
     this.thorns = [];
     if (this.raid) this.beaten = this.spawned = this.raidSize; // the attack ends with you
     this.hooks.die(cause);
@@ -433,7 +438,7 @@ export class Survival {
     if (this.poison > 0) {
       const before = this.poison;
       this.poison -= dt;
-      if (Math.ceil(before) !== Math.ceil(this.poison)) this.damage(0.5, "The Pentadrake's poison got you.");
+      if (Math.ceil(before) !== Math.ceil(this.poison)) this.damage(0.5, `The ${this.poisoner}'s poison got you.`);
       if (this.health <= 0) return;
     }
     this.hungerClock += dt * (running ? 1.6 : 1);
@@ -467,6 +472,7 @@ export class Survival {
     this.stepEnemies(dt);
   }
   stepEnemies(dt) {
+    this.stepScreams(dt);
     for (const enemy of [...this.enemies]) this.stepEnemy(enemy, dt);
     for (const t of [...this.thorns]) {
       t.age += dt;
@@ -485,7 +491,7 @@ export class Survival {
   pelted({ kind, harm, vel }) {
     if (this.health <= 0 || this.hooks.shield?.()) return;
     if (!this.practice) {
-      if (kind.poison) { this.poison = kind.poison; this.hooks.say("You're poisoned! It hurts a little every second."); }
+      if (kind.poison) { this.poison = kind.poison; this.poisoner = kind.by; this.hooks.say("You're poisoned! It hurts a little every second."); }
       if (kind.venom) { this.weak = kind.venom; this.hooks.say("Venom! Your hits are weak for a moment."); }
     }
     this.slow(kind.slow ?? 0);
@@ -502,6 +508,7 @@ export class Survival {
   dawn() {
     const survived = this.day - 1;
     this.enemies = this.enemies.filter(e => e.egg);
+    this.screams = [];
     this.thorns = [];
     healGuards(this.guards);
     this.beaten = this.spawned = 0;
@@ -661,9 +668,9 @@ export class Survival {
       return;
     }
     if (!e.stunned) {
-      const near = { [RAZORJAW]: 0.8, [KRAKEN]: 6, [JELLY]: 1, [PUFFER]: 1.8 }[e.kind] ?? 2.4, ease = Math.min(1, dt * 4);
+      const near = { [RAZORJAW]: 0.8, [KRAKEN]: 6, [JELLY]: 1, [PUFFER]: 1.8, [PIRANHA]: 5 }[e.kind] ?? 2.4, ease = Math.min(1, dt * 4);
       let go = far > near ? e.speed * 1.15 : 0, way = [dx / far, up / far, dz / far];
-      if (e.kind === KRAKEN) { // keeps its distance, but comes in to grab you after every two squirts
+      if (e.kind === KRAKEN || e.kind === PIRANHA) { // keeps its distance, but comes in to get you after every two squirts
         e.dash = Math.max(0, (e.dash ?? 0) - dt);
         if (e.dash) go = far > 1.5 ? e.speed * 1.5 : 0;
         else if (far < 4) go = -e.speed;
@@ -712,16 +719,17 @@ export class Survival {
       } else if (far < 2.6 && !e.reload && !e.stunned) { e.swell = 1; this.hooks.sound?.("fuse", e.pos); }
       return;
     }
-    if (e.kind === KRAKEN) {
-      if (e.dash && far < 1.9 && !e.bite && !e.stunned) { e.bite = 1.4; e.throwing = 0.4; this.hooks.sound?.("hit", e.pos); return this.sting(e, harm); }
+    if (e.kind === KRAKEN || e.kind === PIRANHA) {
+      const fish = e.kind === PIRANHA, mouth = fish ? 0.4 : 1.2;
+      if (e.dash && far < 1.9 && !e.bite && !e.stunned) { e.bite = 1.4; e.throwing = 0.4; if (fish) e.dash = 0; this.hooks.sound?.("hit", e.pos); return this.sting(e, harm); }
       if (far > KRAKEN_INK || e.reload || e.stunned) return;
-      const from = [e.pos[0], e.pos[1] + 1.2, e.pos[2]], ray = [dx, dy + 1.1 - 1.2, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
+      const from = [e.pos[0], e.pos[1] + mouth, e.pos[2]], ray = [dx, dy + 1.1 - mouth, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
       if (world.raycast(from, dir, length, true)) return;
-      e.reload = 3 + Math.random();
+      e.reload = (fish ? 4.5 : 3) + Math.random();
       e.throwing = 0.6;
       e.shots = (e.shots ?? 0) + 1;
-      if (e.shots % 2 === 0) e.dash = 3.5;
-      this.hooks.shoot?.("ink", from.map((v, i) => v + dir[i] * 0.8), dir, length);
+      if (e.shots % 2 === 0) e.dash = fish ? 2.5 : 3.5;
+      this.hooks.shoot?.(fish ? "toxin" : "ink", from.map((v, i) => v + dir[i] * 0.8), dir, length);
       return;
     }
     if (e.bite || e.stunned) return;
@@ -762,8 +770,13 @@ export class Survival {
     e.dash = Math.max(0, (e.dash ?? 0) - dt);
     if (e.kind === HORNET && !e.small && !this.practice) this.callHornets(e, dt);
     if (e.kind === CLOUD) this.storm(e, prey, flat, dt);
+    else if (e.scream > 0) this.screech(e, dt);
     else if (e.kind !== PENTADRAKE && e.sees && !e.stunned && !e.dash && !e.reload && far < 14) {
-      if (e.kind === DRAGON && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
+      if (e.kind === EAGLE && prey === this.player && (e.shots ?? 0) < 2) { // two screams, then a dive
+        e.shots = (e.shots ?? 0) + 1;
+        e.reload = 3.6 + Math.random();
+        e.scream = SCREAM.wait;
+      } else if (e.kind === DRAGON && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
         const from = [e.pos[0], e.pos[1] + 1.1, e.pos[2]], ray = [dx, dy, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
         e.shots = (e.shots ?? 0) + 1;
         e.reload = 2.2 + Math.random();
@@ -781,7 +794,7 @@ export class Survival {
       if (e.dash) { to = [dx / far, (dy + 0.6) / far, dz / far]; fast *= e.kind === BAT ? 2 : 1.9; if (e.close) e.dash = Math.min(e.dash, 0.25); }
       else if (!e.sees) to = [dx / flat, Math.max(-1, Math.min(1, flat < 1.2 ? dy : dy + 1.5)), dz / flat]; // on its way to you
       else {
-        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
+        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [EAGLE]: [7, 2.4], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
         const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === CLOUD ? 0 : e.kind === BAT ? 0.9 : 0.3;
         to = [dx / flat * out - dz / flat * round, Math.max(-1, Math.min(1, dy + high)), dz / flat * out + dx / flat * round];
         if (e.kind === CLOUD && e.swell > 0) to = [0, 0, 0];
@@ -876,6 +889,40 @@ export class Survival {
     this.hooks.sound?.("whoosh", e.pos);
     this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xd8d8d0, 24, 4, 0.2, 0.7);
   }
+  // A Screech Eagle breathes in, then screams rings of sound at you. They push you away. Hide behind something or step aside!
+  screech(e, dt) {
+    const { player } = this;
+    if (e.stunned) { e.scream = 0; return; } // hitting it stops the scream
+    const from = [e.pos[0] - Math.sin(e.yaw) * 0.9, e.pos[1] + 1.1, e.pos[2] - Math.cos(e.yaw) * 0.9];
+    if (Math.floor(e.scream * 14) !== Math.floor((e.scream - dt) * 14)) this.hooks.puff?.(from, 0xa8f6ff, 2, 1.2, 0.07, 0.3);
+    if ((e.scream -= dt) > 0) return;
+    e.throwing = 0.8;
+    const ray = player.pos.map((v, i) => v + (i === 1 ? 0.9 : 0) - from[i]), far = Math.hypot(...ray) || 1, dir = ray.map(v => v / far), all = { hit: false };
+    for (let i = 0; i < SCREAM.rings; i++) this.screams.push({ from, pos: [...from], dir, yaw: 0, far: -i * SCREAM.gap * SCREAM.speed, all });
+    this.hooks.sound?.("scream", e.pos);
+  }
+  stepScreams(dt) {
+    const { player } = this;
+    for (const s of [...this.screams]) {
+      const was = Math.max(0, s.far);
+      s.far += SCREAM.speed * dt;
+      if (s.far <= 0) continue;
+      s.pos = s.from.map((v, i) => v + s.dir[i] * s.far);
+      s.size = 0.3 + s.far * 0.13;
+      if (s.far > SCREAM.far || this.world.solid(...s.pos.map(Math.floor))) { this.screams.splice(this.screams.indexOf(s), 1); continue; }
+      const to = player.pos.map((v, i) => v + (i === 1 ? 0.9 : 0) - s.from[i]), along = to.reduce((sum, v, i) => sum + v * s.dir[i], 0);
+      if (along < was - 0.3 || along > s.far + 0.3 || Math.hypot(...to.map((v, i) => v - s.dir[i] * along)) > s.size + 0.35) continue;
+      if (!s.all.hit) {
+        s.all.hit = true;
+        const safe = this.hooks.riding?.();
+        this.pelted({ kind: { by: "Screech Eagle", slow: 1.2 }, harm: SCREAM.harm });
+        if (this.practice || this.health <= 0) continue;
+        this.hooks.say("SCREEEECH! Your ears are ringing!");
+        if (!safe) { player.vel = [s.dir[0] * 10, 5, s.dir[2] * 10]; player.grounded = false; }
+      }
+    }
+  }
+
   // A Turbo Turtle tucks into its shell, spins at you and bounces off walls. Then it's dizzy. Returns true while it's busy.
   turbo(e, prey, dx, dy, dz, flat, dt) {
     const { world, player } = this, wet = world.get(...e.pos.map(Math.floor)) === WATER;
