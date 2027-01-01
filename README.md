@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in twenty-nine kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-one kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -65,6 +65,8 @@ Survival enemies come in twenty-nine kinds: Spark Zoltblocks (punk lizards crack
 - **Jack-o'-Boomer**: a pumpkin that stops next to you, swells up and goes boom. Run, or hit it to stop it. It doesn't break blocks.
 - **Hornet Queen**: flies, and calls up to three little hornets. Beat her and they all leave.
 - **Turbo Turtle**: an evil, very fast turtle. It tucks into its spiky shell and spins at you, bouncing off walls. Jump over it or step aside, then hit it while it's dizzy.
+- **Professor Tick-Tock**: a villain who throws gears and slows down time with his pocket watch. When he's losing, he turns back time, but only once.
+- **Baron Bolt**: a villain who shoots lightning, steals your redstone or iron, and has an electric shield that goes on and off.
 - **Pentadrake**: a dragon with five heads that walks and flies, and glows at night. One shoots poison, one ice, one fire, one lightning and one venom.
 
 **Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
@@ -113,7 +115,7 @@ Redstone carries power from levers, buttons, pressure plates and blinkers to lam
 A redstone conductor is a solid block that carries power up walls. A redstone torch goes out when the block under it gets power.
 
 Spawn eggs hatch any animal, or an enemy. Find them in the inventory, or tick the box in the animal guide.
-Sixteen superhero figurines, all invented for jcraft, talk when you press T.
+Sixteen superhero figurines, all invented for jcraft, talk when you press T. They're small enough to stand on a dresser, a table or a shelf.
 
 There are 120 instruments from around the world. Each has its own sound and tune: press T to play it, and again to stop.
 Home things include sofas, chairs, tables, carpets, books, computers, 23 kinds of doors, presents to open, campfires, posters, stickers, Christmas things and signs you can write on.

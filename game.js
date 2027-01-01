@@ -112,6 +112,17 @@ function faceMe(place, cell, block) {
   const dots = TURNS.map(([a, b]) => -Math.sin(player.yaw) * a - Math.cos(player.yaw) * b), way = dots.indexOf(Math.max(...dots));
   (place.turned ?? (place.v.turned ??= new Map())).set(place.index(...cell), way);
 }
+// Where a little thing stands on the furniture below it, in sixteenths of a block: how far to move it.
+function surface(x, y, z) {
+  const below = BLOCKS[world.get(x, y, z)];
+  if (!below?.shape || below.mini || below.plant) return null;
+  const [, , turn] = TURNS[below.still ? 0 : turnAt(world, x, y, z)], boxes = below.shape.map(turn);
+  for (const [a, b] of [[0, 0], [0, 4.5], [0, -4.5], [4.5, 0], [-4.5, 0]]) { // in the middle, or else at the side, like on a wall shelf
+    const tops = boxes.filter(s => s[0] < 8 + a && s[3] > 8 + a && s[2] < 8 + b && s[5] > 8 + b).map(s => s[4]);
+    if (tops.length) return [a, Math.max(...tops) - 16, b];
+  }
+  return null;
+}
 const WHITE_DYE = new THREE.Color(1, 1, 1), dyes = {}; // plants are dyed
 function addShape(layers, shape, x, y, z) {
   const at = [x, y, z], block = world.get(x, y, z);
@@ -127,6 +138,7 @@ function addShape(layers, shape, x, y, z) {
     const up = ways.map(([a, b]) => !covered && dust(world.get(x + a, y + 1, z + b)));
     shape = dustShape(block === DUST_ON, ways.map(([a, b], i) => up[i] || joins(world.get(x + a, y, z + b)) || (!world.solid(x + a, y, z + b) && dust(world.get(x + a, y - 1, z + b)))), up);
   }
+  const sits = BLOCKS[block].mini ? surface(x, y - 1, z) : null;
   for (const part of shape) {
     const box = turn(part), dye = part[7] === undefined ? WHITE_DYE : dyes[part[7]] ??= new THREE.Color(part[7]);
     const tile = box[6], glows = tile === LAMP_TILE || part[8], { pos, uv, color, index } = layers[glows ? 2 : 0];
@@ -137,7 +149,8 @@ function addShape(layers, shape, x, y, z) {
         c[axis] = box[axis + side * 3];
         c[u] = box[u + cu * 3];
         c[v] = box[v + cv * 3];
-        pos.push(at[0] + c[0] / 16, at[1] + c[1] / 16, at[2] + c[2] / 16);
+        const [mx, my, mz] = sits ?? [0, 0, 0];
+        pos.push(at[0] + (c[0] + mx) / 16, at[1] + (c[1] + my) / 16, at[2] + (c[2] + mz) / 16);
         const s = axis === 0 ? c[2] : axis === 1 ? c[2] : 16 - c[0], t = axis === 1 ? c[0] : Math.min(16, c[1]); // wide things stay on their own tile
         uv.push((tile * CELL + PAD + Math.max(1 - PAD, Math.min(31, s))) / (CELL * TILES), t / 16);
         color.push(light * dye.r, light * dye.g, light * dye.b);
@@ -2060,7 +2073,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0x3a2a24, 0x2a5a3a][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x50e8ff, 0x9aff30][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0x3a2a24, 0x2a5a3a, 0x6a2a7a, 0x23262e][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x50e8ff, 0x9aff30, 0xd8a030, 0x9cf02a][enemy] })) };
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {

@@ -25,7 +25,7 @@ const rocky = (a, b, k = 3) => (x, y, z) => (bumpy(x, y, z, k) > 0.7 ? b : a);
 const stripes = colors => (x, y) => colors[Math.min(colors.length - 1, Math.floor((y + 1) / 2 * colors.length))];
 const flames = [at(6, 1, 6, 10, 3, 10, FIRE, true), at(7, 0, 7, 9, 1, 9, YELLOW, true)];
 
-const figure = (name, says, shape, cost = { coal: 1, 3: 2 }) => ({ name: `Figurine: ${name}`, space: name, says, use: "Press T to learn about it", thin: true, cost, shape, group: "Figurines" });
+const figure = (name, says, shape, cost = { coal: 1, 3: 2 }) => ({ name: `Figurine: ${name}`, space: name, says, use: "Press T to learn about it", thin: true, mini: true, cost, shape: shift(shape, 0, 0, 0, 0.42), look: shape, group: "Figurines" });
 const star = (name, says, color, k = 1) => figure(name, says, [...STAND, ...shift(flat((x, y) => (starry(5, 0.4, 1)(x, y) ? color : null), { glows: true }), 0, k < 1 ? 4 : 0, 0, k)]);
 
 export const SPACE = [

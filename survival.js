@@ -51,12 +51,16 @@ const FOE_KINDS = [
   { name: "Turbo Turtle", half: 0.45, tall: 1.15, strong: 1.1, fast: 1.5, wait: 1.3 },
   { name: "Screech Eagle", half: 0.45, tall: 1.5, fast: 1.15, moves: "fly" },
   { name: "Poison Piranha", half: 0.35, tall: 1, strong: 0.7, fast: 1.3, moves: "swim" }, // never leaves the water
+  // The villains. line is what they shout when they see you.
+  { name: "Professor Tick-Tock", half: 0.35, tall: 2.1, strong: 1.3, fast: 0.9, throws: ["gear", 14, 2.8], line: "Your time is up! Mwahaha!" },
+  { name: "Baron Bolt", half: 0.4, tall: 2, strong: 1.5, fast: 0.9, wait: 2, throws: ["bolt", 14, 4], line: "All your batteries are MINE!" },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29;
+const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31;
+const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
 const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
 const TURBO = { rev: 0.7, go: 1.9, dizzy: 1.7, speed: 13, harm: 2 }; // seconds getting ready, spinning and dizzy
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
@@ -372,6 +376,11 @@ export class Survival {
   // Also used by guardians and vehicles.
   hit(enemy, damage, from) {
     if (enemy.health <= 0) return;
+    if (enemy.shield > 0) {
+      this.hooks.sound?.("zap", enemy.pos);
+      this.hooks.puff?.([enemy.pos[0], enemy.pos[1] + 1.1, enemy.pos[2]], 0xd8ff70, 16, 4, 0.1, 0.4);
+      return this.hooks.say("BZZT! Nothing gets through his shield. Wait until it's gone!");
+    }
     if (this.weak > 0) damage /= 2; // venom
     if (enemy.boss) {
       if (!hitBoss(this, enemy, damage)) return;
@@ -396,13 +405,14 @@ export class Survival {
     enemy.vel = [dx / d * 7, 4, dz / d * 7];
     enemy.stunned = 0.3;
     enemy.buried = false;
+    if (enemy.kind === TICK && !enemy.rewound && enemy.health < enemy.full / 2) return this.rewind(enemy);
     if (enemy.kind === SLIME && !enemy.small) return this.split(enemy);
     if (enemy.health > 0) return;
     this.enemies.splice(this.enemies.indexOf(enemy), 1);
     this.enemies = this.enemies.filter(e => e.minion !== enemy); // her little hornets leave with her
     if (enemy.loot) {
       for (const block of enemy.loot) this.give(block, 1);
-      this.hooks.say(`You beat the pirate and got back: ${enemy.loot.map(b => BLOCKS[b].name).join(", ")}!`);
+      this.hooks.say(`You beat ${enemy.kind === PIRATE ? "the pirate" : FOES[enemy.kind]} and got back: ${enemy.loot.map(b => ITEMS[b] ?? BLOCKS[b].name).join(", ")}!`);
     }
     if (enemy.egg || enemy.minion || enemy.twins && --enemy.twins.left) return;
     this.beaten++;
@@ -607,8 +617,9 @@ export class Survival {
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
     if (!e.stunned) {
-      let go = flat > (this.practice ? 2.2 : e.close && e.kind === PENTADRAKE ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      let go = flat > (this.practice ? 2.2 : e.close && (e.kind === PENTADRAKE || e.kind === TICK || e.kind === BARON && !(e.rush > 0)) ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
       if (e.swell > 0) go = 0;
+      if ((e.kind === TICK || e.kind === BARON && !e.rush) && e.sees && flat < 3.5 && flat > 0.1) go = -e.speed * 0.8 / flat; // the villains back away from you
       if (e.charm > 0) go *= 0.5; // no hurry: you're coming to it
       if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
       if (moves === "hop") { // jumps along, with a little rest between jumps
@@ -984,8 +995,73 @@ export class Survival {
     return true;
   }
 
+  // What the two villains can do besides throwing things
+  villain(e, prey, length, clear, dt) {
+    const { player } = this;
+    if (!e.spoke && clear && length < 14) {
+      e.spoke = true;
+      this.hooks.say(`${FOES[e.kind]}: "${FOE_KINDS[e.kind].line}"`);
+    }
+    e.trick = (e.trick ?? 3) - dt;
+    if (e.kind === BARON) { // his shield goes on and off
+      e.shield = Math.max(0, (e.shield ?? 0) - dt);
+      e.rush = Math.max(0, (e.rush ?? 0) - dt);
+      if (e.trick > 0 || !clear || length > 12 || e.charge) return;
+      e.trick = SHIELD.every + Math.random() * 2;
+      e.shield = SHIELD.on;
+      e.rush = SHIELD.on + 1; // and he comes to steal something
+      this.hooks.sound?.("zap", e.pos);
+      return;
+    }
+    e.steps ??= []; // where he was in the last few seconds
+    if ((e.stepped = (e.stepped ?? 0) - dt) <= 0) {
+      e.stepped = 0.5;
+      e.steps.push([...e.pos]);
+      if (e.steps.length > 8) e.steps.shift();
+    }
+    if (e.watch > 0) { // tick... tock... Hide, or hit him to stop it!
+      if (e.stunned) { e.watch = 0; return; }
+      const was = e.watch;
+      e.watch -= dt;
+      e.reload = Math.max(e.reload, 0.6);
+      if (Math.floor(was * 4) !== Math.floor(e.watch * 4)) this.hooks.sound?.("click", e.pos);
+      if (e.watch > 0) return;
+      this.hooks.sound?.("hypno", e.pos);
+      this.hooks.puff?.([e.pos[0], e.pos[1] + 1.4, e.pos[2]], 0xc070ff, 30, 5, 0.12, 0.7);
+      if (!clear || length > 15 || this.practice || this.hooks.riding?.()) return;
+      this.slow(WATCH.slow);
+      this.hooks.puff?.([player.pos[0], player.pos[1] + 1, player.pos[2]], 0xc070ff, 20, 2, 0.1, 0.8);
+      this.hooks.say("Tick... tock... He slowed down time! You can only move slowly.");
+    } else if (e.trick <= 0 && prey === player && clear && length < 12 && !e.stunned) {
+      e.trick = WATCH.every + Math.random() * 2;
+      e.watch = WATCH.wait;
+    }
+  }
+  // Just once, when he's losing, Professor Tick-Tock turns back time for himself.
+  rewind(e) {
+    const glow = at => this.hooks.puff?.([at[0], at[1] + 1, at[2]], 0xc070ff, 30, 4, 0.14, 0.8);
+    e.rewound = true;
+    e.health = Math.max(1, e.full * 0.75);
+    glow(e.pos);
+    if (e.steps?.length) e.pos = [...e.steps[0]];
+    e.vel = [0, 0, 0];
+    glow(e.pos);
+    this.hooks.sound?.("hypno", e.pos);
+    this.hooks.say("Professor Tick-Tock turned back time! He can only do that once.");
+  }
+  // Baron Bolt takes redstone, or iron if you have none: up to three.
+  drain(e) {
+    e.rush = 0; // he got what he came for
+    const key = this.count(DUST) > 0 ? DUST : "iron";
+    if (this.practice || e.loot?.length >= 3 || this.count(key) < 1) return;
+    this.items[key]--;
+    (e.loot ??= []).push(key);
+    this.hooks.say(`"MINE!" Baron Bolt stole 1 ${ITEMS[key]}. Beat him to get it back!`);
+  }
+
   // Where the head that a Pentadrake is using has its mouth
   mouth(e) {
+    if (e.kind === BARON) return [e.pos[0] + Math.cos(e.yaw) * 0.47 - Math.sin(e.yaw) * 0.9, e.pos[1] + 1.45, e.pos[2] - Math.sin(e.yaw) * 0.47 - Math.cos(e.yaw) * 0.9]; // his hand
     const side = (e.head - 2) * 0.6, high = 2.5 - Math.abs(e.head - 2) * 0.27, sin = Math.sin(e.yaw), cos = Math.cos(e.yaw);
     return [e.pos[0] + cos * side - sin * 1.3, e.pos[1] + high, e.pos[2] - sin * side - cos * 1.3];
   }
@@ -1007,8 +1083,8 @@ export class Survival {
     } else {
       this.hooks.beam?.(from, charge.at);
       if (Math.hypot(player.pos[0] - charge.at[0], player.pos[2] - charge.at[2]) < 0.9 && Math.abs(player.pos[1] + 0.9 - charge.at[1]) < 1.6) {
-        this.pelted({ kind: { by: "Pentadrake" }, harm: 2 });
-        if (!this.practice && this.health > 0) this.hooks.say("ZAP! Lightning! Keep moving when its mouth sparks.");
+        this.pelted({ kind: { by: FOES[e.kind] }, harm: 2 });
+        if (!this.practice && this.health > 0) this.hooks.say(`ZAP! Lightning! Keep moving when ${e.kind === BARON ? "his hand" : "its mouth"} sparks.`);
       }
     }
     this.hooks.sound?.("zap", e.pos);
@@ -1023,8 +1099,10 @@ export class Survival {
     e.bite = Math.max(0, e.bite - dt);
     e.sees = clear && length < 13;
     if (e.charge) this.lightning(e, dt);
+    if (e.kind === TICK || e.kind === BARON) this.villain(e, prey, length, clear, dt);
     if (moves === "swim") return;
-    if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > (throws[0] === "breath" ? 0 : 2.5)) {
+    const far = throws?.[0] === "breath" || e.kind === TICK || e.kind === BARON && !(e.rush > 0);
+    if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > (far ? 0 : 2.5)) {
       e.reload = throws[2] + Math.random();
       e.throwing = 0.6;
       if (throws[0] === "thorns") {
@@ -1032,6 +1110,12 @@ export class Survival {
         while (y > 1 && !world.solid(Math.floor(player.pos[0]), y - 1, Math.floor(player.pos[2])) && player.pos[1] - y < 5) y--;
         this.thorns.push({ pos: [player.pos[0], y, player.pos[2]], yaw: Math.random() * 6, age: 0, wait: 0 });
         this.hooks.sound?.("zap", e.pos);
+      } else if (throws[0] === "bolt") {
+        if (e.shield > 0) e.reload = 0.5;
+        else {
+          e.charge = { left: 0.8, at: null };
+          this.hooks.sound?.("fuse", e.pos);
+        }
       } else if (throws[0] === "breath") { // a different head each time
         e.head = ((e.head ?? Math.floor(Math.random() * 5)) + 1) % 5;
         const from = this.mouth(e);
@@ -1055,7 +1139,7 @@ export class Survival {
     }
     const reach = e.kind === CHAMELEON ? 3.8 : Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
     e.close = clear && length < reach && e.kind !== CLOUD; // clouds only use lightning
-    if (throws?.[0] === "breath" && prey === player && clear && length >= reach && length < 6) { // stays back and uses its breath
+    if (far && prey === player && clear && length >= reach && length < 6) { // stays back and uses its powers
       e.close = true;
       e.dig = null;
       e.stuck = 0;
@@ -1069,6 +1153,7 @@ export class Survival {
         if (prey === player && this.hooks.shield?.()) return;
         if (prey === player) {
           if (e.kind === PIRATE) this.rob(e);
+          if (e.kind === BARON) this.drain(e);
           if (e.kind === TWISTER && !this.practice) { // up you go!
             this.throwPlayer(e, 7, 14);
             this.hooks.sound?.("whoosh", e.pos);

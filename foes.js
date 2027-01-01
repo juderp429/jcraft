@@ -270,6 +270,65 @@ export function hornet() {
   } });
 }
 
+// The two villains from the superhero figurines
+const walker = (suit, boot, w) => both(i => [joint(i * w, 0.78, 0, [B(0.22, 0.62, 0.26, suit, i * w, 0.46, 0), B(0.25, 0.2, 0.36, boot, i * w, 0.1, -0.04)])]);
+// Professor Tick-Tock: a top hat, a cape and a clock on his chest. He holds up a pocket watch to slow you down.
+export function tickTock() {
+  const suit = 0x4a3a2a, brass = 0xd8a030, purple = 0x6a2a7a, skin = 0xe0b088, white = 0xf4f0e8, black = 0x2a2420, time = 0xc070ff;
+  const legs = walker(suit, black, 0.15);
+  const sleeve = i => [B(0.19, 0.56, 0.22, suit, i * 0.39, 1.16, 0), B(0.22, 0.1, 0.25, brass, i * 0.39, 0.92, 0), B(0.16, 0.15, 0.18, white, i * 0.39, 0.81, 0)];
+  const cane = joint(-0.39, 1.4, 0, [...sleeve(-1), B(0.06, 0.06, 1.05, black, -0.39, 0.78, -0.32), B(0.16, 0.16, 0.16, brass, -0.39, 0.78, -0.86)]);
+  const hands = [0.14, 0.1].map(h => { const g = new THREE.Group(); g.position.set(0.39, 0.5, -0.1); g.add(B(0.025, h, 0.02, black, 0, h / 2, 0)); return g; });
+  const shine = lit(0.34, 0.34, 0.04, time, 0.39, 0.5, -0.045);
+  const dial = joint(0.39, 0.76, -0.05, [B(0.03, 0.16, 0.03, brass, 0.39, 0.72, -0.05), shine, B(0.3, 0.3, 0.07, brass, 0.39, 0.5, -0.05), lit(0.23, 0.23, 0.03, 0xfff8e0, 0.39, 0.5, -0.085), ...hands]); // hangs from his hand
+  const watch = joint(0.39, 1.4, 0, [...sleeve(1), dial]);
+  const gear = (x, y, z, size, color) => { const g = new THREE.Group(); g.position.set(x, y, z); g.add(...[0, 1, 2, 3].map(k => tilt(B(size, size * 0.24, 0.06, color, 0, 0, 0), 0, 0, k * Math.PI / 4)), B(size * 0.5, size * 0.5, 0.08, color, 0, 0, 0), B(size * 0.2, size * 0.2, 0.1, black, 0, 0, 0)); return g; };
+  const gears = [gear(-0.3, 1.72, 0.3, 0.56, brass), gear(0.27, 1.6, 0.32, 0.42, 0xa86828), gear(0.02, 1.2, 0.34, 0.5, 0x8a929c)];
+  const face = [0.15, 0.1].map(h => { const g = new THREE.Group(); g.position.set(0, 1.2, -0.215); g.add(B(0.025, h, 0.02, black, 0, h / 2, 0)); return g; });
+  const head = joint(0, 1.45, 0, [B(0.36, 0.36, 0.36, skin, 0, 1.64, 0), B(0.39, 0.13, 0.39, purple, 0, 1.68, 0), ...both(i => [lit(0.12, 0.1, 0.03, 0xffe060, i * 0.09, 1.68, -0.2), tilt(B(0.16, 0.04, 0.05, white, i * 0.1, 1.77, -0.2), 0, 0, i * 0.5), tilt(B(0.19, 0.06, 0.06, white, i * 0.1, 1.55, -0.2), 0, 0, i * 0.35), B(0.08, 0.2, 0.3, white, i * 0.21, 1.62, 0.04)]), B(0.07, 0.1, 0.07, 0xd09a70, 0, 1.62, -0.21), B(0.12, 0.04, 0.03, 0x501018, 0, 1.5, -0.185),
+    B(0.62, 0.05, 0.62, black, 0, 1.84, 0), B(0.4, 0.4, 0.4, black, 0, 2.04, 0), B(0.42, 0.08, 0.42, purple, 0, 1.9, 0), B(0.12, 0.12, 0.03, brass, 0.1, 1.92, -0.22)]);
+  const cape = joint(0, 1.45, 0.17, [B(0.66, 0.95, 0.05, purple, 0, 0.98, 0.2), B(0.6, 0.06, 0.06, brass, 0, 0.5, 0.2)]);
+  return group([...legs, cane, watch, head, cape, ...gears, ...face, B(0.5, 0.64, 0.32, suit, 0, 1.12, 0), B(0.52, 0.09, 0.34, brass, 0, 0.82, 0), B(0.3, 0.3, 0.04, brass, 0, 1.2, -0.17), B(0.24, 0.24, 0.03, 0xf8f4e4, 0, 1.2, -0.19), B(0.4, 0.1, 0.36, purple, 0, 1.44, 0)], { animate(e, t) {
+    const step = Math.sin(e.walked) * 0.6, magic = e.watch > 0;
+    legs[0].rotation.x = step; legs[1].rotation.x = -step;
+    cane.rotation.x = e.throwing > 0 || e.bite > 0.7 ? 1.9 : -step * 0.6;
+    watch.rotation.x = magic ? 1.75 : step * 0.5;
+    dial.rotation.set(-watch.rotation.x, 0, magic ? Math.sin(t * 5) * 0.4 : 0);
+    shine.scale.setScalar(magic ? 1.5 + Math.sin(t * 16) * 0.3 : 0.9);
+    hands.forEach((h, i) => { h.rotation.z = -t * (magic ? 14 : 1) / (i * 6 + 1); });
+    face.forEach((h, i) => { h.rotation.z = -Math.floor(t * 2) * 0.5 / (i * 5 + 1); });
+    gears.forEach((g, i) => { g.rotation.z = (i % 2 ? -1 : 1) * t * (magic ? 7 : 1.6); });
+    cape.rotation.x = -0.12 - Math.abs(step) * 0.35 - Math.sin(t * 2) * 0.05;
+    head.rotation.z = Math.sin(t * 1.6) * 0.06;
+  } });
+}
+// Baron Bolt: a mad machine man with coils on his shoulders. He zaps, steals batteries and hides in an electric shield.
+export function baronBolt() {
+  const suit = 0x23262e, lime = 0x9cf02a, skin = 0x9ab8a0, steel = 0xc8ccd2, dark = 0x14161c;
+  const legs = walker(suit, lime, 0.18), arms = both(i => [joint(i * 0.47, 1.42, 0, [B(0.24, 0.5, 0.26, suit, i * 0.47, 1.2, 0), B(0.3, 0.34, 0.32, steel, i * 0.47, 0.9, 0), lit(0.32, 0.06, 0.34, lime, i * 0.47, 0.98, 0), lit(0.32, 0.06, 0.34, lime, i * 0.47, 0.84, 0), B(0.2, 0.14, 0.22, dark, i * 0.47, 0.68, 0), ...[-0.07, 0.07].map(x => lit(0.05, 0.12, 0.05, 0xe8ffb0, i * 0.47 + x, 0.58, 0))])]);
+  const coils = both(i => [B(0.1, 0.34, 0.1, steel, i * 0.36, 1.66, 0.06), ...[1.56, 1.66, 1.76].map((y, k) => B(0.24 - k * 0.04, 0.045, 0.24 - k * 0.04, 0xd08030, i * 0.36, y, 0.06)), lit(0.15, 0.15, 0.15, 0xe8ffb0, i * 0.36, 1.88, 0.06)]);
+  const arcs = [0, 1, 2, 3, 4].map(k => lit(0.17, 0.035, 0.035, 0xfff8a0, -0.28 + k * 0.14, 1.95, 0.06));
+  const head = joint(0, 1.5, 0, [B(0.38, 0.4, 0.38, skin, 0, 1.68, 0), B(0.41, 0.15, 0.41, suit, 0, 1.72, 0), ...both(i => [tilt(lit(0.13, 0.08, 0.03, 0xff3030, i * 0.1, 1.72, -0.21), 0, 0, i * 0.3), B(0.12, 0.09, 0.09, steel, i * 0.24, 1.56, 0.02), B(0.05, 0.14, 0.14, steel, i * 0.31, 1.56, 0.02)]), B(0.26, 0.09, 0.03, 0x1a1014, 0, 1.55, -0.19), ...[-0.08, 0, 0.08].map(x => B(0.05, 0.05, 0.03, 0xffffff, x, 1.56, -0.2)),
+    ...[[-0.14, 0.2], [-0.04, 0.3], [0.07, 0.3], [0.17, 0.2]].map(([z, h]) => lit(0.1, h, 0.09, lime, 0, 1.88 + h / 2, z))]);
+  const cape = joint(0, 1.48, 0.2, [B(0.78, 1.02, 0.05, lime, 0, 0.98, 0.24), B(0.66, 0.9, 0.05, 0x6ab010, 0, 1, 0.21)]);
+  const pack = [0, 1, 2].map(k => lit(0.2, 0.08, 0.03, k ? lime : 0xff4040, 0, 1.3 - k * 0.12, -0.215));
+  const bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false }));
+  const net = new THREE.Mesh(new THREE.IcosahedronGeometry(1.27, 1), new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.8 }));
+  for (const [part, color] of [[bubble, lime], [net, 0xe8ffb0]]) { part.position.y = 1.08; part.userData = { color: new THREE.Color(color), glow: true }; }
+  return group([...legs, ...arms, ...coils, ...arcs, head, cape, ...pack, bubble, net, B(0.64, 0.66, 0.38, suit, 0, 1.14, 0), B(0.66, 0.1, 0.4, lime, 0, 0.82, 0), B(0.3, 0.44, 0.04, dark, 0, 1.18, -0.195), B(0.12, 0.06, 0.03, steel, 0, 1.42, -0.2)], { animate(e, t) {
+    const step = Math.sin(e.walked) * 0.55, zaps = e.charge || e.throwing > 0, safe = e.shield > 0;
+    legs[0].rotation.x = step; legs[1].rotation.x = -step;
+    arms[0].rotation.x = safe ? 2.6 : e.bite > 0.7 ? 1.4 : -step;
+    arms[1].rotation.x = safe ? 2.6 : zaps ? 1.6 + Math.sin(t * 40) * 0.04 : e.bite > 0.7 ? 1.4 : step;
+    arcs.forEach((arc, i) => { arc.position.y = 1.9 + Math.sin(Math.floor(t * 18) * 2.3 + i * 1.9) * 0.1; arc.rotation.z = Math.sin(Math.floor(t * 18) * 1.7 + i * 2.6) * 0.9; arc.visible = zaps || safe || Math.floor(t * 9) % 4 < 2; });
+    pack.forEach((part, k) => { part.visible = zaps || Math.floor(t * 3) % 4 !== k; });
+    bubble.visible = net.visible = safe;
+    net.rotation.set(t, t * 1.4, 0);
+    bubble.scale.setScalar(1 + Math.sin(t * 12) * 0.02);
+    cape.rotation.x = -0.12 - Math.abs(step) * 0.35 - Math.sin(t * 2) * 0.05;
+  } });
+}
+
 // The Poison Piranha: a big-jawed fish that spits poison under water
 export function piranha() {
   const all = new THREE.Group(), scale = 0x2a5a3a, dark = 0x16301f, belly = 0xc03828, toxic = 0x9aff30, purple = 0x7a30b0, bone = 0xfff8e0;

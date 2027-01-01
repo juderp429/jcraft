@@ -3,6 +3,8 @@
 // Saved worlds store the numbers of these blocks, so keep the order. `hidden` ones are the same thing switched on or off,
 // `off` counts back to the block you get when you pick one up. `cost` is the Survival recipe.
 
+import { shift } from "./shapes.js";
+
 const PLAIN = 14; // a white tile, ready to be painted
 const at = (x0, y0, z0, x1, y1, z1, color, glows = false) => [x0, y0, z0, x1, y1, z1, PLAIN, color, glows];
 const STONE = 0x9a9ea4, WOOD = 0x9a6a3a, IRON = 0xc8ccd2, DARK = 0x33363c, OFF = 0x6a1410, ON = 0xff3a22;
@@ -77,7 +79,7 @@ const figure = ({ suit, trim, skin = 0xe0b088, boots = trim, cape, hair, mask, w
   return [...boxes, ...more].map(b => (small ? [...b.slice(0, 6).map((v, i) => (i % 3 === 1 ? v * k : 8 + (v - 8) * k)), ...b.slice(6)] : b));
 };
 const GOLD = 0xf2c23a;
-const hero = (name, says, looks) => ({ name: `Figurine: ${name}`, hero: name, says, use: "Superhero figurine. Press T to hear them", thin: true, cost: { iron: 1, 7: 2 }, shape: figure(looks) });
+const hero = (name, says, looks) => ({ name: `Figurine: ${name}`, hero: name, says, use: "Superhero figurine. Press T to hear them", thin: true, mini: true, cost: { iron: 1, 7: 2 }, shape: shift(figure(looks), 0, 0, 0, 0.45), look: figure(looks) }); // little, but big in the inventory
 export const HEROES = [
   hero("Captain Comet", "Faster than a falling star!", { suit: 0x1f3f8f, trim: 0xff8a2a, cape: 0xff8a2a, hair: 0x5a3a20, mask: 0xff8a2a, more: [at(7.3, 18, 6, 8.7, 20, 7.4, GOLD, true)] }),
   hero("Thunder Queen", "Did somebody order a storm?", { suit: 0x5a2a8a, trim: GOLD, cape: 0x2a1650, skin: 0x7a4a30, hair: 0xf4f0ff, more: [at(13, 8, 5, 14, 17, 6, GOLD, true), at(14, 15, 5, 15.4, 16.4, 6, GOLD, true), at(5.6, 18.2, 5.6, 10.4, 19.4, 6.4, GOLD)] }),
