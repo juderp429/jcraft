@@ -134,14 +134,45 @@ function bat() {
   } });
 }
 
-function dragon() {
-  const all = new THREE.Group(), red = 0xb8321e, dark = 0x7a1c14, gold = 0xffb838, fire = 0xff7a18, bone = 0xf0e0c0;
+// One kind of dragon for each head of the Pentadrake. Colours: skin, dark skin, belly and spikes, wings, mouth, eyes
+const BREEDS = {
+  ember: [0xb8321e, 0x7a1c14, 0xffb838, 0xff7a18, 0xffd040, 0xfff060],
+  toxic: [0x4a9a28, 0x28581a, 0xc8d860, 0x7ac838, 0xb8ff40, 0xf0ff60],
+  frost: [0x7ac0e4, 0x3f7cae, 0xf0fbff, 0xb0e8fa, 0xe0ffff, 0xffffff],
+  thunder: [0x3c4256, 0x1f2332, 0xf8d820, 0xf0c818, 0xffffa0, 0xfff060],
+  venom: [0x7a34b0, 0x431a68, 0xe090f0, 0xb050d8, 0xff60f0, 0xff80ff],
+};
+// What only that kind has. Returns the parts, and a function that moves them.
+const EXTRAS = {
+  ember: () => [[]],
+  toxic: () => { // bubbling lumps, a horn on its nose, and drips
+    const lumps = [[-0.2, 0.98, -0.1], [0.22, 0.96, 0.12], [-0.17, 0.97, 0.34], [0.19, 1.43, -0.5], [-0.24, 0.8, 0.02]].map(([x, y, z], i) => lit(0.15 - i % 2 * 0.03, 0.13, 0.15, 0xb8ff40, x, y, z)), drips = [0, 1, 2, 3].map(() => lit(0.06, 0.11, 0.06, 0x9aff30, 0, 0, 0));
+    return [[...lumps, ...drips, tilt(B(0.1, 0.3, 0.1, 0xf0e0c0, 0, 1.38, -1.0), -0.4)], (e, t) => {
+      lumps.forEach((lump, i) => lump.scale.setScalar(1 + Math.sin(t * 4 + i * 1.7) * 0.25));
+      drips.forEach((drip, i) => { const f = (t * 0.9 + i * 0.27) % 1; drip.position.set([0.1, -0.12, 0.5, -0.5][i], (i < 2 ? 0.95 : 0.9) - f * f * 0.9, i < 2 ? -1 : 0.3); drip.scale.setScalar(1 - f * 0.6); });
+    }];
+  },
+  frost: () => { // ice spikes, and snow around it
+    const spikes = [-0.28, -0.04, 0.2, 0.44].flatMap((z, k) => [-1, 0, 1].map(x => tilt(lit(0.1, 0.44 - Math.abs(x) * 0.14 - k * 0.03, 0.1, x ? 0xa8ecff : 0xe8ffff, x * 0.16, 1.1 - Math.abs(x) * 0.08, z), 0.35, 0, x * -0.45))), snow = Array.from({ length: 9 }, () => lit(0.055, 0.055, 0.055, 0xffffff, 0, 0, 0));
+    return [[...spikes, ...both(i => [tilt(lit(0.09, 0.34, 0.09, 0xc8f6ff, i * 0.06, 1.55, -0.5), 0.3, 0, i * -0.2), B(0.04, 0.2, 0.04, 0xe8ffff, i * 0.07, 0.86, -1.0)]), ...snow], (e, t) => snow.forEach((flake, i) => { const a = t * 0.8 + i * 0.7, far = 0.9 + (i % 3) * 0.25; flake.position.set(Math.cos(a) * far, 1.4 - (t * 0.35 + i * 0.23) % 1.4, Math.sin(a) * far); flake.rotation.set(a, a, 0); })];
+  },
+  thunder: () => { // zigzag horns and crackling sparks
+    const arcs = Array.from({ length: 7 }, () => lit(0.28, 0.035, 0.035, 0xffff90, 0, 0, 0)), zig = i => [[0.2, 1.52, -0.42, 0.5], [0.16, 1.7, -0.36, -0.7], [0.25, 1.87, -0.3, 0.5]].map(([x, y, z, a]) => tilt(lit(0.07, 0.25, 0.07, 0xffe23a, i * x, y, z), 0.3, 0, i * -a));
+    return [[...arcs, ...both(zig), ...[-0.25, 0.02, 0.28].map(z => lit(0.58, 0.07, 0.07, 0xffe23a, 0, 0.78, z))], (e, t) => arcs.forEach((arc, i) => { const k = Math.floor(t * 16) + i * 7, r = n => Math.sin(k * 12.9 + n * 78.2) * 0.5; arc.position.set(r(1) * 1.9, 0.9 + r(2) * 0.9, r(3) * 1.5); arc.rotation.set(r(4) * 6, r(5) * 6, r(6) * 6); arc.visible = e.charge || e.throwing > 0 || (k + i) % 3 === 0; })];
+  },
+  venom: () => { // a hood like a cobra, long fangs and a sting
+    const hood = both(i => [joint(i * 0.18, 1.2, -0.38, [tilt(B(0.4, 0.66, 0.07, 0x7a34b0, i * 0.36, 1.28, -0.36), 0, i * -0.25, i * -0.25), tilt(lit(0.13, 0.2, 0.05, 0xff60f0, i * 0.37, 1.32, -0.41), 0, i * -0.25, i * -0.25)])]), sting = joint(0, 0.7, 1.55, [B(0.2, 0.22, 0.24, 0x431a68, 0, 0.84, 1.6), tilt(B(0.15, 0.3, 0.15, 0x7a34b0, 0, 1.06, 1.56), -0.4), tilt(lit(0.09, 0.3, 0.09, 0xff60f0, 0, 1.24, 1.38), -1)]);
+    return [[...hood, sting, ...both(i => [tilt(B(0.06, 0.28, 0.06, 0xfff8f0, i * 0.11, 0.98, -1.05), -0.1), lit(0.045, 0.07, 0.045, 0xff60f0, i * 0.11, 0.82, -1.04)])], (e, t) => { const open = e.throwing > 0 || e.dash > 0 ? 1.25 : 0.85 + Math.sin(t * 2) * 0.08; hood.forEach(h => h.scale.set(open, open, 1)); sting.rotation.x = Math.sin(t * 3) * 0.2; }];
+  },
+};
+const dragon = (breed = "ember") => () => {
+  const all = new THREE.Group(), [red, dark, gold, fire, hot, glare] = BREEDS[breed], bone = 0xf0e0c0, [extra, move] = EXTRAS[breed]();
   const wings = both(i => [joint(i * 0.26, 0.95, 0.1, [tilt(B(1.15, 0.05, 0.75, fire, i * 0.82, 1.02, 0.22), 0, i * -0.15, 0), B(1.2, 0.1, 0.1, dark, i * 0.82, 1.05, -0.16), ...[0.6, 0.95, 1.3].map(x => B(0.06, 0.08, 0.7, dark, i * x, 1.05, 0.2)), B(0.08, 0.1, 0.24, bone, i * 1.42, 1.05, -0.28)])]);
   const jaw = joint(0, 1.05, -0.72, [B(0.32, 0.09, 0.42, dark, 0, 0.99, -0.92), ...both(i => [B(0.05, 0.09, 0.05, bone, i * 0.12, 1.07, -1.08)])]);
-  const mouth = lit(0.22, 0.12, 0.3, 0xffd040, 0, 1.08, -0.92);
-  const tail = [0, 1, 2, 3].map(i => joint(0, 0.62, 0.5 + i * 0.26, [B(0.34 - i * 0.07, 0.3 - i * 0.055, 0.3, i % 2 ? dark : red, 0, 0.62, 0.6 + i * 0.26), B(0.08, 0.12, 0.12, gold, 0, 0.8 - i * 0.03, 0.6 + i * 0.26), ...(i === 3 ? [lit(0.22, 0.26, 0.22, fire, 0, 0.64, 1.6), lit(0.12, 0.2, 0.12, 0xffe060, 0, 0.82, 1.6)] : [])]));
-  all.add(...wings, jaw, mouth, ...tail, B(0.56, 0.56, 0.8, red, 0, 0.68, 0.1), B(0.4, 0.1, 0.74, gold, 0, 0.4, 0.1), tilt(B(0.3, 0.44, 0.3, red, 0, 0.98, -0.34), 0.4), B(0.44, 0.36, 0.42, red, 0, 1.24, -0.56), B(0.34, 0.18, 0.4, red, 0, 1.2, -0.88), ...[-0.2, 0.08, 0.34].map(z => B(0.09, 0.2, 0.16, gold, 0, 1.04, z)),
-    ...both(i => [tilt(B(0.08, 0.36, 0.08, bone, i * 0.16, 1.52, -0.4), 0.5, 0, i * -0.25), lit(0.04, 0.1, 0.12, 0xfff060, i * 0.23, 1.31, -0.66), lit(0.05, 0.05, 0.03, fire, i * 0.09, 1.25, -1.09), B(0.05, 0.1, 0.05, bone, i * 0.12, 1.1, -1.04), B(0.15, 0.3, 0.17, dark, i * 0.2, 0.28, 0.3), B(0.17, 0.08, 0.24, bone, i * 0.2, 0.11, 0.24), B(0.11, 0.24, 0.12, dark, i * 0.22, 0.34, -0.2)]));
+  const mouth = lit(0.22, 0.12, 0.3, hot, 0, 1.08, -0.92);
+  const tail = [0, 1, 2, 3].map(i => joint(0, 0.62, 0.5 + i * 0.26, [B(0.34 - i * 0.07, 0.3 - i * 0.055, 0.3, i % 2 ? dark : red, 0, 0.62, 0.6 + i * 0.26), B(0.08, 0.12, 0.12, gold, 0, 0.8 - i * 0.03, 0.6 + i * 0.26), ...(i === 3 && breed !== "venom" ? [lit(0.22, 0.26, 0.22, fire, 0, 0.64, 1.6), lit(0.12, 0.2, 0.12, hot, 0, 0.82, 1.6)] : [])]));
+  all.add(...extra, ...wings, jaw, mouth, ...tail, B(0.56, 0.56, 0.8, red, 0, 0.68, 0.1), B(0.4, 0.1, 0.74, gold, 0, 0.4, 0.1), tilt(B(0.3, 0.44, 0.3, red, 0, 0.98, -0.34), 0.4), B(0.44, 0.36, 0.42, red, 0, 1.24, -0.56), B(0.34, 0.18, 0.4, red, 0, 1.2, -0.88), ...[-0.2, 0.08, 0.34].map(z => B(0.09, 0.2, 0.16, gold, 0, 1.04, z)),
+    ...both(i => [tilt(B(0.08, 0.36, 0.08, bone, i * 0.16, 1.52, -0.4), 0.5, 0, i * -0.25), lit(0.04, 0.1, 0.12, glare, i * 0.23, 1.31, -0.66), lit(0.05, 0.05, 0.03, fire, i * 0.09, 1.25, -1.09), B(0.05, 0.1, 0.05, bone, i * 0.12, 1.1, -1.04), B(0.15, 0.3, 0.17, dark, i * 0.2, 0.28, 0.3), B(0.17, 0.08, 0.24, bone, i * 0.2, 0.11, 0.24), B(0.11, 0.24, 0.12, dark, i * 0.22, 0.34, -0.2)]));
   return group([all], { animate(e, t) {
     const beat = Math.sin(t * 7 + e.phase);
     all.position.y = -beat * 0.08;
@@ -149,8 +180,9 @@ function dragon() {
     mouth.visible = e.throwing > 0 || e.dash > 0;
     jaw.rotation.x = mouth.visible ? -0.5 : 0;
     tail.forEach((part, i) => { part.position.x = Math.sin(t * 3 - i * 0.7) * 0.06 * (i + 1); });
+    move?.(e, t);
   } });
-}
+};
 
 function cloud() {
   const all = new THREE.Group(), gray = 0x5a6074, pale = 0x7e869c, dark = 0x3c4152, spark = 0xffe94a;
@@ -167,4 +199,5 @@ function cloud() {
   } });
 }
 
-export const SEA_SKY_FOES = [razorjaw, kraken, jelly, puffer, bat, dragon, cloud];
+export const SEA_SKY_FOES = [razorjaw, kraken, jelly, puffer, bat, dragon(), cloud];
+export const DRAGONS = ["toxic", "frost", "thunder", "venom"].map(dragon);

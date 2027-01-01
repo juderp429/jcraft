@@ -60,6 +60,8 @@ export const SHOTS = {
   nuke: { speed: 26, gravity: 9, damage: 12, boom: 6, nuke: true, trail: true, parts: [[0.26, 0.5, 0.26, GREEN, 0, 0, 0], [0.28, 0.08, 0.28, 0xf8d020, 0, 0.08, 0], [0.16, 0.14, 0.16, 0x5aff50, 0, 0.3, 0, true], [0.42, 0.14, 0.04, DARK, 0, -0.24, 0], [0.04, 0.14, 0.42, DARK, 0, -0.24, 0]], sound: "cannon" },
   firework: { speed: 15, gravity: -4, burst: true, fuse: 1.3, trail: true, parts: [[0.12, 0.4, 0.12, 0x4a6af0, 0, 0, 0], [0.13, 0.08, 0.13, 0xfff0a0, 0, 0.1, 0], [0.09, 0.12, 0.09, RED, 0, 0.25, 0]], sound: "whistle" },
 };
+// The Pentadrake's breaths belong to the smaller dragons as well
+for (const [name, from, by] of [["toxicbreath", "poisonspit", "Toxic Dragon"], ["frostbreath", "icebreath", "Frost Dragon"], ["venombreath", "venomspit", "Venom Dragon"]]) SHOTS[name] = { ...SHOTS[from], by };
 
 // ---------- What they look like in your hand ----------
 // Boxes [width, height, depth, x, y, z of the middle, colour, glows]. The hand is at 0, 0, 0 and the business end points up.

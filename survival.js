@@ -54,6 +54,11 @@ const FOE_KINDS = [
   // The villains. line is what they shout when they see you.
   { name: "Professor Tick-Tock", half: 0.35, tall: 2.1, strong: 1.3, fast: 0.9, throws: ["gear", 14, 2.8], line: "Your time is up! Mwahaha!" },
   { name: "Baron Bolt", half: 0.4, tall: 2, strong: 1.5, fast: 0.9, wait: 2, throws: ["bolt", 14, 4], line: "All your batteries are MINE!" },
+  // A dragon for each head of the Pentadrake. The Ember Dragon is the fire one. breath: what it shoots
+  { name: "Toxic Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly", breath: "toxicbreath" },
+  { name: "Frost Dragon", half: 0.45, tall: 1.5, strong: 1.3, fast: 0.9, moves: "fly", breath: "frostbreath" },
+  { name: "Thunder Dragon", half: 0.45, tall: 1.5, strong: 1.1, fast: 1.15, moves: "fly", breath: "lightning" },
+  { name: "Venom Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly", breath: "venombreath" },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
@@ -63,6 +68,7 @@ const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON =
 const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
 const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
 const TURBO = { rev: 0.7, go: 1.9, dizzy: 1.7, speed: 13, harm: 2 }; // seconds getting ready, spinning and dizzy
+const BREATHES = kind => (kind === DRAGON ? "ember" : FOE_KINDS[kind].breath);
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
 const DIGGABLE = [SAND, RED_ROCK];
@@ -787,12 +793,15 @@ export class Survival {
         e.shots = (e.shots ?? 0) + 1;
         e.reload = 3.6 + Math.random();
         e.scream = SCREAM.wait;
-      } else if (e.kind === DRAGON && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
+      } else if (BREATHES(e.kind) && prey === this.player && (e.shots ?? 0) < 2) { // two fireballs, then a dive
         const from = [e.pos[0], e.pos[1] + 1.1, e.pos[2]], ray = [dx, dy, dz], length = Math.hypot(...ray) || 1, dir = ray.map(v => v / length);
         e.shots = (e.shots ?? 0) + 1;
         e.reload = 2.2 + Math.random();
         e.throwing = 0.5;
-        this.hooks.shoot?.("ember", from.map((v, i) => v + dir[i] * 1.2), dir, length);
+        if (BREATHES(e.kind) === "lightning") {
+          e.charge = { left: 0.8, at: null };
+          this.hooks.sound?.("fuse", e.pos);
+        } else this.hooks.shoot?.(BREATHES(e.kind), from.map((v, i) => v + dir[i] * 1.2), dir, length);
       } else {
         e.shots = 0;
         e.dash = 1.8;
@@ -805,7 +814,7 @@ export class Survival {
       if (e.dash) { to = [dx / far, (dy + 0.6) / far, dz / far]; fast *= e.kind === BAT ? 2 : 1.9; if (e.close) e.dash = Math.min(e.dash, 0.25); }
       else if (!e.sees) to = [dx / flat, Math.max(-1, Math.min(1, flat < 1.2 ? dy : dy + 1.5)), dz / flat]; // on its way to you
       else {
-        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [EAGLE]: [7, 2.4], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind];
+        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [EAGLE]: [7, 2.4], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind] ?? [6.5, 2.6];
         const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === CLOUD ? 0 : e.kind === BAT ? 0.9 : 0.3;
         to = [dx / flat * out - dz / flat * round, Math.max(-1, Math.min(1, dy + high)), dz / flat * out + dx / flat * round];
         if (e.kind === CLOUD && e.swell > 0) to = [0, 0, 0];
@@ -1061,6 +1070,7 @@ export class Survival {
 
   // Where the head that a Pentadrake is using has its mouth
   mouth(e) {
+    if (BREATHES(e.kind)) return [e.pos[0] - Math.sin(e.yaw) * 1.1, e.pos[1] + 1.1, e.pos[2] - Math.cos(e.yaw) * 1.1];
     if (e.kind === BARON) return [e.pos[0] + Math.cos(e.yaw) * 0.47 - Math.sin(e.yaw) * 0.9, e.pos[1] + 1.45, e.pos[2] - Math.sin(e.yaw) * 0.47 - Math.cos(e.yaw) * 0.9]; // his hand
     const side = (e.head - 2) * 0.6, high = 2.5 - Math.abs(e.head - 2) * 0.27, sin = Math.sin(e.yaw), cos = Math.cos(e.yaw);
     return [e.pos[0] + cos * side - sin * 1.3, e.pos[1] + high, e.pos[2] - sin * side - cos * 1.3];

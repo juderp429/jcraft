@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in thirty-one kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-five kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -79,11 +79,11 @@ Five more live only in the sea, and come when you're in the water:
 - **Spike Puffer**: swells up, then shoots out its spikes. Swim away, or hit it to let the air out.
 - **Poison Piranha**: a fast fish with huge teeth. It spits poison that hurts a little every second, then darts in to bite.
 
-And four fly:
+And eight fly:
 
 - **Screech Eagle**: screams rings of sound that hurt and push you back, then dives at you. Hide behind something, or hit it while it breathes in.
 - **Doom Bat**: circles above you, then swoops down to bite.
-- **Ember Dragon**: spits fireballs, then dives at you.
+- **Ember Dragon**: spits fireballs, then dives at you. It has four cousins, one for each of the other heads of the Pentadrake: the **Toxic Dragon** (poison), **Frost Dragon** (ice), **Thunder Dragon** (lightning) and **Venom Dragon** (venom).
 - **Thunder Cloud**: floats over your head. When the ground sparkles, step away before the lightning.
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
