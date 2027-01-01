@@ -16,7 +16,7 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
-import { Survival, Practice, GROUPS, FOES, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
+import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT, INVASIVE, MADE_UP, madeUp, anyNumber } from "./animals.js";
@@ -982,6 +982,7 @@ function useMore(block) {
     return true;
   }
   if (b.does === "drill") { drill(cell); return true; }
+  if (b.does === "boss") { ringBell(cell); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);
     puff([middle[0], cell[1] + 1.2, middle[2]], b.pops, 6, 1.2, 0.06, 0.8);
@@ -1072,6 +1073,36 @@ function useMore(block) {
     say(oneOf(b.says));
   }
   return true;
+}
+
+// ---------- The final boss ----------
+let rung = -Infinity; // when the bell was rung, because you have to ring it twice
+function ringBell([x, y, z]) {
+  if (cabin) return say("Not in here! Doomzolt is much too big.");
+  if (army.boss) return say("Doomzolt is already here!");
+  sound("bell", [x, y, z]);
+  if (performance.now() - rung > 9000) {
+    rung = performance.now();
+    return say(survival ? "DONG! This calls the FINAL BOSS. Got good weapons and food? Ring it again if you're ready!" : "DONG! Ring it again to call the final boss. He can't hurt you in Creative.");
+  }
+  rung = -Infinity;
+  const far = Math.hypot(look.x, look.z) || 1, a = Math.floor(player.pos[0] + look.x / far * 13), c = Math.floor(player.pos[2] + look.z / far * 13);
+  let up = Math.floor(player.pos[1]) + 6;
+  while (up > player.pos[1] - 8 && !world.solid(a, up - 1, c)) up--;
+  army.arrive([a + 0.5, up + 0.01, c + 0.5], DOOMZOLT, true);
+  effects.puff([a + 0.5, up + 0.5, c + 0.5], 0x8a5ae0, 60, 6, 0.4, 1.6);
+}
+function winGame(boss) {
+  const here = world, [x, y, z] = boss.pos;
+  sound("cheer", player.pos);
+  sound("boom", boss.pos);
+  effects.puff([x, y + 2.5, z], 0xffd84a, 90, 9, 0.25, 2, true);
+  effects.puff([x, y + 2.5, z], 0x8a5ae0, 60, 7, 0.4, 1.6);
+  say("YOU BEAT DOOMZOLT!!!");
+  for (let i = 0; i < 9; i++) setTimeout(() => { if (world === here) battle.fire("firework", [x + Math.random() * 12 - 6, y + 1, z + Math.random() * 12 - 6], [0, 1, 0]); }, i * 400);
+  $("win-text").textContent = survival ? `You beat Doomzolt on day ${survival.day}${mode === "deathcore" ? `, in Deathcore, with ${survival.lives} ${survival.lives === 1 ? "life" : "lives"} left! Wow` : ""}! You got the Doomzolt trophy and 30 iron. Press B to find the trophy.` : "That was great practice! In Survival he fights back. Can you beat him there too?";
+  saveNow();
+  setTimeout(() => { if (world === here && playing) { held = null; leaveTo("win"); } }, 4500);
 }
 
 // ---------- The dispenser and the drill ----------
@@ -1995,7 +2026,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030][enemy] })) };
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {
@@ -2092,6 +2123,13 @@ function say(text) {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function drawHud() {
+  const { boss } = army;
+  $("boss").hidden = !boss;
+  if (boss) {
+    $("boss-left").style.width = `${boss.health / boss.full * 100}%`;
+    $("boss").classList.toggle("tired", boss.tired > 0);
+    setText($("boss-name"), boss.tired > 0 ? "DOOMZOLT is tired: hit him!" : "DOOMZOLT");
+  }
   const near = riding() ? null : nearbyVehicle(), carrying = inHand();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
   if (near) prompt += `${hasCabin(near.kind) ? " · G go inside" : ""} · T storage`;
@@ -2646,10 +2684,12 @@ function playMovie(now) {
   filmed = now;
 }
 
-const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d);
+const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d), BOSS_SKY = new THREE.Color(0x3a1658);
+let gloom = 0; // the sky goes dark while the boss is here
 function drawSky() {
-  const day = survival ? survival.daylight : 1, light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
-  scene.background.copy(survival?.raid ? RAID_SKY : NIGHT_SKY).lerp(DAY_SKY, day);
+  gloom += ((army.boss ? 1 : 0) - gloom) * 0.03;
+  const day = (survival ? survival.daylight : 1) * (1 - gloom * 0.7), light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
+  scene.background.copy(survival?.raid ? RAID_SKY : NIGHT_SKY).lerp(DAY_SKY, day).lerp(BOSS_SKY, gloom * 0.75);
   const inside = world.get(...camera.position.toArray().map(Math.floor)), under = inside === WATER || inside === LAVA;
   if (inside === WATER) scene.background.set(0x2a6ea8).multiplyScalar(0.35 + 0.65 * day);
   if (inside === LAVA) scene.background.set(0xd8531a);
@@ -2669,7 +2709,7 @@ function saveNow() {
   if (over) return;
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page. If you have lots of worlds, there may be no room left.";
-  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
+  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
   return ok;
 }
 function save() { saveTimer ??= setTimeout(saveNow, 1000); }
@@ -2679,8 +2719,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveN
 // ---------- Modes ----------
 const ABOUT = {
   creative: "Build whatever you like, with unlimited blocks and no enemies.",
-  survival: "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands.",
-  deathcore: `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing.`,
+  survival: "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands. To win, craft a Boss bell and beat Doomzolt!",
+  deathcore: `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing. Beat Doomzolt, the final boss, to win!`,
 };
 let current = null; // the world from the list that's loaded, or null when there's only something to look at
 function loadWorld(entry) {
@@ -2717,7 +2757,7 @@ function loadWorld(entry) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, riding: () => !!riding(), ...foeHooks }, guards) : null;
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   $("say").textContent = "";
@@ -2755,7 +2795,7 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign"];
+const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign", "win"];
 let meant = false; // did this click start on a person or animal?
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
@@ -2800,7 +2840,7 @@ function chooseWorld(note = "") {
   $("world-list").replaceChildren(...listWorlds().map(entry => {
     const row = document.createElement("li"), enter = document.createElement("button"), remove = document.createElement("button"), name = document.createElement("b"), more = document.createElement("span");
     name.textContent = entry.name;
-    more.textContent = [entry.mode[0].toUpperCase() + entry.mode.slice(1), entry.day && `day ${entry.day}`, entry.lives && `${entry.lives} ${entry.lives === 1 ? "life" : "lives"} left`, whenPlayed(entry.played)].filter(Boolean).join(" · ");
+    more.textContent = [entry.mode[0].toUpperCase() + entry.mode.slice(1), entry.day && `day ${entry.day}`, entry.won && "👑 beat the boss", entry.lives && `${entry.lives} ${entry.lives === 1 ? "life" : "lives"} left`, whenPlayed(entry.played)].filter(Boolean).join(" · ");
     enter.className = "enter";
     enter.append(name, more);
     enter.addEventListener("click", () => enterWorld(entry));
@@ -2998,7 +3038,7 @@ function playMusic() {
   const loud = !musicOn || document.hidden || onTitle() ? 0 : tunePlaying() ? 0.08 : playing ? 0.55 : 0.2;
   music.volume.gain.setTargetAtTime(loud, music.context.currentTime, 0.25);
   if (!musicOn) return;
-  music.play(survival?.raid && survival.beaten < survival.raidSize ? "raid" : watching ? theater.mood : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
+  music.play(army.boss ? "boss" : survival?.raid && survival.beaten < survival.raidSize ? "raid" : watching ? theater.mood : waterAt(EYE) ? "sea" : driving && Math.abs(driving.speed) > 3 ? "drive" : world.landAt(player.pos[0], player.pos[2]) ? "ancient" : survival?.night ? "night" : "day");
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) music?.volume.gain.setValueAtTime(0, music.context.currentTime); });
 

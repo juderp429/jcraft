@@ -23,6 +23,10 @@
     #top { position: fixed; top: 12px; left: 16px; right: 16px; display: grid; justify-items: center; gap: 8px; text-align: center; pointer-events: none; }
     #when { padding: 4px 12px; background: #0008; border-radius: 6px; font-variant-numeric: tabular-nums; }
     #when.danger { background: #8c1f2be6; }
+    #boss { width: min(520px, 80vw); margin: 6px auto; text-align: center; font-weight: 700; text-shadow: 0 1px 3px #000; }
+    #boss-bar { height: 14px; margin-top: 4px; background: #000a; border: 2px solid #f0c030; border-radius: 8px; overflow: hidden; }
+    #boss-left { height: 100%; background: #c03070; }
+    #boss.tired #boss-left { background: #30d0a0; }
     #say { font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
     #prompt { padding: 4px 12px; background: #0008; border-radius: 6px; text-align: center; }
     #prompt:empty { display: none; }
@@ -109,7 +113,7 @@
   <div id="minebar" class="needs-survival"><div id="mining"></div></div>
   <div id="trance"></div>
   <div id="hurt"></div>
-  <div id="top"><div id="when" class="needs-survival"></div><div id="say" role="status"></div></div>
+  <div id="top"><div id="when" class="needs-survival"></div><div id="boss" hidden><div id="boss-name">DOOMZOLT</div><div id="boss-bar"><div id="boss-left"></div></div></div><div id="say" role="status"></div></div>
   <div id="hud"><div id="prompt"></div><div id="bars" class="needs-survival">
     <span>Health</span><div class="bar"><div id="health"></div></div><span>Food</span><div class="bar"><div id="food"></div></div>
   </div><div id="bag" class="needs-survival"></div><div id="name"></div><div id="hotbar"></div></div>
@@ -208,6 +212,12 @@
     <canvas id="game" width="372" height="260"></canvas>
     <p id="hint">Move with A and D or the arrow keys. Press Space to launch the ball.</p>
     <button class="play">Leave the machine</button>
+  </div></div>
+  <div id="win" class="screen" hidden><div class="panel">
+    <h2>👑 YOU WIN! 👑</h2>
+    <p id="win-text"></p>
+    <p>You can keep playing in this world. Ring the Boss bell any time for another fight!</p>
+    <button class="play">Keep playing</button>
   </div></div>
   <div id="dead" class="screen" hidden><div class="panel">
     <h2 id="dead-title">You died</h2>

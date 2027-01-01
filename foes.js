@@ -270,6 +270,37 @@ export function hornet() {
   } });
 }
 
+// The Pentadrake: a dragon with five heads. From left to right: poison, ice, fire, wind and venom
+export function pentadrake() {
+  const hide = 0x2c4a5a, dark = 0x1a2e3c, belly = 0xd8c890, gold = 0xe8b030, bone = 0xf0e8d8;
+  const colors = [[0x58b030, 0x2f6a1c, 0xb8ff40], [0x8ad8f0, 0x4a90b8, 0xe0ffff], [0xe04a20, 0x8a2414, 0xffd040], [0xd8e0e8, 0x98a8b8, 0xffffff], [0x8a3ac0, 0x4a1a70, 0xff60f0]];
+  const legs = [-0.42, 0.5].flatMap(z => both(i => [joint(i * 0.42, 0.75, z, [B(0.34, 0.5, 0.42, hide, i * 0.46, 0.62, z), B(0.28, 0.42, 0.3, dark, i * 0.48, 0.24, z), ...[-0.09, 0.09].map(x => B(0.1, 0.1, 0.24, bone, i * 0.48 + x, 0.05, z - 0.2))])]));
+  const wings = both(i => [joint(i * 0.4, 1.3, 0.15, [tilt(B(1.2, 0.1, 0.1, dark, i * 0.95, 1.6, 0.1), 0, 0, i * 0.5), ...[0, 1, 2].map(k => tilt(B(0.4, 0.9 - k * 0.16, 0.05, k % 2 ? 0x1f6a70 : 0x2a8a8a, i * (0.62 + k * 0.36), 1.2 + k * 0.22, 0.14), 0, 0, i * 0.16))])]);
+  const tail = joint(0, 0.85, 0.8, [0.46, 0.38, 0.3, 0.22, 0.15].map((w, k) => B(w, w, 0.34, k % 2 ? dark : hide, 0, 0.84 - k * 0.1, 0.95 + k * 0.3)).concat([0, 1, 2, 3].map(k => B(0.07, 0.18, 0.12, gold, 0, 1.12 - k * 0.13, 0.95 + k * 0.3)), [tilt(B(0.34, 0.08, 0.34, gold, 0, 0.42, 2.35), 0, 0.785)]));
+  const heads = colors.map(([main, deep, eye], k) => { // the middle one is the tallest
+    const from = (k - 2) * 0.2, x = (k - 2) * 0.62, y = 2.62 - Math.abs(k - 2) * 0.27, z = -0.95 + Math.abs(k - 2) * 0.07, at = f => [from + (x - from) * f, 1.05 + (y - 1.05) * f, -0.5 + (z + 0.5) * f ** 2];
+    const neck = [0.05, 0.25, 0.45, 0.65, 0.85].map((f, n) => { const [a, b, c] = at(f); return B(0.3 - n * 0.02, 0.42, 0.3 - n * 0.02, n % 2 ? deep : main, a, b, c); });
+    const jaw = joint(x, y - 0.06, z, [B(0.26, 0.07, 0.36, deep, x, y - 0.12, z - 0.24), ...[-0.08, 0.08].map(a => B(0.04, 0.08, 0.04, bone, x + a, y - 0.06, z - 0.38))]);
+    const mouth = lit(0.16, 0.1, 0.06, eye, x, y - 0.05, z - 0.3);
+    const head = joint(x, y, z + 0.1, [B(0.38, 0.28, 0.36, main, x, y + 0.06, z), B(0.28, 0.16, 0.28, main, x, y + 0.02, z - 0.28), ...both(i => [tilt(lit(0.09, 0.07, 0.04, eye, x + i * 0.11, y + 0.12, z - 0.19), 0, 0, i * 0.4), tilt(B(0.07, 0.26, 0.07, k === 2 ? gold : bone, x + i * 0.14, y + 0.3, z + 0.1), 0.5), B(0.04, 0.03, 0.04, dark, x + i * 0.07, y + 0.1, z - 0.42)]), B(0.06, 0.16, 0.26, deep, x, y + 0.25, z), jaw, mouth]);
+    const g = joint(from, 1.1, -0.45, [...neck, head]);
+    return Object.assign(g, { jaw, mouth, head });
+  });
+  const all = new THREE.Group();
+  all.add(...legs, ...wings, tail, ...heads, B(0.98, 0.72, 1.4, hide, 0, 0.98, 0.1), B(0.7, 0.14, 1.2, belly, 0, 0.6, 0.06), B(1.1, 0.5, 0.5, dark, 0, 1.08, -0.35), B(0.84, 0.44, 0.08, belly, 0, 0.92, -0.62), ...[-0.3, 0, 0.3, 0.6].map(z => tilt(B(0.1, 0.26, 0.16, gold, 0, 1.44, z), 0.3)));
+  return group([all], { animate(e, t) {
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45; });
+    wings.forEach((wing, i) => { wing.rotation.z = (i ? 1 : -1) * (0.15 + Math.sin(t * 2.4) * 0.18); });
+    tail.rotation.y = Math.sin(t * 1.5) * 0.35;
+    heads.forEach((neck, k) => {
+      const spits = e.throwing > 0 && e.head === k, bites = e.bite > 0.9;
+      neck.rotation.set(Math.sin(t * 1.9 + k * 1.3) * 0.07 + (spits || bites ? -0.25 : 0), 0, Math.sin(t * 1.4 + k * 1.7) * 0.06);
+      neck.jaw.rotation.x = spits || bites ? -0.7 : Math.min(0, Math.sin(t * 2 + k * 2)) * 0.2;
+      neck.mouth.visible = spits;
+    });
+  } });
+}
+
 export const NEW_FOES = [golem, slime, witch, pirate, eel, scorpion, spider, ghost];
 
 // The thorny vines that a Thorn Witch grows. They come up slowly, so there's time to step away.

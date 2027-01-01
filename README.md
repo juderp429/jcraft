@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in twenty-five kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in twenty-six kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -64,6 +64,9 @@ Survival enemies come in twenty-five kinds: Spark Zoltblocks (punk lizards crack
 - **Twister**: a small tornado that throws you into the air.
 - **Jack-o'-Boomer**: a pumpkin that stops next to you, swells up and goes boom. Run, or hit it to stop it. It doesn't break blocks.
 - **Hornet Queen**: flies, and calls up to three little hornets. Beat her and they all leave.
+- **Pentadrake**: a dragon with five heads. One shoots poison, one ice, one fire, one wind and one venom.
+
+**Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
 
 Four more live only in the sea, and come when you're in the water:
 
@@ -138,6 +141,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
 - `cabin.js`: the rooms inside vehicles
+- `boss.js`: Doomzolt, the final boss
 - `animals.js`: the list of animals, where they live and how they move
 - `creatures.js`: 3D shapes of the animals
 - `plants.js`: the list of plants and their shapes

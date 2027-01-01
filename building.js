@@ -233,5 +233,9 @@ shape(U, "Drill", [[1, 2, 6, 15, 13, 16], [6, 13, 9, 10, 15, 13], [0, 0, 7, 4, 3
 LIST.at(-1).shape.push(...[[4, 4, 4, 12, 12, 6], [5, 5, 2, 11, 11, 4], [6, 6, 0, 10, 10, 2], [7, 7, -2, 9, 9, 0]].map(b => [...b, tile("ripples"), 0xc4ccd4])); // the pointy end
 shape(U, "Blaster box", [[1, 2, 0, 15, 13, 11], [3, 13, 1, 13, 16, 10], [0, 0, 1, 4, 2, 11], [12, 0, 1, 16, 2, 11]], "polished", 0x5a8ad8, { 3: 6, iron: 3 }, { bag: 200, blasts: true, faces: true, use: "Press T to load it. It shoots or pours out what's inside" });
 LIST.at(-1).shape.push(...[[4, 4, 11, 12, 12, 14], [3, 3, 14, 13, 13, 16]].map(b => [...b, tile("polished"), 0xf0a030]), [5, 5, 15.8, 11, 11, 16.1, tile("smooth"), 0x24262c]); // the end things come out of
+shape(U, "Boss bell", [[1, 0, 6, 3, 16, 10], [13, 0, 6, 15, 16, 10], [1, 14, 6, 15, 16, 10], [0, 0, 4, 4, 1, 12], [12, 0, 4, 16, 1, 12]], "polished", 0x3a2a5a, { iron: 20, coal: 10, 3: 20 }, { does: "boss", still: true, use: "Press T to call the final boss" });
+LIST.at(-1).shape.push(...[[7, 12, 7, 9, 14, 9], [5.5, 10, 5.5, 10.5, 12, 10.5], [4.5, 6, 4.5, 11.5, 10, 11.5], [3.8, 5, 3.8, 12.2, 6, 12.2]].map(b => [...b, tile("smooth"), 0xf0c030]), [7.2, 3.6, 7.2, 8.8, 5, 8.8, tile("smooth"), 0xff4020]);
+shape(U, "Doomzolt trophy", [[3, 0, 3, 13, 3, 13], [5, 3, 5, 11, 5, 11]], "polished", 0x3a2a5a, null, { glow: true, says: ["You beat Doomzolt! Champion of jcraft!", "It still growls a little.", "So shiny!"], use: "You get it for beating the final boss. Press T to admire it" });
+LIST.at(-1).shape.push(...[[5, 5, 5.5, 11, 10, 10.5], [5.5, 6, 3.5, 10.5, 8, 5.5], [3, 9, 7, 5, 13, 9], [11, 9, 7, 13, 13, 9], [5, 10, 5.5, 11, 11.4, 10.5], [5, 11.4, 5.5, 6.4, 13, 7], [7.3, 11.4, 5.5, 8.7, 13.6, 7], [9.6, 11.4, 5.5, 11, 13, 7]].map(b => [...b, tile("smooth"), 0xf0c030]), ...[5.8, 8.6].map(x => [x, 8.2, 5.2, x + 1.6, 9.2, 5.6, tile("smooth"), 0xff3050]));
 
 export const BUILDING = LIST;

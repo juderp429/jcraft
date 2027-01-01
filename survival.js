@@ -1,6 +1,7 @@
 // The rules of Survival mode: day and night, hunger, materials, crafting and enemies.
 // Drawing happens in game.js.
 
+import { BOSS, startBoss, stepBoss, hitBoss } from "./boss.js";
 import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 import { WEAPON_RECIPES, WEAPONS, SHOTS } from "./weapons.js";
@@ -45,9 +46,14 @@ const FOE_KINDS = [
   { name: "Twister", half: 0.45, tall: 2.1, strong: 0.8, fast: 1.1, wait: 3 },
   { name: "Jack-o'-Boomer", half: 0.45, tall: 2, strong: 0.9, harm: 3 },
   { name: "Hornet Queen", half: 0.45, tall: 1.3, strong: 1.1, fast: 1.05, moves: "fly" },
+  BOSS,
+  { name: "Pentadrake", half: 0.45, tall: 2.7, strong: 2.4, fast: 0.65, harm: 2, wait: 1.8, throws: ["breath", 15, 3.2] },
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
+const BREATHS = ["poisonspit", "icebreath", "firebreath", "windblast", "venomspit"]; // what each of a Pentadrake's heads shoots
+export const DOOMZOLT = 25; // the final boss
+const PENTADRAKE = 26;
 const swims = kind => FOE_KINDS[kind].moves === "swim", flies = kind => FOE_KINDS[kind].moves === "fly";
 const KRAKEN_INK = 11, BURST = 3.2; // how far a kraken squirts, and how near a puffer has to be to hurt
 const DIGGABLE = [SAND, RED_ROCK];
@@ -131,6 +137,7 @@ export const TRADES = [
   ...["Emerald", "Ruby", "Sapphire", "Gold bar"].map(name => ({ name: "4 iron", use: `Swap ${name === "Emerald" ? "an" : "a"} ${name.toLowerCase()}`, cost: { [gem(name)]: 1 }, gives: ["iron", 4] })),
   ...SNACKS.map(({ name, block }) => ({ name: `2 ${name.toLowerCase()}`, use: "Snack", cost: { 3: 5 }, gives: [block, 2] })),
 ];
+const TROPHY = SPACE_FROM + MORE.findIndex(b => b.name === "Doomzolt trophy");
 const CARE_EVERY = 30; // seconds between visits to a first-aid station
 
 const number = (value, fallback, max = Infinity) => (Number.isFinite(value) && value >= 0 ? Math.min(value, max) : fallback);
@@ -152,6 +159,7 @@ export class Survival {
     this.spawned = this.beaten;
     this.piles = Array.isArray(s.piles) ? s.piles.filter(p => Array.isArray(p) && p.every(Number.isFinite)) : []; // [x, z] of each pile so far
     this.searched = s.searched?.length === 3 && s.searched.every(Number.isFinite) ? s.searched : null; // [day, x, z] when piles last appeared
+    this.won = number(s.won, 0) || undefined; // the day you beat the final boss
     this.enemies = [];
     this.thorns = []; // { pos, yaw, age, wait }: vines grown by Thorn Witches
     this.hungerClock = this.healClock = this.hitClock = this.drownClock = this.burnClock = 0;
@@ -161,10 +169,11 @@ export class Survival {
   }
 
   toJSON() {
-    const { time, health, food, tools, items, beaten, lives, piles, searched } = this;
-    return { lives, time, health, food, tools, items, beaten, piles, searched };
+    const { time, health, food, tools, items, beaten, lives, piles, searched, won } = this;
+    return { won, lives, time, health, food, tools, items, beaten, piles, searched };
   }
 
+  get boss() { return this.enemies.find(e => e.boss); }
   get day() { return Math.floor(this.time / CYCLE) + 1; }
   get clock() { return this.time % CYCLE; }
   get night() { return this.clock >= DAY; }
@@ -289,7 +298,7 @@ export class Survival {
 
   // You wake up at the start with your tools and buildings, but only part of your materials.
   revive() {
-    this.player.slowed = this.player.trance = 0;
+    this.player.slowed = this.player.trance = this.poison = this.weak = 0;
     this.health = HITS;
     this.food = FULL;
     this.air = BREATH;
@@ -356,6 +365,18 @@ export class Survival {
   // Also used by guardians and vehicles.
   hit(enemy, damage, from) {
     if (enemy.health <= 0) return;
+    if (this.weak > 0) damage /= 2; // venom
+    if (enemy.boss) {
+      if (!hitBoss(this, enemy, damage)) return;
+      this.enemies = this.enemies.filter(e => e !== enemy && e.minion !== enemy);
+      if (!this.practice) {
+        this.won ??= this.day;
+        this.health = HITS;
+        this.give(TROPHY, 1);
+        this.give("iron", 30);
+      }
+      return this.hooks.win?.(enemy);
+    }
     enemy.health -= damage;
     enemy.flash = 0.15;
     const dx = enemy.pos[0] - from.pos[0], dz = enemy.pos[2] - from.pos[2], d = Math.hypot(dx, dz) || 1;
@@ -400,6 +421,13 @@ export class Survival {
     const [day, sx, sz] = this.searched ?? [];
     if (day !== this.day || Math.hypot(this.player.pos[0] - sx, this.player.pos[2] - sz) > PILES.every) this.scatter();
 
+    this.weak = Math.max(0, (this.weak ?? 0) - dt);
+    if (this.poison > 0) {
+      const before = this.poison;
+      this.poison -= dt;
+      if (Math.ceil(before) !== Math.ceil(this.poison)) this.damage(0.5, "The Pentadrake's poison got you.");
+      if (this.health <= 0) return;
+    }
     this.hungerClock += dt * (running ? 1.6 : 1);
     if (this.hungerClock >= HUNGER_TIME) {
       this.hungerClock = 0;
@@ -446,8 +474,13 @@ export class Survival {
   }
   slow(seconds) { if (!this.practice) this.player.slowed = Math.max(this.player.slowed ?? 0, seconds); }
   // Something an enemy threw has hit you.
-  pelted({ kind, harm }) {
+  pelted({ kind, harm, vel }) {
     if (this.health <= 0 || this.hooks.shield?.()) return;
+    if (!this.practice) {
+      if (kind.poison) { this.poison = kind.poison; this.hooks.say("You're poisoned! It hurts a little every second."); }
+      if (kind.venom) { this.weak = kind.venom; this.hooks.say("Venom! Your hits are weak for a moment."); }
+      if (kind.wind) { const far = Math.hypot(vel[0], vel[2]) || 1; this.player.vel = [vel[0] / far * 11, 9, vel[2] / far * 11]; this.player.grounded = false; this.hooks.say("Whoosh! The wind blew you away!"); }
+    }
     this.slow(kind.slow ?? 0);
     if (kind === SHOTS.web && !this.practice) this.hooks.say("You're stuck in a sticky web! You'll be slow for a moment.");
     if (harm) this.damage(this.tools.armor ? harm / 2 : harm, `The ${kind.by} got you.`);
@@ -465,7 +498,7 @@ export class Survival {
     this.thorns = [];
     healGuards(this.guards);
     this.beaten = this.spawned = 0;
-    this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.` : `Day ${this.day} begins.`);
+    this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.${this.won ? "" : " To win the game, craft a Boss bell and ring it!"}` : `Day ${this.day} begins.`);
     for (let i = 0; i < 25; i++) { // a few new berry bushes every morning
       const [x, z] = [0, 2].map(i => Math.floor(this.player.pos[i] + (Math.random() - 0.5) * 240)); // near you
       if (Math.hypot(x - this.player.pos[0], z - this.player.pos[2]) < 3) continue;
@@ -519,7 +552,7 @@ export class Survival {
       // Swimmers need deep water, where most enemies are swimmers, and scorpions need sand. The rest come anywhere, each kind once before any comes again.
       const deep = atSea && wet && world.get(x, top - 3, z) === WATER, sea = deep && Math.random() < 0.7;
       const fits = kind => (swims(kind) ? deep : sea ? false : kind === SCORPION ? DIGGABLE.includes(under) : true);
-      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).sort(() => Math.random() - 0.5)];
+      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).filter(i => i !== DOOMZOLT).sort(() => Math.random() - 0.5)];
       const kind = this.coming.splice(this.coming.findIndex(fits), 1)[0];
       this.arrive([x + 0.5, top + (swims(kind) ? -2.7 : flies(kind) ? 4 : 0.01), z + 0.5], kind);
       this.spawned++;
@@ -534,11 +567,13 @@ export class Survival {
       health, full: health, speed: Math.min(3 + 0.2 * level, 4.4) * fast,
       bite: 0.5, reload: kind === COBRA ? 0.5 : 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
     });
+    if (kind === DOOMZOLT) startBoss(this, this.enemies.at(-1));
   }
 
   // Enemies walk straight at you. They jump up steps, climb if you're higher up,
   // and break blocks when nothing else works.
   stepEnemy(e, dt) {
+    if (e.boss) return stepBoss(this, e, dt);
     const { world, player } = this, { moves } = FOE_KINDS[e.kind];
     const away = ({ pos }) => Math.hypot(pos[0] - e.pos[0], pos[1] - e.pos[1], pos[2] - e.pos[2]);
     // A guardian standing close by gets attacked first.
@@ -556,7 +591,7 @@ export class Survival {
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
     if (!e.stunned) {
-      let go = flat > (this.practice ? 2.2 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      let go = flat > (this.practice ? 2.2 : e.close && e.kind === PENTADRAKE ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
       if (e.swell > 0) go = 0;
       if (e.charm > 0) go *= 0.5; // no hurry: you're coming to it
       if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
@@ -825,7 +860,7 @@ export class Survival {
     e.bite = Math.max(0, e.bite - dt);
     e.sees = clear && length < 13;
     if (moves === "swim") return;
-    if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > 2.5) {
+    if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > (throws[0] === "breath" ? 0 : 2.5)) {
       e.reload = throws[2] + Math.random();
       e.throwing = 0.6;
       if (throws[0] === "thorns") {
@@ -833,6 +868,11 @@ export class Survival {
         while (y > 1 && !world.solid(Math.floor(player.pos[0]), y - 1, Math.floor(player.pos[2])) && player.pos[1] - y < 5) y--;
         this.thorns.push({ pos: [player.pos[0], y, player.pos[2]], yaw: Math.random() * 6, age: 0, wait: 0 });
         this.hooks.sound?.("zap", e.pos);
+      } else if (throws[0] === "breath") { // a different head each time
+        e.head = ((e.head ?? Math.floor(Math.random() * 5)) + 1) % 5;
+        const side = (e.head - 2) * 0.6, from = [eyes[0] + Math.cos(e.yaw) * side - Math.sin(e.yaw) * 1.3, eyes[1], eyes[2] - Math.sin(e.yaw) * side - Math.cos(e.yaw) * 1.3];
+        const to = player.pos.map((v, i) => v + (i === 1 ? 1.1 : 0) - from[i]), far = Math.hypot(...to) || 1;
+        this.hooks.shoot?.(BREATHS[e.head], from, to.map(v => v / far), far);
       } else this.hooks.shoot?.(throws[0], eyes.map((v, i) => v + dir[i] * 0.7), dir, length);
     }
     if (e.kind === COBRA && prey === player && !this.practice) this.charm(e, eyes, length, clear, dt);
@@ -848,6 +888,12 @@ export class Survival {
     }
     const reach = e.kind === CHAMELEON ? 3.8 : Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
     e.close = clear && length < reach && e.kind !== CLOUD; // clouds only use lightning
+    if (throws?.[0] === "breath" && prey === player && clear && length >= reach && length < 6) { // stays back and uses its breath
+      e.close = true;
+      e.dig = null;
+      e.stuck = 0;
+      return;
+    }
     if (e.close) {
       e.dig = null;
       e.stuck = 0;

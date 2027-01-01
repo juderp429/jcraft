@@ -4,6 +4,7 @@
 const MOODS = {
   day: { bpm: 104, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], drums: "easy", arp: 0.05, lead: 0.05, bass: 0.13, pad: 0.03 },
   night: { bpm: 76, chords: [[0, 3, 7, 14], [-4, 3, 7, 10], [-7, 0, 3, 8], [-5, 2, 5, 10]], drums: "none", arp: 0.045, lead: 0.03, bass: 0.09, pad: 0.045 },
+  boss: { bpm: 164, chords: [[0, 3, 6, 12], [1, 4, 8, 13], [0, 3, 7, 12], [-2, 1, 6, 10]], drums: "hard", arp: 0.06, lead: 0.06, bass: 0.2, pad: 0.035 },
   raid: { bpm: 148, chords: [[0, 3, 7, 12], [0, 3, 8, 12], [-2, 2, 5, 10], [-1, 2, 5, 8]], drums: "hard", arp: 0.05, lead: 0.055, bass: 0.17, pad: 0.025 },
   drive: { bpm: 126, chords: [[0, 3, 7, 10], [3, 7, 10, 14], [-2, 2, 5, 9], [-4, 0, 3, 7]], drums: "dance", arp: 0.055, lead: 0.05, bass: 0.16, pad: 0.03 },
   ancient: { bpm: 92, chords: [[0, 7, 12, 15], [-2, 5, 10, 14], [-4, 3, 8, 12], [-5, 2, 7, 11]], drums: "tribal", arp: 0.03, lead: 0.06, bass: 0.17, pad: 0.04 },
