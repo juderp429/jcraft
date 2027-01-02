@@ -16,7 +16,7 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
-import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE } from "./story.js";
+import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, PAD as LAUNCH_PAD } from "./story.js";
 import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
@@ -1125,8 +1125,11 @@ function useMore(block) {
     else survival.story.event("antenna");
     return true;
   }
-  if (survival?.story && [FURNACE, ANVIL, FORGE].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
+  if (survival?.story && [FURNACE, ANVIL, FORGE, GENERATOR, BENCH].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
   if (b.does === "rocket-ship") { sound("beep", player.pos); say("The Moon rocket! It isn't ready to fly yet."); return true; }
+  if (survival?.story && block === LAUNCH_PAD) { survival.story.pad(); return true; }
+  if (b.does === "machine") { sound("beep", player.pos); say("Bzzz. It only works in Story mode."); return true; }
+  if (b.does === "deepdrill") { if (survival?.story) survival.story.deepDrill(cell); else say("BRRRR! In Story mode, it drills through the bedrock."); return true; }
   if (b.does === "forge") { sound("fire", player.pos); say("Whoosh! It's hot enough to make steel, in Story mode."); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);
@@ -2338,7 +2341,7 @@ function drawHud() {
   if (carrying) prompt = `Carrying the ${KINDS[carrying.kind].name} · S put it down · F get in · T storage${lifting ? ` · K pick up the ${KINDS[lifting.kind].name}` : ""}`;
   if (!carrying && !lifting && person) prompt = `${person.person.name} is ${villagers.doing(person.person)}${person.person.mad ? ` · ♥ ${Math.ceil(person.person.health)}/${person.person.full} · Click to fight` : ` · T to ${person.person.job ? "get a hairdo" : "talk"}`}`;
   if (!carrying && !lifting && !near && pet) prompt = `${pet.animal.type.name} · T to pet it · F to ride it`;
-  if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${foe.enemy.full} · Click to fight`;
+  if (!carrying && foe) prompt = `${FOES[foe.enemy.kind]} · ♥ ${Math.ceil(foe.enemy.health)}/${Math.ceil(foe.enemy.full)} · Click to fight`;
   if (!carrying && !lifting && !near && (survival || weaponInHand()) && (pet?.animal.wild || pet?.animal.mad)) prompt = `${pet.animal.type.name}${pet.animal.mad ? " (angry!)" : ""} · ♥ ${Math.ceil(pet.animal.health)}/${pet.animal.full} · Click to fight${pet.animal.mad ? "" : " · T to pet it"} · F to ride it`;
   if (!carrying && !lifting && !near && target && BLOCKS[target.block].plant) prompt = BLOCKS[target.block].name;
   if (!carrying && !lifting && !near && target && USES[target.block]) prompt = `Press T to ${USES[target.block]}`;

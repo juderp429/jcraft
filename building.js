@@ -290,4 +290,12 @@ LIST.at(-1).shape.push(
   ].map(side)),
 );
 
+// More machines of Story mode.
+shape(U, "Generator", [[0, 0, 0, 16, 2, 16], [1, 2, 2, 15, 12, 14], [3, 12, 4, 13, 14, 12]], "plates", 0x5a7a9a, null, { does: "machine", still: true, use: "Makes electricity. Press T to make batteries" });
+LIST.at(-1).shape.push(...painted([[2, 14, 6, 5, 20, 10], [11, 14, 6, 14, 20, 10]], 0xd07a48), ...painted([[2.5, 20, 6.5, 4.5, 21, 9.5], [11.5, 20, 6.5, 13.5, 21, 9.5]], 0xffe060), [4, 4, 1.4, 12, 10, 2, tile("smooth"), 0x24262c], [5, 5, 1.2, 8, 7, 1.6, tile("smooth"), 0x40e070], [9, 5, 1.2, 11, 9, 1.6, tile("smooth"), 0xffe060]);
+shape(U, "Circuit bench", [[0, 10, 0, 16, 12, 16], [1, 0, 1, 3, 10, 3], [13, 0, 1, 15, 10, 3], [1, 0, 13, 3, 10, 15], [13, 0, 13, 15, 10, 15]], "smoothwood", 0xc09054, null, { does: "machine", still: true, use: "For tiny, clever parts. Press T to make circuits" });
+LIST.at(-1).shape.push([2, 12, 6, 9, 12.6, 13, tile("smooth"), 0x1c8a50], ...painted([[3, 12.6, 7, 4.4, 13.2, 8.4], [6, 12.6, 10, 8, 13.2, 11.4]], 0x24262c), [11, 12, 9, 14, 19, 12, tile("smooth"), 0x50545e], [10, 18, 4, 14, 19, 10, tile("smooth"), 0x50545e], [11, 16.6, 4, 13, 18, 6, tile("smooth"), 0xfff4c0], [11, 12, 2, 12, 12.8, 7, tile("smooth"), 0xc0c8d2]);
+shape(U, "Deep drill", [[0, 0, 0, 16, 3, 16], [2, 3, 2, 14, 14, 14], [5, 14, 5, 11, 26, 11]], "hazard", 0xffffff, null, { does: "deepdrill", still: true, use: "Drills right through the bedrock. Put it down at the very bottom of the world and press T" });
+LIST.at(-1).shape.push(...painted([[0, 3, 0, 2, 20, 2], [14, 3, 0, 16, 20, 2], [0, 3, 14, 2, 20, 16], [14, 3, 14, 16, 20, 16], [0, 20, 0, 16, 22, 16]], 0x50545e), [6, 26, 6, 10, 30, 10, tile("smooth"), 0xd83a30], [6, -4, 6, 10, 0, 10, tile("ripples"), 0xc4ccd4], [4, 6, 1.4, 12, 11, 2, tile("smooth"), 0x8ae8f0]);
+
 export const BUILDING = LIST;

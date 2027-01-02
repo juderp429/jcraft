@@ -1,18 +1,26 @@
 // Story mode: the radio, the chapters and the blueprints. The rules it changes are in survival.js, and game.js draws it.
 // Saved with the rest of your Survival things, as `story`.
 
-import { named, GLASS } from "./blocks.js";
+import { named, GLASS, DUST, WATER } from "./blocks.js";
 
 export const WORKBENCH = named("Workbench"), FURNACE = named("Furnace"), ANTENNA = named("Antenna"), ANVIL = named("Anvil"), FORGE = named("Forge"), PAD = named("Launch pad");
+export const GENERATOR = named("Generator"), BENCH = named("Circuit bench"), DEEP = named("Deep drill");
 const COPPER_ORE = named("Copper ore"), COPPER = named("Copper bar"), BRICKS = 8;
+const SILVER_ORE = named("Silver ore"), SILVER = named("Silver bar"), GOLD_ORE = named("Gold ore"), GOLD = named("Gold bar"), DIAMOND_ORE = named("Diamond ore"), DIAMOND = named("Diamond");
+const BARON = 31, WORM = 17; // numbers from FOE_KINDS in survival.js
 const WOOD = 5, PLANKS = 7, STONE = 3;
 const CONTROL = "Mission Control", DOOMZOLT = "DOOMZOLT";
 const NEAR = 6; // how close a machine has to be, in blocks
 
 // Things you carry that aren't blocks.
-export const STORY_ITEMS = { ironore: "iron ore", copperore: "copper ore", steel: "steel", plate: "steel plates", wire: "copper wire" };
+export const STORY_ITEMS = { ironore: "iron ore", copperore: "copper ore", steel: "steel", plate: "steel plates", wire: "copper wire",
+  battery: "batteries", silverore: "silver ore", circuit: "circuit boards", tracker: "Bolt Tracker", core: "Power Core", goldore: "gold ore", motor: "drill motors", crystal: "deep crystals" };
+// Rocket parts: you carry them to the Launch pad and press T.
+const PARTS = { core: "Power Core" };
 // What a block gives in Story, when that isn't what Survival gives.
-export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1] };
+export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1], [SILVER_ORE]: ["silverore", 1], [GOLD_ORE]: ["goldore", 1] };
+// The pickaxe these need in Story: 4 is steel, and 5 is the Power drill.
+const STORY_PICKS = { [GOLD_ORE]: 4, [DIAMOND_ORE]: 5 };
 
 // Blueprints: recipes that Mission Control sends you. at: the machine you must stand near. from: [chapter, step] when it arrives.
 export const BLUEPRINTS = [
@@ -30,11 +38,25 @@ export const BLUEPRINTS = [
   { name: "Steel sword", use: "Hits seven times as hard as your hands", cost: { [PLANKS]: 2, steel: 4 }, tool: ["sword", 4], at: ANVIL, from: [1, 5] },
   { name: "Steel plate", use: "Hammer steel flat. Rockets are made of these", cost: { steel: 2 }, gives: ["plate", 1], at: ANVIL, from: [1, 6] },
   { name: "Launch pad", use: "Where the rocket will stand. Put it down under the open sky", cost: { plate: 4, [BRICKS]: 8, wire: 8 }, gives: [PAD, 1], hold: PAD, at: ANVIL, from: [1, 7] },
+  // Chapter 3
+  { name: "6 redstone", use: "Red dust that carries electricity", cost: { iron: 1, coal: 1 }, gives: [DUST, 6], at: FURNACE, from: [2, 0] },
+  { name: "Generator", use: "Makes electricity. Put it down with S", cost: { plate: 2, wire: 8, [DUST]: 4 }, gives: [GENERATOR, 1], hold: GENERATOR, at: ANVIL, from: [2, 1] },
+  { name: "Battery", use: "Electricity you can carry", cost: { [COPPER]: 1, iron: 1, coal: 2 }, gives: ["battery", 1], at: GENERATOR, from: [2, 2] },
+  { name: "Circuit bench", use: "For tiny, clever parts. Put it down with S", cost: { [PLANKS]: 6, plate: 1, battery: 2 }, gives: [BENCH, 1], hold: BENCH, at: WORKBENCH, from: [2, 3] },
+  { name: "Silver bar", use: "Melt silver ore into silver", cost: { silverore: 1, coal: 1 }, gives: [SILVER, 1], at: FORGE, from: [2, 4] },
+  { name: "Circuit board", use: "The brain of every machine", cost: { [SILVER]: 1, wire: 4, [DUST]: 2 }, gives: ["circuit", 1], at: BENCH, from: [2, 5] },
+  { name: "Bolt Tracker", use: "Points the way to Baron Bolt", cost: { circuit: 2, battery: 2 }, gives: ["tracker", 1], at: BENCH, from: [2, 6] },
+  // Chapter 4
+  { name: "Steel pickaxe", use: "Mines gold, and digs faster still", cost: { [PLANKS]: 3, steel: 4 }, tool: ["pick", 4], at: ANVIL, from: [3, 0] },
+  { name: "Gold bar", use: "Melt gold ore into gold", cost: { goldore: 1, coal: 1 }, gives: [GOLD, 1], at: FORGE, from: [3, 1] },
+  { name: "Drill motor", use: "Spins very, very fast", cost: { circuit: 2, battery: 2, wire: 8, plate: 2 }, gives: ["motor", 1], at: BENCH, from: [3, 3] },
+  { name: "Power drill", use: "Mines diamonds, and digs fastest of all", cost: { motor: 1, steel: 6, [GOLD]: 2 }, tool: ["pick", 5], at: ANVIL, from: [3, 4] },
+  { name: "Deep drill", use: "Drills right through the bedrock. Put it down at the very bottom of the world", cost: { motor: 1, plate: 6, [DIAMOND]: 2, battery: 2 }, gives: [DEEP, 1], hold: DEEP, at: ANVIL, from: [3, 6] },
 ].map(r => ({ ...r, group: "Mission" }));
-const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge" };
-const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD]); // enemies can't break these in Story
+const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge", [GENERATOR]: "Generator", [BENCH]: "Circuit bench" };
+const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD, GENERATOR, BENCH, DEEP]); // enemies can't break these in Story
 // Survival recipes that Story leaves out: it has its own, or they don't belong.
-const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar"]);
+const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar", "6 × Redstone", "Generator", "Circuit bench", "Deep drill", "Silver bar", "Gold bar"]);
 
 // A step is done when have(story) reaches need, or when its event happens. tip: how to do it. says: what the radio says when it starts.
 export const CHAPTERS = [
@@ -87,8 +109,58 @@ export const CHAPTERS = [
     ],
     ends: [[CONTROL, "Phew! You sent them packing."], [CONTROL, "Bad news, though. A rocket needs a Power Core, and somebody just stole the only one. He left a note: \"All your batteries are MINE!\""], [CONTROL, "That's Baron Bolt. We'll have to build our own electrics, and then go and get it back."]],
   },
-  { title: "Sparks", about: "Wires, batteries and circuits. Baron Bolt has the Power Core." },
-  { title: "Into the Deep", about: "Drills that can reach the gold and diamonds far below." },
+  {
+    title: "Sparks", about: "Wires, batteries and circuits. Baron Bolt has the Power Core.",
+    steps: [
+      { text: "Make 8 redstone in the Furnace", tip: "Each 6 redstone takes 1 iron and 1 coal", have: s => s.total(DUST), need: 8,
+        says: [[CONTROL, "To catch Baron Bolt, we have to find him first. And to find him, we need electricity."], [CONTROL, "Start with redstone. It's a red dust that carries power. New blueprint, at the Furnace."]] },
+      { text: "Craft a Generator and put it down", tip: "2 steel plates, 8 copper wire and 4 redstone, at the Anvil", have: s => s.near(GENERATOR), need: 1,
+        says: [[CONTROL, "Now something to make the power. New blueprint: the Generator!"]] },
+      { text: "Make 4 batteries at the Generator", tip: "Each takes 1 copper bar, 1 iron and 2 coal", have: s => s.total("battery"), need: 4,
+        says: [[CONTROL, "Hear it hum? Now you can make batteries: electricity you can carry around."], [CONTROL, "Careful. Baron Bolt LOVES batteries."]] },
+      { text: "Craft a Circuit bench and put it down", tip: "6 planks, 1 steel plate and 2 batteries, at the Workbench", have: s => s.near(BENCH), need: 1,
+        says: [[CONTROL, "Good. Next, a place to build tiny, clever parts. New blueprint: the Circuit bench."]] },
+      { text: "Find silver ore and melt 4 silver bars", tip: "Silver is pale grey, deep down like copper. Melt it in the Forge", have: s => s.total(SILVER), need: 4,
+        says: [[CONTROL, "Circuits need silver. It's deep in the rock, pale and shiny. You need your iron pickaxe, and the Forge to melt it."]] },
+      { text: "Make 3 circuit boards", tip: "Each takes 1 silver bar, 4 copper wire and 2 redstone, at the Circuit bench", have: s => s.total("circuit"), need: 3,
+        says: [[CONTROL, "Silver! Now make circuit boards. They're the brain of every machine we'll build."]] },
+      { text: "Craft the Bolt Tracker", tip: "2 circuit boards and 2 batteries, at the Circuit bench", have: s => s.total("tracker"), need: 1,
+        says: [[CONTROL, "Here's my best idea yet. Baron Bolt is full of electricity, so a machine can sniff him out. New blueprint: the Bolt Tracker!"]] },
+      { text: "Follow the Bolt Tracker", tip: "Walk the way the arrow points. Take food, armor and your best sword", hunt: "baron", have: s => s.found, need: 1,
+        says: [[CONTROL, "It works! It's beeping. Follow the arrow at the top of your screen."], [CONTROL, "He's strong. Eat first, and take your best sword and some armor."]] },
+      { text: "Beat Baron Bolt and take the Power Core", tip: "Hits bounce off his electric shield. Wait until it goes off, then hit him. Keep moving when his hand sparks", hunt: "baron", have: s => s.total("core"), need: 1,
+        says: [[CONTROL, "There he is! His shield goes on and off. Hit him when it's OFF. And keep moving!"]] },
+      { text: "Put the Power Core in the Launch pad", tip: "Go back to your Launch pad and press T on it", have: s => s.parts.includes("core"), need: 1,
+        says: [[CONTROL, "YES! You got the Power Core! Bring it home, and press T on the Launch pad to put it in."]] },
+      { text: "Survive the next attack", tip: "Robo-Spiders climb walls, and Frost Golems are slow but strong", have: s => s.raids - s.raidsAt, need: 1,
+        says: [[CONTROL, "The first rocket part is in! Doomzolt will be furious. Get ready for his next attack."]] },
+    ],
+    ends: [[CONTROL, "They're gone. You're getting good at this!"], [CONTROL, "Next, the rocket's computer needs gold, and its engine needs diamonds. They're deeper than you've ever dug."], [CONTROL, "And there's something even deeper, under the bedrock itself. Time for bigger drills."]],
+  },
+  {
+    title: "Into the Deep", about: "Drills that can reach the gold and diamonds far below.",
+    steps: [
+      { text: "Craft a steel pickaxe", tip: "3 planks and 4 steel, at the Anvil", have: s => s.tools.pick, need: 4,
+        says: [[CONTROL, "Gold is too tough for an iron pickaxe. New blueprint: the steel pickaxe."]] },
+      { text: "Dig deeper and find 6 gold ore", tip: "Gold is yellow, deeper than copper. Watch out for lava lakes", have: s => s.total("goldore"), need: 6,
+        says: [[CONTROL, "Now go down, past the copper. Gold is yellow. There's lava down there too, so dig carefully."]] },
+      { text: "Melt 6 gold bars in the Forge", tip: "Each bar takes 1 gold ore and 1 coal", have: s => s.total(GOLD), need: 6,
+        says: [[CONTROL, "Gold! Melt it into bars in the Forge."]] },
+      { text: "Craft a drill motor", tip: "2 circuit boards, 2 batteries, 8 copper wire and 2 steel plates, at the Circuit bench", have: s => s.total("motor"), need: 1,
+        says: [[CONTROL, "Diamonds are the hardest thing there is. No pickaxe can break them. You need a drill, and a drill needs a motor."]] },
+      { text: "Craft the Power drill", tip: "1 drill motor, 6 steel and 2 gold bars, at the Anvil", have: s => s.tools.pick, need: 5,
+        says: [[CONTROL, "Listen to it spin! Now build the Power drill around it."]] },
+      { text: "Find 4 diamonds", tip: "Diamonds are pale blue, right at the bottom of the world, just above the bedrock", have: s => s.total(DIAMOND), need: 4,
+        says: [[CONTROL, "BRRRRR! That drill can cut anything. Diamonds hide at the very bottom of the world. Go and find some!"]] },
+      { text: "Craft the Deep drill and put it down on the bedrock", tip: "1 drill motor, 6 steel plates, 2 diamonds and 2 batteries, at the Anvil. Then carry it to the very bottom", have: s => s.near(DEEP), need: 1,
+        says: [[CONTROL, "Diamonds! Beautiful. Now for the big one: a drill with a diamond tip, that can go right through the bedrock."], [CONTROL, "Build it, then take it all the way down and put it on the bedrock."]] },
+      { text: "Drill up 6 deep crystals", tip: "Press T on the Deep drill. Each go uses 1 battery. Stay close, and keep your sword ready", have: s => s.total("crystal"), need: 6,
+        says: [[CONTROL, "My scanner shows glowing crystals under the bedrock. Rocket fuel is made from them! Press T on the drill, and bring batteries."], [CONTROL, "One more thing. My scanner shows something big moving down there..."]] },
+      { text: "Survive the next attack", tip: "Ghost Knights drift through walls, and Boulder Brutes throw rocks from far away", have: s => s.raids - s.raidsAt, need: 1,
+        says: [[CONTROL, "Six deep crystals! Get back up to the daylight. Doomzolt's next attack can't be far off."]] },
+    ],
+    ends: [[CONTROL, "Another attack beaten! Gold, diamonds and deep crystals: we have nearly all we need from under the ground."], [CONTROL, "But a rocket gets very, VERY hot. Its windows need pearl glass, and pearls are at the bottom of the sea."], [CONTROL, "I hope you like submarines."]],
+  },
   { title: "Under the Sea", about: "Build a submarine and find the pearls." },
   { title: "Time and Fuel", about: "Professor Tick-Tock, the Panda King and the Pentadrake each guard a rocket part." },
   { title: "Liftoff", about: "A spacesuit, a rocket, and a countdown." },
@@ -105,7 +177,11 @@ const BROADCAST = [
   [CONTROL, "...Oh no. That's why they only attack at night. He wants it to be night all the time!"],
 ];
 // Who comes in an attack, by chapter: the kinds of enemy (numbers from FOE_KINDS in survival.js), how many, and how strong.
-const RAIDS = [{ kinds: [2, 2, 2, 0], size: 4, level: 1 }, { kinds: [2, 2, 0, 0, 1, 6], size: 6, level: 1.6 }];
+const RAIDS = [{ kinds: [2, 2, 2, 0], size: 4, level: 1 }, { kinds: [2, 2, 0, 0, 1, 6], size: 6, level: 1.6 },
+  { kinds: [2, 0, 0, 1, 1, 6, 9, 3], size: 8, level: 2.2 }, { kinds: [0, 1, 1, 6, 9, 3, 10, 20, 22], size: 9, level: 2.8 }];
+// Villains you track down. kind: its number in FOE_KINDS. far: how far away it hides. loot: what it drops.
+const HUNTS = { baron: { kind: BARON, name: "Baron Bolt", health: 90, far: 150, loot: ["core"], helpers: [0, 0] } };
+const ARROWS = ["↑", "↖", "←", "↙", "↓", "↘", "→", "↗"];
 
 const number = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
 
@@ -120,6 +196,12 @@ export class Story {
     this.totals = {}; // everything you've ever picked up or made: key -> how many
     for (const [key, n] of Object.entries(saved?.totals ?? {})) this.totals[key] = number(n);
     this.log = Array.isArray(saved?.log) ? saved.log.filter(l => Array.isArray(l) && l.every(t => typeof t === "string")).slice(-40) : [];
+    this.parts = Array.isArray(saved?.parts) ? saved.parts.filter(p => PARTS[p]) : []; // rocket parts in the Launch pad
+    this.target = Array.isArray(saved?.target) && saved.target.every(Number.isFinite) ? saved.target.slice(0, 2) : null; // [x, z] of the villain you're tracking
+    this.found = number(saved?.found); // 1 once you've reached it
+    this.drilled = number(saved?.drilled); // how many times the Deep drill has run
+    this.foe = null; // the villain, while it's here
+    this.drilling = 0; // seconds until the Deep drill is done
     this.queue = []; // radio lines waiting to be said
     this.wait = 1.5;
     this.clock = 0;
@@ -127,7 +209,7 @@ export class Story {
     if (!saved) this.say(this.now?.says);
     else if (this.now) this.queue.push([CONTROL, `Kssht... Welcome back! Next: ${this.now.text.toLowerCase()}.`, true]);
   }
-  toJSON() { const { chapter, step, raids, raidsAt, totals, log } = this; return { chapter, step, raids, raidsAt, totals, log }; }
+  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled }; }
 
   get now() { return CHAPTERS[this.chapter].steps?.[this.step]; } // undefined when there's no more story yet
   get tools() { return this.s.tools; }
@@ -135,6 +217,64 @@ export class Story {
   gain(key, n) { if (n > 0) this.totals[key] = this.total(key) + n; }
   near(block) { return this.nearby.has(block) ? 1 : 0; }
   safe(block) { return MACHINES.has(block); }
+  pick(block) { return STORY_PICKS[block]; }
+  // You pressed T on the Launch pad: rocket parts you carry go in.
+  pad() {
+    const { s } = this, carried = Object.keys(PARTS).filter(p => s.count(p) > 0 && !this.parts.includes(p));
+    for (const part of carried) { s.items[part]--; this.parts.push(part); }
+    if (carried.length) { s.hooks.sound?.("tada", s.player.pos); return s.hooks.say(`CLUNK! The ${carried.map(p => PARTS[p]).join(" and the ")} is in. Rocket parts: ${this.parts.length} of 6.`); }
+    s.hooks.say(this.parts.length ? `The Launch pad has ${this.parts.length} of 6 rocket parts: ${this.parts.map(p => PARTS[p]).join(", ")}.` : "The Launch pad is ready for the rocket parts. None yet!");
+  }
+  // You pressed T on a Deep drill at this cell.
+  deepDrill(cell) {
+    const { s } = this, { say } = s.hooks;
+    if (cell[1] > 2) return say("It can't reach from here. Put it down at the very bottom of the world, on the bedrock.");
+    if (this.drilling > 0) return say("BRRRRR! It's still drilling.");
+    if (!s.count("battery")) return say("The Deep drill needs a battery. Make some at the Generator.");
+    s.items.battery--;
+    this.drilling = 5;
+    s.hooks.sound?.("engine", s.player.pos);
+    say("BRRRRRRRR! The Deep drill bites into the bedrock...");
+  }
+  drillDone() {
+    const { s } = this;
+    s.give("crystal", 2);
+    s.hooks.sound?.("tada", s.player.pos);
+    s.hooks.say(`The drill brought up 2 deep crystals! You have ${s.count("crystal")}.`);
+    if (++this.drilled === 2) { // the noise wakes a giant worm
+      this.say([[CONTROL, "The ground is shaking! Something heard the drill. It's a TUNNEL WORM! Step away when the ground moves, and hit it when it bursts out!"]]);
+      const [x, y, z] = s.player.pos;
+      s.arrive([x + 2.5, y, z + 0.5], WORM, true);
+      Object.assign(s.enemies.at(-1), { health: 70, full: 70, loot: ["crystal", "crystal"] });
+    }
+  }
+  // Tracking a villain down: it waits at this.target, and shows itself when you get close.
+  track(dt, hunt) {
+    const { s } = this, { world, player } = s, [px, py, pz] = player.pos;
+    if (!this.target) {
+      const angle = Math.random() * Math.PI * 2, edge = 40;
+      this.target = [Math.max(edge, Math.min(world.w - edge, Math.round(px + Math.cos(angle) * hunt.far))), Math.max(edge, Math.min(world.d - edge, Math.round(pz + Math.sin(angle) * hunt.far)))];
+      this.found = 0;
+    }
+    if (this.foe && !s.enemies.includes(this.foe)) this.foe = null; // beaten, or gone
+    if (this.foe && Math.hypot(this.foe.pos[0] - px, this.foe.pos[2] - pz) > 70) { // you ran away: it goes back to wait
+      s.enemies = s.enemies.filter(e => e !== this.foe && e.helps !== this.foe);
+      this.foe = null;
+    }
+    this.rest = Math.max(0, (this.rest ?? 0) - dt);
+    if (this.foe || this.rest > 0 || s.health <= 0 || Math.hypot(this.target[0] - px, this.target[1] - pz) > 24) return;
+    // Here it comes, on dry ground near you if there is any.
+    const spot = () => { const a = Math.random() * Math.PI * 2, far = 9 + Math.random() * 5, x = Math.floor(px + Math.cos(a) * far), z = Math.floor(pz + Math.sin(a) * far), y = world.surface(x, z); return [x + 0.5, y + 0.01, z + 0.5, world.get(x, y - 1, z) === WATER || Math.abs(y - py) > 6]; };
+    const land = () => { let at = spot(); for (let i = 0; i < 40 && at[3]; i++) at = spot(); return at.slice(0, 3); };
+    s.arrive(land(), hunt.kind, true);
+    this.foe = s.enemies.at(-1);
+    Object.assign(this.foe, { health: hunt.health, full: hunt.health, loot: [...hunt.loot] });
+    for (const kind of hunt.helpers) { s.arrive(land(), kind, true); s.enemies.at(-1).helps = this.foe; }
+    this.found = 1;
+    this.rest = 8;
+    s.hooks.sound?.("zap", player.pos);
+    s.hooks.say(`${hunt.name.toUpperCase()} IS HERE!`);
+  }
   get raid() { return RAIDS[Math.min(this.chapter, RAIDS.length - 1)]; }
 
   // What the top corner of the screen shows.
@@ -142,7 +282,12 @@ export class Story {
     const chapter = CHAPTERS[this.chapter], step = this.now;
     if (!step) return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: "More of the story is coming soon!", tip: "Until then: build, explore and get stronger" };
     const have = step.have ? Math.min(step.need, step.have(this)) : 0;
-    return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: step.text, tip: step.tip, count: step.need > 1 ? `${have} / ${step.need}` : "" };
+    let count = step.need > 1 ? `${have} / ${step.need}` : "";
+    if (step.hunt && this.target && !this.foe) { // the tracker: how far, and which way to turn
+      const { pos, yaw } = this.s.player, dx = this.target[0] - pos[0], dz = this.target[1] - pos[2], turn = Math.atan2(-dx, -dz) - yaw;
+      count = `${Math.round(Math.hypot(dx, dz))} blocks ${ARROWS[(Math.round(turn / (Math.PI / 4)) % 8 + 8) % 8]}`;
+    }
+    return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: step.text, tip: step.tip, count };
   }
   arrived(r) { const [chapter, step] = r.from; return this.chapter > chapter || this.chapter === chapter && this.step >= step; }
   // The recipes you can see: your blueprints first.
@@ -169,12 +314,15 @@ export class Story {
     this.s.hooks.sound?.("tada", this.s.player.pos);
     if (this.now) return this.say(this.now.says);
     this.say(CHAPTERS[this.chapter].ends);
-    if (this.chapter < CHAPTERS.length - 1) { this.chapter++; this.step = 0; this.raidsAt = this.raids; this.say(this.now?.says ?? [[CONTROL, `Chapter ${this.chapter + 1} is on its way. Keep building, and watch out on the attack nights!`]]); }
+    if (this.chapter < CHAPTERS.length - 1) { this.chapter++; this.step = 0; this.raidsAt = this.raids; this.target = null; this.found = 0; this.say(this.now?.says ?? [[CONTROL, `Chapter ${this.chapter + 1} is on its way. Keep building, and watch out on the attack nights!`]]); }
   }
   dusk() { if (this.s.raid) this.say([[CONTROL, "Here they come! Stay close to your shelter. They'll leave when the sun comes up."]]); }
   dawn(day) { if (day % 5 === 0) this.say([[CONTROL, "My scanner shows something falling from the Moon. They attack TONIGHT. Get ready!"]]); }
 
   update(dt) {
+    const hunt = HUNTS[this.now?.hunt];
+    if (hunt) this.track(dt, hunt);
+    if (this.drilling > 0 && (this.drilling -= dt) <= 0) this.drillDone();
     // Which machines are close by?
     if ((this.clock -= dt) <= 0) {
       this.clock = 0.4;

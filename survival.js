@@ -116,7 +116,7 @@ MORE.forEach((b, i) => { RULES[SPACE_FROM + i] = { mine: b.mine ?? (b.thin ? 0.2
 STUFFED.forEach((_, i) => { RULES[STUFFED_FROM + i] = { mine: 0.2, enemy: 0.5 }; });
 const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // how many you get from ones that were there from the start
 const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 6, bushes: 5, snacks: 13, most: 85 }; // piles of stone, planks and ore, vegetable patches, berry bushes and food on the ground: how often, where, and how many
-const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
+const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe", "steel pickaxe", "Power drill"]; // the last two are only in Story
 
 export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone", ...STORY_ITEMS };
 const redstone = ({ redstone: n, ...cost }) => (n ? { ...cost, [DUST]: n } : cost);
@@ -172,7 +172,7 @@ export class Survival {
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
     this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
-    this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
+    this.tools = { pick: number(s.tools?.pick, 0, 5), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
@@ -266,10 +266,10 @@ export class Survival {
   mine(target, dt) {
     const rule = target && RULES[target.block];
     if (!rule) { this.mining = null; return; }
-    const { pick } = this.tools;
-    if ((rule.pick ?? 0) > pick) {
+    const { pick } = this.tools, needs = this.story?.pick(target.block) ?? rule.pick ?? 0;
+    if (needs > pick) {
       this.mining = null;
-      return this.hooks.say(`You need a ${PICK_NAMES[rule.pick]} for ${BLOCKS[target.block].name.toLowerCase()}. Press C to craft.`);
+      return this.hooks.say(`You need a ${PICK_NAMES[needs]} for ${BLOCKS[target.block].name.toLowerCase()}. Press C to craft.`);
     }
     const key = target.cell.join();
     if (this.mining?.key !== key) this.mining = { key, part: 0 };
