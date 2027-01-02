@@ -2088,12 +2088,16 @@ function sideColor(b, side) {
   return r << 16 | g << 8 | bl;
 }
 const groundColors = {}; // block -> the color of its top
-// A Camo Chameleon slowly turns the color of whatever it's standing on. Returns how brightly to draw it.
-function camouflage(model, e, light) {
+// Remembers the color of whatever an enemy is standing on
+function findGround(e) {
   let y = Math.floor(e.pos[1] + 0.2), block = 0;
   for (let down = 0; down < 4 && !block; down++) { block = world.get(Math.floor(e.pos[0]), --y, Math.floor(e.pos[2])); if (BLOCKS[block]?.thin) block = 0; }
-  const b = BLOCKS[block], camo = e.camo ?? 1;
-  if (b?.tiles) e.ground = groundColors[block] ??= new THREE.Color(sideColor(b, 0));
+  if (BLOCKS[block]?.tiles) e.ground = groundColors[block] ??= new THREE.Color(sideColor(BLOCKS[block], 0));
+}
+// A Camo Chameleon slowly turns the color of whatever it's standing on. Returns how brightly to draw it.
+function camouflage(model, e, light) {
+  const camo = e.camo ?? 1;
+  findGround(e);
   const t = performance.now(), change = 1 - Math.exp(-Math.min(1, (t - (e.dyed ?? 0)) / 1000) * 3); // about a second to change
   e.dyed = t;
   const now = e.hue ??= new THREE.Color(0x3cb040);
@@ -2206,7 +2210,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0xd8261e, 0x2a5a3a, 0x6a2a7a, 0x23262e, 0x4a9a28, 0x7ac0e4, 0x3c4256, 0x7a34b0, 0x5a1ea8, 0xb8481c, 0xe8622c][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x141012, 0x9aff30, 0xd8a030, 0x9cf02a, 0xb8ff40, 0xf0fbff, 0xf8d820, 0xff60f0, 0xe070ff, 0xf6ead2, 0x22222c][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0xd07a68, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0xd8261e, 0x2a5a3a, 0x6a2a7a, 0x23262e, 0x4a9a28, 0x7ac0e4, 0x3c4256, 0x7a34b0, 0x5a1ea8, 0xb8481c, 0xe8622c][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0x6a4028, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x141012, 0x9aff30, 0xd8a030, 0x9cf02a, 0xb8ff40, 0xf0fbff, 0xf8d820, 0xff60f0, 0xe070ff, 0xf6ead2, 0x22222c][enemy] })) };
 // And eggs for people
 const FOLK = { name: "Villagers", homes: "", types: [["Villager", "villager", 0x3a78c8, 0xe0b088], ["Villager with a pet", "owner", 0x48a858, 0xe0b088], ["Village kid", "kid", 0xf0b820, 0xe8584a], ["Merfolk", "mer", 0x1fa8a0, 0xf0a0c0]].map(([name, folk, main, second]) => ({ name, folk, main, second })) };
 const FOLK_LOOKS = { villager: { shirt: 0x3a78c8, trousers: 0x3a3f4a, skin: 0xe0b088, hair: 0x4a2c18 }, owner: { shirt: 0x48a858, trousers: 0x6a4a34, skin: 0x8a5a3c, hair: 0x1a1210, long: true }, kid: { shirt: 0xf0b820, trousers: 0x2a4a8a, skin: 0xe8c098, hair: 0xb8602c }, mer: { tail: 0x1fa8a0, fin: 0x7fe0c8, shirt: 0xe0508a, skin: 0xe0b088, hair: 0xe0452a, long: true, crown: true } };
@@ -2236,7 +2240,7 @@ function saveBar() {
 let selected = 0, bar = PLACEABLE.slice(0, SLOTS); // the block, weapon, egg or vehicle in each slot
 try {
   const saved = JSON.parse(localStorage.getItem("jcraft-bar"));
-  if (saved?.length === SLOTS && saved.every(b => PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b) || RIDES[b] || BUCKETS[b])) bar = saved;
+  if (saved?.length === SLOTS) bar = saved.map((b, i) => (PLACEABLE.includes(b) || WEAPONS[b] || EGGS.has(b) || RIDES[b] || BUCKETS[b] ? b : bar[i])); // some things are gone from the game
 } catch { /* use the default */ }
 const counts = [];
 for (let i = 0; i < SLOTS; i++) {
@@ -2462,7 +2466,7 @@ $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})
 $("species").prepend(new Option(`Invasive species (${INVASIVE.length})`, "All invasive"));
 $("species").prepend(new Option(`Made-up species (${MADE_UP.toLocaleString("en")})`, "Made-up"));
 $("species").prepend(new Option(`Villagers (${FOLK.types.length})`, "Villagers"));
-$("species").prepend(new Option(`Enemies (${FOES.length})`, "Enemies"));
+$("species").prepend(new Option(`Enemies (${ENEMIES.types.length})`, "Enemies"));
 $("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world, and so do ${MADE_UP.toLocaleString("en")} made-up species. Search for any number up to that to see one.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
@@ -2582,8 +2586,9 @@ function drawModels(light) {
   for (const e of enemies) {
     const model = make(e, () => enemyModel(e.kind));
     if (model.userData.animate) {
+      if (e.worm) findGround(e);
       model.userData.animate(e, performance.now() / 1000, light);
-      e.sunk = (e.sunk ?? 0) + ((e.buried ? 1.75 : 0) - (e.sunk ?? 0)) * 0.2; // only the tip of its tail shows
+      e.sunk = (e.sunk ?? 0) + ((e.buried && !e.worm ? 1.75 : 0) - (e.sunk ?? 0)) * 0.2; // only the tip of its tail shows
       model.position.y -= e.sunk;
       tint(model, FOES[e.kind] === "Camo Chameleon" ? camouflage(model, e, light) : Math.max(light, FOES[e.kind] === "Pentadrake" ? 0.4 : 0.6), e.flash > 0, e.frozen > 0);
       continue;

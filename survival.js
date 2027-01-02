@@ -38,7 +38,7 @@ const FOE_KINDS = [
   // These fly.
   { name: "Doom Bat", half: 0.4, tall: 1, strong: 0.6, fast: 1.3, moves: "fly" },
   { name: "Ember Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly" },
-  { name: "Thunder Cloud", half: 0.45, tall: 1.1, strong: 0.8, fast: 0.85, harm: 2, moves: "fly" },
+  { name: "Tunnel Worm", half: 0.42, tall: 2.9, strong: 1.6, fast: 1.1, harm: 2.5 }, // on land, and under it
   { name: "Panda King", half: 0.45, tall: 2.5, strong: 1.9, fast: 0.75, harm: 2, wait: 2.2, throws: ["bamboo", 14, 4] },
   { name: "Hypno Cobra", half: 0.45, tall: 2.3, strong: 1.1, fast: 0.85, harm: 3, wait: 1.8 },
   { name: "Boulder Brute", half: 0.45, tall: 2.6, strong: 2.1, fast: 0.6, harm: 2, wait: 1.7, throws: ["rock", 16, 3] },
@@ -64,7 +64,7 @@ const FOE_KINDS = [
   { name: "Ninja Starfish", half: 0.35, tall: 1.25, strong: 0.7, fast: 1.2, wait: 1.5 }, // always three of them
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
-const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
+const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, WORM = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
 const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36, PANDA = 18, RED_PANDA = 37, NINJA = 38;
@@ -623,6 +623,7 @@ export class Survival {
     if (moves === "swim" && world.get(...e.pos.map(Math.floor)) === WATER) return this.stepSwimmer(e, prey, dx, dy, dz, dt);
     if (e.kind === PENTADRAKE) this.takeOff(e, dy, flat, dt);
     if (e.kind === NINJA && this.ninja(e, prey, dx, dy, dz, flat, dt)) return;
+    if (e.kind === WORM && this.tunnel(e, prey, dx, dy, dz, flat, dt)) return;
     if (e.kind === TURTLE && this.turbo(e, prey, dx, dy, dz, flat, dt)) return;
     if (moves === "fly" || e.air > 0) return this.stepFlyer(e, prey, dx, dy, dz, dt);
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
@@ -678,8 +679,8 @@ export class Survival {
     // Scorpions dig along under the sand until they're close.
     const under = world.get(Math.floor(e.pos[0]), Math.floor(e.pos[1] - 0.1), Math.floor(e.pos[2]));
     const buried = moves === "burrow" && flat > 4 && (DIGGABLE.includes(under) || e.buried && !e.grounded) && !e.stunned && !wall;
-    if (buried !== e.buried) this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xe0c080, 18, 2.6, 0.16, 0.7, true);
-    e.buried = buried;
+    if (buried !== e.buried && e.kind !== WORM) this.hooks.puff?.([e.pos[0], e.pos[1] + 0.2, e.pos[2]], 0xe0c080, 18, 2.6, 0.16, 0.7, true);
+    e.buried = buried || e.kind === WORM;
     this.fight(e, prey, dx, dy, dz, eyeHeight, dt);
   }
 
@@ -811,13 +812,12 @@ export class Survival {
     if (!this.hooks.shield?.()) this.damage(this.tools.armor ? harm / 2 : harm, `The ${FOE_KINDS[e.kind].name} got you.`);
   }
 
-  // Bats circle and swoop, dragons spit fire and now and then dive at you, and clouds float over your head.
+  // Bats circle and swoop, and dragons spit fire and now and then dive at you.
   stepFlyer(e, prey, dx, dy, dz, dt) {
     const { world } = this, flat = Math.hypot(dx, dz) || 1, wet = y => world.get(Math.floor(e.pos[0]), Math.floor(y), Math.floor(e.pos[2])) === WATER;
     const far = Math.hypot(dx, dy + 0.6, dz) || 1;
     e.dash = Math.max(0, (e.dash ?? 0) - dt);
     if (e.kind === HORNET && !e.small && !this.practice) this.callHornets(e, dt);
-    if (e.kind === CLOUD) this.storm(e, prey, flat, dt);
     else if (e.scream > 0) this.screech(e, dt);
     else if (e.kind !== PENTADRAKE && e.sees && !e.stunned && !e.dash && !e.reload && far < 14) {
       if (e.kind === EAGLE && prey === this.player && (e.shots ?? 0) < 2) { // two screams, then a dive
@@ -845,10 +845,9 @@ export class Survival {
       if (e.dash) { to = [dx / far, (dy + 0.6) / far, dz / far]; fast *= e.kind === BAT ? 2 : 1.9; if (e.close) e.dash = Math.min(e.dash, 0.25); }
       else if (!e.sees) to = [dx / flat, Math.max(-1, Math.min(1, flat < 1.2 ? dy : dy + 1.5)), dz / flat]; // on its way to you
       else {
-        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [CLOUD]: [0.2, 3.3], [PENTADRAKE]: [5, 2.6], [EAGLE]: [7, 2.4], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind] ?? [6.5, 2.6];
-        const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === CLOUD ? 0 : e.kind === BAT ? 0.9 : 0.3;
+        const [away, high] = { [BAT]: [5, 3.4], [DRAGON]: [6.5, 2.6], [PENTADRAKE]: [5, 2.6], [EAGLE]: [7, 2.4], [HORNET]: e.small ? [3, 2] : [5.5, 2.8] }[e.kind] ?? [6.5, 2.6];
+        const out = Math.max(-1, Math.min(1, (flat - away) * 0.7)), round = e.kind === BAT ? 0.9 : 0.3;
         to = [dx / flat * out - dz / flat * round, Math.max(-1, Math.min(1, dy + high)), dz / flat * out + dx / flat * round];
-        if (e.kind === CLOUD && e.swell > 0) to = [0, 0, 0];
       }
       if (wet(e.pos[1] - 0.6)) to[1] = 1; // never into the water
       if (e.wall && !e.sees && flat > 1.2) to[1] = 1; // up and over
@@ -931,27 +930,6 @@ export class Survival {
     const { player } = this, dx = player.pos[0] - e.pos[0], dz = player.pos[2] - e.pos[2], far = Math.hypot(dx, dz) || 1;
     player.vel = [dx / far * out, up, dz / far * out];
     player.grounded = false;
-  }
-
-  // A Thunder Cloud marks a spot under itself, and a moment later lightning hits it. Step away in time!
-  storm(e, prey, flat, dt) {
-    if (e.stunned) { e.swell = 0; return; }
-    if (!(e.swell > 0)) {
-      if (!e.sees || flat > 1.4 || e.reload || prey !== this.player || e.pos[1] < prey.pos[1] + 1.8) return;
-      e.swell = 1.1;
-      e.mark = [...prey.pos];
-      this.hooks.sound?.("fuse", e.pos);
-      return;
-    }
-    const [x, y, z] = e.mark, { player } = this;
-    if (Math.floor(e.swell * 8) !== Math.floor((e.swell - dt) * 8)) this.hooks.puff?.([x, y + 0.15, z], 0xffe94a, 6, 1.6, 0.08, 0.4);
-    e.swell -= dt;
-    if (e.swell > 0) return;
-    e.reload = 2.5 + Math.random();
-    e.throwing = 0.4;
-    this.hooks.sound?.("zap", e.pos);
-    for (let k = 0; k <= 8; k++) this.hooks.puff?.([x, y + (e.pos[1] - y) * k / 8, z], 0xfff06a, 5, 1.2, 0.1, 0.4);
-    if (Math.hypot(player.pos[0] - x, player.pos[2] - z) < 1.1 && Math.abs(player.pos[1] - y) < 2.5) this.sting(e, FOE_KINDS[e.kind].harm);
   }
 
   // A Pentadrake walks for a bit, then flies for a bit. It also takes off when something is in its way.
@@ -1057,6 +1035,64 @@ export class Survival {
       this.hooks.shoot?.("shuriken", from, [dx / far, (dy + 0.2) / far, dz / far], far);
     }
     return false;
+  }
+
+  // A Tunnel Worm digs along just under the ground, where you can't hit it, but you can see the dirt move.
+  // Under you, the ground shakes. Step away! It bursts out, looks around for a bit, and dives back in.
+  // Returns true unless it's just walking along.
+  tunnel(e, prey, dx, dy, dz, flat, dt) {
+    const { world, player } = this, dirt = (n, speed, size) => this.hooks.puff?.([e.pos[0], e.pos[1] + 0.25, e.pos[2]], 0x7a5636, n, speed, size, 0.7, true);
+    const w = e.worm ??= { stage: "dig", left: 0, up: 0, side: Math.random() < 0.5 ? 1 : -1, puff: 0, snap: 0 };
+    const path = e.path ??= [], last = path[0]; // where it has been, newest first: that's where its bumps are
+    if (!last || Math.hypot(last[0] - e.pos[0], last[2] - e.pos[2]) > 0.25) { path.unshift([...e.pos]); path.length = Math.min(path.length, 24); }
+    w.left = Math.max(0, w.left - dt);
+    const out = w.stage === "up", moves = w.stage === "dig" || w.stage === "circle", wet = world.get(...e.pos.map(Math.floor)) === WATER;
+    w.up = Math.max(0, Math.min(1, w.up + (out ? 5 : -2.5) * dt));
+    e.buried = !(w.up > 0.3);
+    e.tall = e.buried ? 0.9 : FOE_KINDS[WORM].tall;
+    e.bite = Math.max(e.bite, 0.3); // it only bites from above
+    if (moves && (w.puff -= dt) <= 0) { w.puff = 0.18; dirt(2, 1.3, 0.1); }
+    if (w.stage === "dig") {
+      if (flat > 2.4 || Math.abs(dy) > 2.5 || e.stunned || !e.grounded && !wet) return false;
+      Object.assign(w, { stage: "shake", left: 1.1 });
+      this.hooks.sound?.("stomp", e.pos);
+      if (!w.told && prey === player) { w.told = true; this.hooks.say("The ground is shaking under you! Step away!"); }
+    } else if (w.stage === "shake" && !w.left) {
+      Object.assign(w, { stage: "up", left: 3.4, snap: 1 });
+      this.hooks.sound?.("roar", e.pos);
+      dirt(30, 6, 0.2);
+      if (flat < 1.35 && Math.abs(dy) < 2.5) {
+        if (prey === player) {
+          const safe = this.hooks.riding?.();
+          this.sting(e, FOE_KINDS[WORM].harm);
+          if (!safe && !this.practice && this.health > 0) this.throwPlayer(e, 6, 11);
+        } else { prey.health -= 3; prey.flash = 0.15; }
+      }
+    } else if (out) {
+      w.snap = Math.max(0, w.snap - dt);
+      if (!w.snap && !e.stunned && w.left > 0.5 && flat < 2.1 && Math.abs(dy) < 3) {
+        w.snap = 1.6;
+        e.throwing = 0.4;
+        this.hooks.sound?.("hit", e.pos);
+        if (prey === player) this.sting(e, 1); else { prey.health -= 1; prey.flash = 0.15; }
+      }
+      if (!w.left) { Object.assign(w, { stage: "circle", left: 2.6 }); dirt(20, 4, 0.16); this.hooks.sound?.("stomp", e.pos); }
+    } else if (w.stage === "circle" && !w.left) Object.assign(w, { stage: "dig", side: -w.side });
+    // While it shakes it creeps under you, but stops in time. Then it goes around you in a circle.
+    let go = [0, 0];
+    if (w.stage === "shake" && w.left > 0.6 && flat > 0.1) go = [dx, dz].map(v => v / flat * Math.min(4, flat / dt));
+    if (w.stage === "circle" && w.up === 0) { const f = flat || 1, away = Math.max(-1, Math.min(1, flat - 4.5)); go = [dx / f * away - dz / f * w.side, dz / f * away + dx / f * w.side].map(v => v * e.speed * 1.2); }
+    e.vel[0] = go[0];
+    e.vel[2] = go[1];
+    e.vel[1] = wet ? (dy > 0 ? 2.5 : -2.5) : e.wall && e.grounded ? 8.2 : Math.max(Math.min(e.vel[1], 8.2) - 26 * dt, -40);
+    if (out) e.vel[1] = Math.min(0, e.vel[1]); // hitting it doesn't knock it out of its hole
+    e.grounded = false;
+    moveAxis(world, e, 1, e.vel[1] * dt);
+    const x = moveAxis(world, e, 0, e.vel[0] * dt), z = moveAxis(world, e, 2, e.vel[2] * dt);
+    e.wall = x || z;
+    e.dig = null;
+    e.walked += Math.hypot(...go) * dt * 3;
+    return true;
   }
 
   // A Turbo Turtle tucks into its shell, spins at you and bounces off walls. Then it's dizzy. Returns true while it's busy.
@@ -1264,7 +1300,7 @@ export class Survival {
       if (was === 1 && e.camo < 1) { e.bite = Math.max(e.bite, 0.9); this.hooks.sound?.("pop", e.pos); } // a moment to react
     }
     const reach = e.kind === CHAMELEON ? 3.8 : Math.max(1.8, eyeHeight + 0.3); // a tall one can reach down to you
-    e.close = clear && length < reach && e.kind !== CLOUD; // clouds only use lightning
+    e.close = clear && length < reach;
     if (far && prey === player && clear && length >= reach && length < 6) { // stays back and uses its powers
       e.close = true;
       e.dig = null;

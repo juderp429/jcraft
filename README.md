@@ -67,6 +67,7 @@ Survival enemies come in thirty-eight kinds: Spark Zoltblocks (punk lizards crac
 - **Turbo Turtle**: an evil, very fast turtle. It tucks into its spiky shell and spins at you, bouncing off walls. Jump over it or step aside, then hit it while it's dizzy.
 - **Professor Tick-Tock**: a villain who throws gears and slows down time with his pocket watch. When he's losing, he turns back time, but only once.
 - **Baron Bolt**: a villain who shoots lightning, steals your redstone or iron, and has an electric shield that goes on and off.
+- **Tunnel Worm**: a giant worm that digs along under the ground. You can see the dirt move, but you can't hit it there. When the ground shakes under you, step away! It bursts out and throws you into the air. Hit it while it's out.
 - **Ninja Starfish**: always come in threes, and throw each other at you like throwing stars. Beat two, and the last one throws little metal stars.
 - **Pentadrake**: a dragon with five heads that walks and flies, and glows at night. One shoots poison, one ice, one fire, one lightning and one venom.
 
@@ -81,12 +82,11 @@ Six more live only in the sea, and come when you're in the water:
 - **Poison Piranha**: a fast fish with huge teeth. It spits poison that hurts a little every second, then darts in to bite.
 - **Glow Manta**: a glowing purple ray. It circles you, then gets brighter and brighter: look away, or it dazzles you. Then it swoops in and slaps you with its wings.
 
-And eight fly:
+And seven fly:
 
 - **Screech Eagle**: screams rings of sound that hurt and push you back, then dives at you. Hide behind something, or hit it while it breathes in.
 - **Doom Bat**: circles above you, then swoops down to bite.
 - **Ember Dragon**: spits fireballs, then dives at you. It has four cousins, one for each of the other heads of the Pentadrake: the **Toxic Dragon** (poison), **Frost Dragon** (ice), **Thunder Dragon** (lightning) and **Venom Dragon** (venom).
-- **Thunder Cloud**: floats over your head. When the ground sparkles, step away before the lightning.
 
 More than 1,000 types of animal, dinosaurs included, roam the land, sea and sky, and about 100 types of plant and several kinds of tree grow wild.
 There are also 1.8 billion made-up species, each worked out from its own number. Saws cut down whole trees, and a table saw turns wood into planks. There are nuclear reactors, atomic bombs, and glowing green things that you need a hazmat suit for. Invasive species live here too, such as spotted lanternflies, cane toads and Asian carp that leap out of the water. The animal guide has a list of them. In Survival, they take half a heart if you get too close.

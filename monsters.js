@@ -225,6 +225,43 @@ function scorpion() {
   tail.add(halo(poison, 0.6, 0, 0.95, -0.34));
   return done([legs, claws, tail, J([0, 0, 0], [tube([[0, 0.36, -0.5, 0.1, 0.06], [0, 0.38, -0.4, 0.24, 0.13], [0, 0.4, -0.15, 0.32, 0.18], [0, 0.4, 0.2, 0.3, 0.18], [0, 0.4, 0.46, 0.16, 0.13]], (x, y, z, nx, ny, nz) => (Math.sin(z * 34) > 0.78 ? dark : shell(x, y, z, nx, ny, nz)), { sides: 20, smooth: 7 }), ...both(s => [tube([[s * 0.06, 0.32, -0.46, 0.04, 0.05], [s * 0.07, 0.27, -0.56, 0.025, 0.03], [s * 0.03, 0.24, -0.6, 0.004, 0.005]], dark)]), ...p], g)], (e, t) => { legs.forEach((leg, i) => { leg.rotation.y = Math.sin(e.walked * 1.6 + i * 1.7) * 0.25; }); claws.forEach((claw, i) => { claw.rotation.y = Math.sin(t * 2.5 + i * 2) * 0.12; }); tail.rotation.x = e.bite > 1.2 ? -0.75 : Math.sin(t * 2) * 0.06; });
 }
+// The Tunnel Worm: a big worm that comes out of the ground, and the bumps you see while it's under there
+function worm() {
+  const pink = rgb(0xd07a68), deep = rgb(0x8a3f3c), band = rgb(0xe8a890), hide = (saddle = false) => (x, y, z, nx, ny, nz) => mix(mix(saddle ? band : pink, deep, Math.sin(y * 46) > 0.45 ? 0.55 : noise(x * 6, y * 6, z * 6) * 0.3), WHITE, nz < -0.5 ? 0.14 : 0), [g, p] = glares(0.23, 0.36, -0.3, 0.15, 0xffe040, 0x5a2026, 0.95);
+  // A tall chain of rings. Each joint hangs on the one below.
+  const LONG = 0.52, joints = [], ring = (i, r) => [tube([[0, -0.1, 0, r * 0.9, r * 0.9], [0, LONG * 0.3, 0, r * 1.06, r * 1.06], [0, LONG * 0.75, 0, r * 1.03, r * 1.03], [0, LONG + 0.06, 0, r * 0.9, r * 0.9]], hide(i === 4), { sides: 18, smooth: 8 }), ...both(s => [spike([s * r * 0.95, 0.26, 0.05], [s * (r + 0.16), 0.38, 0.12], 0.045, IVORY)])];
+  // Its head: big angry eyes, a wide jaw that swings open, two rows of teeth, and horns for digging
+  const skull = (x, y, z, nx, ny) => mix(mix(pink, deep, Math.sin(z * 34) > 0.5 && y > 0.1 ? 0.45 : noise(x * 6, y * 6, z * 6) * 0.25), rgb(0xf0c0a8), ny < -0.4 ? 0.5 : 0), row = (n, wide, y, tall) => Array.from({ length: n }, (_, k) => { const a = (k / (n - 1) - 0.5) * 2.5, x = Math.sin(a) * wide, z = -0.1 - Math.cos(a) * 0.56, l = tall * (k === 2 || k === n - 3 ? 1.7 : 1); return spike([x, y, z], [x * 0.94, y - l, z - 0.02], 0.05, IVORY); });
+  const jaw = J([0, 0.04, 0.1], [tube([[0, -0.08, 0.14, 0.26, 0.12], [0, -0.12, -0.2, 0.42, 0.13], [0, -0.1, -0.52, 0.36, 0.11], [0, -0.07, -0.74, 0.2, 0.07], [0, -0.06, -0.8, 0.05, 0.03]], skull, { sides: 18 }), ball(0, -0.01, -0.3, 0.33, 0.04, 0.36, 0x5a1020), tube([[0, 0.02, -0.1, 0.1, 0.04], [0, 0.06, -0.4, 0.13, 0.04], [0, 0.04, -0.62, 0.07, 0.03], [0, 0.02, -0.68, 0.02, 0.015]], 0xe0508a), ...row(8, 0.37, 0, -0.14)]);
+  const head = J([0, LONG, 0.02], [], [], J([0, 0.16, 0], [tube([[0, 0.02, 0.3, 0.2, 0.2], [0, 0.1, 0.12, 0.42, 0.34], [0, 0.18, -0.14, 0.48, 0.34], [0, 0.17, -0.42, 0.43, 0.24], [0, 0.13, -0.66, 0.27, 0.15], [0, 0.1, -0.76, 0.06, 0.05]], skull, { sides: 20, smooth: 7 }), ball(0, 0.02, -0.24, 0.36, 0.07, 0.38, 0x40081a), ...row(8, 0.37, 0.07, 0.15), ...both(s => [tube([[s * 0.34, 0.36, 0.02, 0.09, 0.09], [s * 0.52, 0.52, 0.0, 0.07, 0.07], [s * 0.58, 0.74, -0.12, 0.004, 0.004]], IVORY), ball(s * 0.08, 0.24, -0.66, 0.035, 0.03, 0.03, 0x401418)]), ...[0, 1, 2].map(k => spike([0, 0.46 - k * 0.06, -0.1 + k * 0.16], [0, 0.72 - k * 0.1, 0.04 + k * 0.2], 0.07, IVORY)), ...p], g, jaw));
+  for (let i = 6; i >= 0; i--) { // from the top down. The bottom two stay in the ground.
+    const r = 0.43 - i * 0.014, j = new THREE.Group(); j.position.set(0, i ? LONG : 0, 0);
+    j.add(mesh(ring(i, r)), joints[0] ?? head);
+    joints.unshift(j);
+  }
+  const tall = new THREE.Group(); tall.add(joints[0]);
+  // The ground: a ring of dirt around its hole, and nine bumps with its back peeking out. They turn the color of the ground.
+  const soil = (x, y, z, nx, ny) => { const k = 0.62 + noise(x * 9, y * 9, z * 9) * 0.35 + Math.max(0, ny) * 0.12; return [k, k, k]; }, clods = (n, r, size) => Array.from({ length: n }, (_, k) => { const a = k / n * 6.283 + hash(k, n, 1) * 0.5, s = size * (0.7 + hash(k, 7, 2) * 0.7); return ball(Math.cos(a) * r, s * 0.3, Math.sin(a) * r, s, s * 0.75, s, soil, { sides: 7, smooth: 1, shag: 0.25 }); });
+  const hole = J([0, 0, 0], clods(13, 0.56, 0.2)), bumps = Array.from({ length: 9 }, (_, i) => { const r = i ? 0.5 - i * 0.032 : 0.62, dirt = mesh([ball(0, 0, 0, r, r * 0.78, r, soil, { sides: 11, smooth: 1, shag: 0.22 }), ...clods(7, r * 0.95, 0.11)]), back = mesh([tube([[0, -0.1, -0.34, 0.05, 0.05], [0, 0.06, -0.2, r * 0.36, r * 0.36], [0, 0.12, 0, r * 0.44, r * 0.44], [0, 0.06, 0.2, r * 0.36, r * 0.36], [0, -0.1, 0.34, 0.05, 0.05]], (x, y, z) => mix(pink, deep, Math.sin(z * 42) > 0.4 ? 0.55 : 0.05), { sides: 12, smooth: 6 })]), b = new THREE.Group(); b.add(dirt, back); return Object.assign(b, { dirt, back, r }); });
+  const ground = [hole.children[0], ...bumps.map(b => b.dirt)];
+  return done([tall, hole, bumps], (e, t) => {
+    const { stage = "up", up = 1, snap = 0 } = e.worm ?? {}, shakes = stage === "shake", bites = e.throwing > 0 || stage === "up" && up < 1, cos = Math.cos(e.yaw ?? 0), sin = Math.sin(e.yaw ?? 0), spots = [e.pos ?? [0, 0, 0], ...(e.path ?? [])];
+    for (const part of ground) part.userData.color.set(e.ground ?? 0x8a6242);
+    tall.visible = up > 0.02; tall.position.y = -1.05 - (1 - up) * (1 - up) * 3.8; hole.visible = up > 0.02; hole.scale.setScalar(Math.min(1, up * 2));
+    joints.forEach((j, i) => { const k = i / 6; j.rotation.x = Math.sin(t * 1.9 - i * 0.55) * 0.07 + (i === 2 ? 0.14 : i > 3 ? -0.14 : 0) - (bites && i > 2 ? 0.13 : 0); j.rotation.z = Math.sin(t * 1.4 - i * 0.6) * 0.09 * (0.4 + k); });
+    head.rotation.x = bites ? 0.75 : 0.1 + Math.sin(t * 2.1) * 0.08; jaw.rotation.x = bites ? -0.85 : -0.28 + Math.sin(t * 3) * 0.14;
+    let at = 0, used = 0, far = 0; // each bump sits a bit further back along the way it came
+    bumps.forEach((b, i) => {
+      const want = i * 0.5; let a = spots[at], c = spots[at + 1], long = c ? Math.hypot(a[0] - c[0], a[2] - c[2]) : 0;
+      while (c && used + long < want) { used += long; at++; a = spots[at]; c = spots[at + 1]; long = c ? Math.hypot(a[0] - c[0], a[2] - c[2]) : 0; }
+      b.visible = stage !== "up" && up < 0.3 && (i === 0 || Boolean(c)); if (!b.visible) return;
+      const f = c && long ? (want - used) / long : 0, [x, y, z] = [0, 1, 2].map(k => a[k] + ((c ?? a)[k] - a[k]) * f - spots[0][k]), wave = Math.sin(t * 9 - i * 0.95);
+      b.position.set(x * cos - z * sin, y - 0.04 + (shakes ? Math.sin(t * 60 + i * 2) * 0.05 : 0), x * sin + z * cos);
+      const [u, v] = c ? [a[0] - c[0], a[2] - c[2]] : [0, 0]; if (u || v) b.rotation.y = Math.atan2(-u, -v) - (e.yaw ?? 0);
+      b.scale.set(1, (shakes && !i ? 1.35 : 0.95) + wave * 0.25, 1); b.back.visible = i > 0; b.back.position.y = b.r * 0.3 + wave * 0.14;
+    });
+  });
+}
 function spider() {
   const steel = metal(0xa8b0b8), dark = metal(0x4a5260), mid = metal(0x707a8a), red = 0xff3040, amber = 0xffb020;
   const legs = [-1, 1].flatMap(s => [0, 1, 2, 3].map(k => { const z = (k - 1.5) * 0.14; return J([s * 0.36, 1.05, -0.35 + k * 0.32], [ball(0, 0, 0, 0.1, 0.1, 0.1, steel), tube([[0, 0, 0, 0.055, 0.055], [s * 0.3, 0.2, z * 0.5, 0.075, 0.075], [s * 0.52, 0.3, z, 0.05, 0.05]], steel, { sides: 10 }), rod([s * 0.1, -0.02, z * 0.2], [s * 0.5, 0.2, z], 0.022, 0x2a2e38), tube([[s * 0.53, 0.28, z, 0.06, 0.06], [s * 0.62, -0.1, z * 1.3, 0.07, 0.07], [s * 0.67, -0.5, z * 1.5, 0.04, 0.04], [s * 0.72, -1.03, z * 1.8, 0.006, 0.006]], dark, { sides: 10 }), tube([[s * 0.6, -0.02, z * 1.25, 0.08, 0.08], [s * 0.61, -0.07, z * 1.27, 0.08, 0.08]], steel)], [ball(s * 0.53, 0.3, z, 0.075, 0.075, 0.075, amber)]); }));
@@ -360,14 +397,6 @@ const dragon = breed => () => {
   all.add(...wings, jaw, mouth, breath, ...tail, ...legs, ...extra.flat(2), J([0, 0, 0], [tube([[0, 0.6, 0.48, 0.15, 0.15], [0, 0.6, 0.3, 0.23, 0.23], [0, 0.64, 0.02, 0.28, 0.29], [0, 0.72, -0.22, 0.22, 0.24], [0, 0.86, -0.36, 0.15, 0.16], [0, 1.05, -0.44, 0.12, 0.125], [0, 1.18, -0.5, 0.11, 0.11]], hide, { sides: 20, smooth: 7 }), ...[-0.34, -0.18, 0, 0.18, 0.36].map((z, i) => spike([0, [1.0, 0.94, 0.9, 0.84, 0.76][i], z + (i ? 0 : 0.03)], [0, [1.16, 1.14, 1.1, 1.02, 0.92][i], z + 0.12], 0.045, belly))]), J([0, 1.22, -0.56], parts, lights));
   return done([all], (e, t) => { const beat = Math.sin(t * 7 + e.phase); all.position.y = -beat * 0.08; wings.forEach((wing, i) => { const s = i ? 1 : -1; wing.rotation.z = (0.15 + beat * 0.6) * s; wing.tip.rotation.z = Math.sin(t * 7 + e.phase - 0.9) * 0.45 * s; }); mouth.visible = breath.visible = e.throwing > 0 || e.dash > 0; jaw.rotation.x = mouth.visible ? -0.55 : -0.08; tail.forEach((part, i) => { part.position.x = Math.sin(t * 3 - i * 0.5) * 0.035 * (i + 1); }); legs.forEach((leg, i) => { leg.rotation.x = 0.35 + Math.sin(t * 2 + i) * 0.1; }); move?.(e, t); });
 };
-function cloud() {
-  const all = body(), gray = (x, y, z, nx, ny) => mix(mix(rgb(0x3a4054), rgb(0x9aa2b8), Math.max(0, Math.min(1, ny * 0.5 + 0.5))), BLACK, noise(x * 5, y * 5, z * 5) * 0.25), spark = 0xffe94a;
-  const puffs = [[0, 0.55, 0.05, 0.56, 0.36, 0.44], [-0.46, 0.46, 0.06, 0.34, 0.28, 0.34], [0.48, 0.48, 0.02, 0.35, 0.3, 0.35], [-0.24, 0.84, 0.08, 0.34, 0.28, 0.32], [0.22, 0.9, 0.06, 0.36, 0.3, 0.33], [0.02, 0.34, 0.14, 0.5, 0.2, 0.4], [-0.7, 0.42, 0.1, 0.18, 0.15, 0.2], [0.74, 0.42, 0.08, 0.2, 0.16, 0.2], [0, 0.72, 0.3, 0.42, 0.34, 0.3]].map(([x, y, z, a, b, c]) => { const m = mesh([ball(0, 0, 0, a, b, c, gray, { sides: 16, smooth: 2, shag: 0.06 })]); m.position.set(x, y, z); return m; });
-  const bolts = [-0.4, 0, 0.42].map((x, i) => { const m = mesh([tube([[0, 0.14, 0, 0.05, 0.03], [0.08, -0.06, 0, 0.05, 0.03], [-0.04, -0.08, 0, 0.05, 0.03], [0.05, -0.28, 0, 0.035, 0.025], [-0.02, -0.3, 0, 0.03, 0.02], [0.03, -0.52 - i % 2 * 0.1, 0, 0.003, 0.003]], spark, { sides: 6, smooth: 1 })], { glow: true }); m.position.set(x, 0.15, 0); return m; }), drops = Array.from({ length: 9 }, (_, i) => { const m = mesh([tube([[0, 0.08, 0, 0.003, 0.003], [0, 0, 0, 0.022, 0.022], [0, -0.02, 0, 0.003, 0.003]], 0x6ab8ff, { sides: 6 })]); m.position.set((i - 4) * 0.14, 0, (i * 5 % 3 - 1) * 0.2); return m; });
-  const [g, p] = glares(0.2, 0.62, -0.44, 0.11, spark, gray, 0.95), face = J([0, 0, 0], [...both(s => [ball(s * 0.2, 0.62, -0.4, 0.14, 0.12, 0.06, 0x1c2030)]), tube([[-0.2, 0.34, -0.36, 0.01, 0.014], [-0.1, 0.4, -0.415, 0.022, 0.022], [0, 0.42, -0.425, 0.024, 0.024], [0.1, 0.4, -0.415, 0.022, 0.022], [0.2, 0.34, -0.36, 0.01, 0.014]], 0x141824), ...p], g), glow = halo(spark, 1.6, 0, 0.4, 0);
-  all.add(...puffs, ...bolts, ...drops, face, glow);
-  return done([all], (e, t) => { const angry = e.swell > 0; all.position.set(angry ? Math.sin(t * 60) * 0.04 : 0, Math.sin(t * 1.6 + e.phase) * 0.08, 0); puffs.forEach((m, i) => { m.scale.setScalar((angry ? 1.1 : 1) + Math.sin(t * 2 + i * 1.7) * 0.05); }); bolts.forEach((bolt, i) => { bolt.visible = angry ? Math.sin(t * 30 + i * 2) > -0.3 : e.throwing > 0 || Math.sin(t * 5 + i * 2.1) > 0.75; }); glow.material.opacity = angry ? 0.6 : 0.12; drops.forEach((drop, i) => { drop.position.y = 0.1 - (t * 1.6 + i * 0.37) % 1 * 0.9; }); });
-}
 function hornet() {
   const all = body(), gold = rgb(0xf8b818), black = rgb(0x1c1820), bands = (x, y, z, nx, ny) => mix(Math.sin(z * 24 + 0.5) > 0 ? gold : black, WHITE, Math.max(0, ny - 0.6) * 0.35), [g, p] = [both(s => [ball(s * 0.16, 0.98, -0.64, 0.1, 0.16, 0.12, 0xff3060, { sides: 12 })]), both(s => [ball(s * 0.17, 1.04, -0.755, 0.025, 0.03, 0.015, 0xffc0d0, { sides: 6 }), tube([[s * 0.04, 1.1, -0.76, 0.014, 0.014], [s * 0.15, 1.18, -0.73, 0.03, 0.026], [s * 0.27, 1.16, -0.6, 0.01, 0.01]], black)])];
   const wing = s => J([s * 0.14, 1.02, 0], [tube([[0, 0, -0.12, 0.02, 0.02], [s * 0.3, 0.02, -0.18, 0.016, 0.016], [s * 0.8, 0.01, -0.14, 0.008, 0.008], [s * 1.02, 0, -0.02, 0.003, 0.003]], 0x6a5438, { sides: 6 })]), wings = [-1, 1].map(s => { const w = wing(s), pane = mesh([tube([[0, 0, -0.06, 0.004, 0.07], [s * 0.3, 0.01, -0.04, 0.004, 0.17], [s * 0.7, 0.005, 0.0, 0.004, 0.17], [s * 1.02, 0, 0.04, 0.003, 0.05]], 0xe0f4ff, { sides: 12, smooth: 5 }), tube([[0, -0.02, 0.1, 0.004, 0.05], [s * 0.3, -0.02, 0.22, 0.004, 0.12], [s * 0.6, -0.02, 0.3, 0.004, 0.1], [s * 0.74, -0.02, 0.33, 0.003, 0.03]], 0xc0e4f8, { sides: 12, smooth: 5 })], { opacity: 0.6 }); w.add(pane); return w; });
@@ -484,7 +513,7 @@ function doomzolt() {
 }
 
 // In the same order as FOE_KINDS
-const MONSTERS = [spark, flame, shadowling, golem, slime, witch, pirate, eel, scorpion, spider, ghost, razorjaw, kraken, jelly, puffer, bat, dragon("ember"), cloud, panda, cobra, brute, chameleon, twister, boomer, hornet, doomzolt, pentadrake, turtle, eagle, piranha, tickTock, baronBolt, dragon("toxic"), dragon("frost"), dragon("thunder"), dragon("venom"), manta, redPanda, ninja];
+const MONSTERS = [spark, flame, shadowling, golem, slime, witch, pirate, eel, scorpion, spider, ghost, razorjaw, kraken, jelly, puffer, bat, dragon("ember"), worm, panda, cobra, brute, chameleon, twister, boomer, hornet, doomzolt, pentadrake, turtle, eagle, piranha, tickTock, baronBolt, dragon("toxic"), dragon("frost"), dragon("thunder"), dragon("venom"), manta, redPanda, ninja];
 export function monster(kind) {
   making = kind;
   made = 0;
