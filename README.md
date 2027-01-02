@@ -158,7 +158,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `models.js`: 3D models of enemies, guardians and vehicles
 - `weapons.js`: the list of weapons, and how shots fly and explode
 - `monsters.js`: what all the enemies look like
-- `foes.js`: thorns and sound rings that enemies make
+- `foes.js`: the three blocky enemies, and thorns and sound rings that enemies make
 - `effects.js`: draws sparks, smoke and shots
 - `redstone.js`: how redstone power travels
 - `gadgets.js`: redstone things, figurines, kitchen and bedroom things, and candy

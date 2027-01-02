@@ -4,6 +4,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { rgb, mix, hash, noise, skin, tube, ball, both, sculpt, WHITE, BLACK } from "./sculpt.js";
 import { eye, IVORY, BONE } from "./mammals.js";
+import { shadowling, slime, redPanda } from "./foes.js";
 import { livePlan, moveLimbs } from "./creatures.js";
 
 // ---------- Tools ----------
@@ -109,14 +110,6 @@ function flame() {
   const glow = halo(fire, 1.5, 0, 1.95, 0);
   return done([o.all, glow], (e, t) => { march(o, e, t); fires.forEach((f, i) => { f.scale.set(1 + Math.sin(t * 9 + i * 2) * 0.12, 1 + Math.sin(t * 11 + i * 1.7) * 0.2, 1); f.rotation.z = Math.sin(t * 7 + i) * 0.12; }); glow.material.opacity = 0.4 + Math.sin(t * 9) * 0.06; });
 }
-function shadowling() {
-  const hide = coat(0x6a5a86, 0x40345a, "patches", { patches: 4, plain: true }), dark = coat(0x3c304e), [g, p] = glares(0.075, 0.22, -0.155, 0.036, 0xffd23e, 0x2c2240);
-  const wisp = (s, a) => tube([[s * 0.1, 0, 0.1, 0.07, 0.03], [s * 0.16, -0.35, 0.18, 0.08, 0.02], [s * (0.14 + a), -0.75, 0.24, 0.004, 0.004]], 0x2e2440);
-  const o = person({ leg: dark, foot: 0x2a2038, arm: hide, hand: 0x4a3d5e, torso: dark, head: hide, arms: claws(0x1c1626, 0.12), chest: [[...both(s => [spike([s * 0.2, 1.33, 0.02], [s * 0.34, 1.5, 0.08], 0.05, 0x3c304e)]), ...[0, 1, 2].map(k => spike([0, 1.3 - k * 0.14, 0.11], [0, 1.36 - k * 0.14, 0.26], 0.035, 0x2e2440))], []],
-    face: [[...both(s => [spike([s * 0.1, 0.33, 0], [s * 0.2, 0.58, 0.06], 0.05, 0x3c304e)]), ball(0, 0.07, -0.1, 0.12, 0.07, 0.1, hide), tube([[-0.08, 0.085, -0.19, 0.008, 0.01], [0, 0.065, -0.205, 0.01, 0.014], [0.08, 0.085, -0.19, 0.008, 0.01]], 0x120c1c, { sides: 6 }), ...[-0.05, -0.015, 0.02, 0.055].map(x => spike([x, 0.09, -0.2], [x, 0.05, -0.2], 0.01, IVORY)), ...p], g] });
-  const cape = J([0, 1.3, 0.05], [wisp(1, 0.05), wisp(-1, 0.02), tube([[0, 0, 0.1, 0.12, 0.03], [0, -0.4, 0.2, 0.13, 0.02], [0, -0.85, 0.26, 0.004, 0.004]], 0x362a4a)]);
-  return done([o.all, cape], (e, t) => { march(o, e, t); cape.rotation.x = -0.1 - Math.abs(Math.sin(e.walked)) * 0.2 - Math.sin(t * 2) * 0.05; });
-}
 function golem() {
   const ice = (x, y, z, nx, ny, nz) => { const k = noise(x * 5 + 3, y * 5, z * 5); return mix(mix(rgb(0x6ab4e0), rgb(0xd8f2ff), k), WHITE, Math.max(0, ny) * 0.5); }, blue = 0x30e0ff, snow = { shag: 0.18, sides: 14 }, [g, p] = glares(0.11, 0.34, -0.31, 0.055, blue, 0x4a86b0);
   const legs = [-1, 1].map(s => J([s * 0.28, 1.05, 0], [tube([[0, 0.06, 0, 0.2, 0.22], [0, -0.3, 0, 0.23, 0.25], [0, -0.55, 0, 0.18, 0.2], [0, -0.92, -0.02, 0.24, 0.27], [0, -1.04, -0.03, 0.25, 0.3]], ice, { sides: 9, smooth: 1 }), ball(0, -0.9, -0.05, 0.28, 0.13, 0.33, 0xf0faff, snow), ...[-1, 0, 1].map(a => spike([a * 0.12, -0.98, -0.28], [a * 0.15, -1.02, -0.44], 0.045, 0xe0f6ff))]));
@@ -124,14 +117,6 @@ function golem() {
   const head = J([0, 2.3, -0.1], [tube([[0, 0.02, 0, 0.2, 0.2], [0, 0.18, -0.03, 0.29, 0.28], [0, 0.4, -0.03, 0.27, 0.27], [0, 0.52, 0, 0.16, 0.18]], ice, { sides: 9, smooth: 1 }), ...[[0, 0.3], [-0.14, 0.2], [0.14, 0.2], [-0.24, 0.1], [0.24, 0.1]].map(([x, l]) => spike([x, 0.42, 0.02], [x * 1.3, 0.5 + l, 0.06], 0.07, 0xd0f4ff)), ...[-0.15, -0.08, 0, 0.08, 0.15].map((x, i) => spike([x, 0.12, -0.27], [x, -0.06 - (i % 2) * 0.1, -0.29], 0.035, 0xe8fbff)), tube([[-0.14, 0.14, -0.29, 0.012, 0.016], [0, 0.11, -0.31, 0.014, 0.022], [0.14, 0.14, -0.29, 0.012, 0.016]], 0x1e4a68, { sides: 6 }), ...p], g);
   const torso = J([0, 0, 0], [tube([[0, 0.95, 0, 0.3, 0.24], [0, 1.2, 0, 0.4, 0.32], [0, 1.6, 0, 0.46, 0.37], [0, 2, 0.02, 0.6, 0.42], [0, 2.26, 0.03, 0.46, 0.34], [0, 2.4, 0, 0.2, 0.2]], ice, { sides: 11, smooth: 2 }), ball(0, 2.2, 0.04, 0.66, 0.2, 0.42, 0xf0faff, snow), ...[0, 1, 2, 3].map(k => spike([(k % 2 - 0.5) * 0.3, 2.1 - k * 0.2, 0.34], [(k % 2 - 0.5) * 0.5, 2.5 - k * 0.2, 0.6], 0.09, 0xc8f0ff))], [spike([0, 1.72, -0.34], [0, 1.95, -0.42], 0.1, blue), spike([0, 1.72, -0.34], [0, 1.45, -0.4], 0.1, blue), tube([[-0.25, 1.9, -0.37, 0.006, 0.006], [-0.1, 1.76, -0.39, 0.012, 0.012], [0, 1.72, -0.39, 0.012, 0.012]], blue, { sides: 5 }), tube([[0.22, 1.45, -0.36, 0.006, 0.006], [0.1, 1.64, -0.38, 0.012, 0.012], [0, 1.72, -0.39, 0.012, 0.012]], blue, { sides: 5 })]);
   return done([legs, arms, torso, head, halo(blue, 1.1, 0, 1.72, -0.4)], (e, t) => { const step = Math.sin(e.walked * 0.9) * 0.45; legs[0].rotation.x = step; legs[1].rotation.x = -step; arms[0].rotation.x = e.bite > 0.6 ? 1.6 : -step * 0.8; arms[1].rotation.x = e.throwing > 0 ? 2.2 : e.dig ? 1.2 + Math.sin(t * 14) * 0.5 : step * 0.8; head.rotation.y = Math.sin(t * 0.9) * 0.12; });
-}
-function slime() {
-  const all = body(), crust = (x, y, z, nx, ny) => { const c = noise(x * 6 + 5, y * 6, z * 6), d = Math.abs(c - 0.5); return d < 0.055 ? rgb(0xff8a1c) : d < 0.085 ? rgb(0xb83a10) : mix(rgb(0x4a140c), BLACK, Math.max(0, -ny) * 0.4); }, [g, p] = glares(0.24, 0.62, -0.46, 0.12, 0xffe060, 0x2a0a08, 0.9);
-  all.add(J([0, 0, 0], [tube([[0, 0.02, 0, 0.5, 0.5], [0, 0.12, 0, 0.62, 0.62], [0, 0.4, 0, 0.56, 0.56], [0, 0.75, 0, 0.47, 0.47], [0, 1, 0, 0.27, 0.27], [0, 1.08, 0, 0.05, 0.05]], crust, { sides: 26, smooth: 6 }), ...p, ...[-0.22, -0.08, 0.08, 0.22].map(x => spike([x, 0.44 - Math.abs(x) * 0.15, -0.55 + Math.abs(x) * 0.2], [x, 0.31 - Math.abs(x) * 0.15, -0.58 + Math.abs(x) * 0.2], 0.03, 0xffe0a0))], [...g, tube([[-0.3, 0.42, -0.46, 0.02, 0.02], [-0.12, 0.34, -0.545, 0.05, 0.03], [0.12, 0.34, -0.545, 0.05, 0.03], [0.3, 0.42, -0.46, 0.02, 0.02]], 0xff9a20, { sides: 8 }), tube([[0, 0.01, 0, 0.72, 0.72], [0, 0.07, 0, 0.66, 0.66], [0, 0.12, 0, 0.5, 0.5]], 0xff7a14, { sides: 22 }), ...[[0.5, 0.2], [-0.55, 0.15], [0.1, -0.6]].map(([x, z]) => ball(x, 0.07, z, 0.12, 0.06, 0.12, 0xffa030))]));
-  const bits = [0, 1, 2].map(i => mesh([ball(0, 0, 0, 0.06, 0.09, 0.06, i % 2 ? 0xffe060 : 0xff8a1c)], { glow: true })), glow = halo(0xff6a10, 2, 0, 0.3, 0);
-  bits.forEach((b, i) => { b.position.set([0.2, -0.24, 0.05][i], 1.2, [0.1, -0.05, 0.2][i]); });
-  all.add(...bits, glow);
-  return done([all], (e, t) => { const size = e.small ? 0.5 : 0.85, tall = e.grounded ? 0.86 + Math.sin(t * 7) * 0.06 : 1 + Math.min(0.25, Math.abs(e.vel?.[1] ?? 0) * 0.03); all.scale.set(size / Math.sqrt(tall), size * tall, size / Math.sqrt(tall)); bits.forEach((bit, i) => { const k = (t * 0.5 + i * 0.35) % 1; bit.position.y = 1 + k * 0.7; bit.scale.setScalar(1 - k * 0.7); }); glow.material.opacity = 0.34 + Math.sin(t * 3) * 0.06; });
 }
 function witch() {
   const all = body(), green = coat(0x8ab46a, 0x6a9050, "patches", { patches: 7 }), robe = cloth(0x3a6034), pink = 0xff50c0, [g, p] = glares(0.07, 0.24, -0.15, 0.034, pink, 0x3a2c50);
@@ -269,14 +254,6 @@ function panda() {
   const arms = [arm(-1), arm(1, cane)], cape = J([0, 1.74, 0.3], [tube([[0, 0.02, 0.02, 0.38, 0.05], [0, -0.3, 0.14, 0.5, 0.045], [0, -0.85, 0.26, 0.58, 0.04], [0, -1.3, 0.34, 0.6, 0.035]], cloth(0xb8202c), { sides: 22 }), tube([[0, -1.27, 0.335, 0.61, 0.045], [0, -1.36, 0.35, 0.61, 0.04]], gold, { sides: 20 }), ball(0, 0.02, -0.02, 0.44, 0.1, 0.3, 0xf8f4ea, { shag: 0.25, sides: 16 })]);
   const head = J([0, 1.8, -0.05], [ball(0, 0.34, -0.04, 0.38, 0.34, 0.33, white, { ...fur, smooth: 2 }), ...both(s => [ball(s * 0.3, 0.64, 0.02, 0.13, 0.13, 0.07, black, { shag: 0.12 }), ball(s * 0.15, 0.4, -0.31, 0.11, 0.13, 0.06, black, { sides: 12 })]), ball(0, 0.22, -0.34, 0.17, 0.12, 0.13, white), ball(0, 0.28, -0.465, 0.06, 0.04, 0.03, 0x1a1a1e), tube([[-0.11, 0.17, -0.42, 0.01, 0.012], [0, 0.14, -0.465, 0.014, 0.02], [0.11, 0.17, -0.42, 0.01, 0.012]], 0x6a2028, { sides: 6 }), ...fangs(0.06, 0.165, -0.45, 0.07), tube([[0, 0.6, -0.02, 0.33, 0.3], [0, 0.72, -0.02, 0.34, 0.31], [0, 0.72, -0.02, 0.3, 0.27]], gold, { sides: 22, smooth: 1 }), ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 6.283, x = Math.sin(a) * 0.32, z = -0.02 - Math.cos(a) * 0.29, h = i % 2 ? 0.12 : i ? 0.2 : 0.28; return spike([x, 0.7, z], [x * 1.05, 0.74 + h, z * 1.05], 0.06, gold); }), ...p], [...g, ball(0, 0.66, -0.34, 0.05, 0.05, 0.03, ruby), ...[1, 3, 5, 7].map(i => { const a = i / 8 * 6.283; return ball(Math.sin(a) * 0.33, 0.66, -0.02 - Math.cos(a) * 0.3, 0.03, 0.03, 0.03, 0x40c8ff, { sides: 7 }); })]);
   return done([legs, arms, cape, head, J([0, 0, 0], [tube([[0, 0.62, 0, 0.3, 0.28], [0, 0.8, -0.02, 0.48, 0.44], [0, 1.1, -0.04, 0.53, 0.48], [0, 1.45, 0, 0.47, 0.4], [0, 1.7, 0, 0.34, 0.29], [0, 1.85, 0, 0.2, 0.2]], (x, y, z, ...n) => (y > 1.42 + Math.sin(x * 12) * 0.03 ? black(x, y, z, ...n) : white(x, y, z, ...n)), { ...fur, sides: 22, smooth: 6 })], [ball(0, 1.72, -0.34, 0.06, 0.06, 0.03, ruby)])], (e, t) => { legs.forEach((leg, i) => { leg.rotation.x = Math.sin(e.walked * 1.2 + i * Math.PI) * 0.5; }); arms[0].rotation.x = e.bite > 0.6 ? 1.6 : Math.sin(e.walked * 1.2) * 0.4; arms[1].rotation.x = e.throwing > 0 ? 1.9 : 0.15 + Math.sin(t * 2) * 0.06; cape.rotation.x = -0.05 - Math.abs(Math.sin(e.walked * 0.8 + t)) * 0.1; head.rotation.z = Math.sin(t * 1.7) * 0.05; });
-}
-function redPanda() {
-  const c = creature({ plan: "quad", kin: "Red panda", name: "Red panda", main: 0xb8481c, second: 0xf4ead8, traits: "pointed bushy fluffy", size: 1 }, (plan, lights) => {
-    for (const s of [1, -1]) { const [g, p] = glare(s, 0.056, 0.614, -0.522, 0.036, 0xffe040, 0xf4ead8, 0.85); lights.push(...g); plan.boxes.push(...p); }
-    plan.boxes.push(tube([[0, 0.652, -0.43, 0.116, 0.104], [0, 0.682, -0.43, 0.098, 0.09]], metal(0xf0c030), { sides: 18, smooth: 1 }), ...both(s => [tube([[s * 0.02, 0.665, -0.33, 0.016, 0.01], [s * 0.05, 0.64, -0.22, 0.022, 0.008], [s * 0.09, 0.58, -0.13, 0.006, 0.005]], 0xf0c030)]), tube([[0, 0.5, -0.33, 0.14, 0.15], [0, 0.45, -0.28, 0.15, 0.16]], 0xb8202c, { sides: 14, shag: 0.06 }), ...fangs(0.02, 0.575, -0.6, 0.035, 0.008));
-    lights.push(ball(0, 0.668, -0.53, 0.02, 0.018, 0.012, 0xff3050));
-  });
-  return done([c], (e, t) => { const leaps = e.pounce > 0; moveLimbs(c, e.walked * 1.5, true, false, 1); if (leaps) c.userData.limbs.forEach(({ mesh: m, axis }, i) => { if (axis === "x") m.rotation.x = i % 2 ? 1 : -0.8; }); c.rotation.x = leaps ? 0.25 : 0; c.position.y = leaps ? 0.05 : 0; });
 }
 function cobra() {
   const scales = (x, y, z, nx, ny, nz) => (Math.sin(x * 46 + y * 46) * Math.sin(y * 46 - x * 46 + z * 40) > 0.55 ? rgb(0x6a44b0) : rgb(0x3a1f6e)), belly = rgb(0xe8c84a), front = (x, y, z, nx, ny, nz) => (nz < -0.5 && Math.abs(x) < 0.16 ? mix(belly, BLACK, Math.sin(y * 55) > 0.7 ? 0.35 : 0) : scales(x, y, z, nx, ny, nz)), pink = 0xff4ad0, aqua = 0x4affea;
