@@ -45,7 +45,7 @@ Read CLAUDE.md, then look at the closest thing already in the game and build on 
 You are the Sonnet builder for jcraft: clear jobs that follow a pattern.
 Do: <the job>
 Copy how this works: <something already in the game>
-Read CLAUDE.md first. Change only what the job needs. Test it, push to main and check that it's live. If it turns out to need a new system or a big decision, stop and tell me so that I can give it to Opus.
+Read CLAUDE.md first. Change only what the job needs. Try it out, push to main and check that it's live. If it turns out to need a new system or a big decision, stop and tell me so that I can give it to Opus.
 ```
 
 **Haiku**
@@ -71,20 +71,20 @@ An enemy's number is its place in the list, so these must all stay in the same o
 4. What it shoots, if anything: `SHOTS` in `weapons.js`.
 5. The enemy list and the number of kinds in `README.md`.
 
-Make it fair: give a warning before a big attack, and a way to dodge it. Players have 15 health. Test that standing still hurts, and that dodging works.
+Make it fair: give a warning before a big attack, and a way to dodge it. Players have 15 health. Check that standing still hurts, and that dodging works.
 
-## Testing
+## Trying it out
 
-- Run it: `python3 -m http.server 8123`, then open http://localhost:8123/.
-- Check for typing mistakes: copy the file to `something.mjs` outside the project and run `node --check` on it (on a `.js` file that misses them).
-- Play-test with Playwright. `window.jcraft` has `player`, `world`, `survival`, `animals`, `step()` and more. `jcraft.step()` plays 1/120 of a second, so a minute can be tested in moments.
-- Look at a picture of anything you can see in the game, and check for errors in the browser console.
-- Try Survival, Creative and Deathcore when a change could affect them, and load an old world when it could affect saving.
+This is a game, so keep it light: no test scripts or test files in the repository.
+
+- Run it with `python3 -m http.server 8123`, open http://localhost:8123/, and play the thing you changed.
+- Look at it, and check that the browser console has no errors. `window.jcraft` lets you reach the player, the world and the enemies.
+- Load an old world too when a change touches saving or the list of blocks.
 
 ## Pushing
 
-- Everything on `main` goes live within a minute or so. Only push there when it's tested. No pull requests unless asked.
-- Big or risky work stays on a branch until the owner says yes. Then bring it up to date with `main`, test again and merge.
+- Everything on `main` goes live within a minute or so. Only push there when you've tried it and it works. No pull requests unless asked.
+- Big or risky work stays on a branch until the owner says yes. Then bring it up to date with `main`, try it again and merge.
 - Other sessions push too: `git pull --rebase` first. Never force-push `main`.
 - After pushing, check that the live site has the change before saying that it's live.
 - This repository is public: no passwords, keys, emails or private details, in code or in this file.
