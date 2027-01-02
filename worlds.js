@@ -5,7 +5,7 @@ import { SAVE_KEYS } from "./world.js";
 const LIST = "jcraft-worlds";
 const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = list => { try { localStorage.setItem(LIST, JSON.stringify(list)); } catch { /* the list just isn't remembered */ } };
-const NAMES = { creative: "Creative world", survival: "Survival world", deathcore: "Deathcore world" };
+const NAMES = { creative: "Creative world", survival: "Survival world", deathcore: "Deathcore world", story: "Story world" };
 
 // The worlds, the one played last coming first.
 export function listWorlds() {

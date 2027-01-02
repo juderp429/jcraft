@@ -19,7 +19,7 @@
     .slot span { position: absolute; left: 4px; top: 0; font-size: 12px; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
     .slot b { position: absolute; right: 4px; bottom: 0; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
     .slot.none img { opacity: .35; }
-    body:not(.survival) .needs-survival, body.survival .needs-creative { display: none !important; }
+    body:not(.story) .needs-story, body:not(.survival) .needs-survival, body.survival .needs-creative { display: none !important; }
     #top { position: fixed; top: 12px; left: 16px; right: 16px; display: grid; justify-items: center; gap: 8px; text-align: center; pointer-events: none; }
     #when { padding: 4px 12px; background: #0008; border-radius: 6px; font-variant-numeric: tabular-nums; }
     #when.danger { background: #8c1f2be6; }
@@ -106,6 +106,24 @@
     #help summary { cursor: pointer; }
     .quiet { margin-top: 8px; background: none; color: #cfdcd3; font-weight: 400; }
     .quiet:hover:not(:disabled) { background: #fff1; }
+    #story { position: fixed; top: 12px; left: 16px; width: min(300px, 40vw); padding: 8px 12px; background: #101c2ccc; border-left: 4px solid #f0c030; border-radius: 6px; pointer-events: none; font-size: 14px; line-height: 1.35; }
+    #story-title { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #f0c030; }
+    #story-next { font-weight: 700; font-size: 16px; }
+    #story-tip { color: #cfdcd3; font-size: 13px; }
+    #radio { position: fixed; left: 50%; top: 92px; width: min(560px, 90vw); transform: translateX(-50%); padding: 10px 14px; background: #101c2ce6; border: 2px solid #5fc0e8; border-radius: 10px; pointer-events: none; animation: radio-in .25s; }
+    #radio-who { font-size: 13px; font-weight: 700; color: #8ad8f8; }
+    #radio.villain { background: #2a0818ee; border-color: #e0305a; animation: radio-in .25s, shake .35s 3; }
+    #radio.villain #radio-who { color: #ff7090; }
+    @keyframes radio-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+    @keyframes shake { 25% { margin-left: -4px; } 75% { margin-left: 4px; } }
+    @media (prefers-reduced-motion: reduce) { #radio, #radio.villain { animation: none; } }
+    .log { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
+    .log ol { list-style: none; margin: 6px 0 0; padding: 0 0 0 12px; display: grid; gap: 2px; font-size: 14px; }
+    .log small { display: block; color: #cfdcd3; }
+    .log .locked { color: #8fa197; } .log .locked small { color: #8fa197; }
+    .log .done { color: #9fe08a; }
+    .log .villain { color: #ff8aa0; }
+    .log > li { padding: 6px 0; border-bottom: 1px solid #ffffff1f; }
     #note, #worlds-note { margin: 0 0 12px; color: #ffd98a; }
     #note:empty, #worlds-note:empty { display: none; }
   </style>
@@ -117,6 +135,8 @@
   <div id="trance"></div>
   <div id="hurt"></div>
   <div id="top"><div id="when" class="needs-survival"></div><div id="boss" hidden><div id="boss-name">DOOMZOLT</div><div id="boss-bar"><div id="boss-left"></div></div></div><div id="say" role="status"></div></div>
+  <div id="story" hidden><div id="story-title"></div><div id="story-next"></div><div id="story-tip"></div></div>
+  <div id="radio" hidden role="status"><div id="radio-who"></div><div id="radio-text"></div></div>
   <div id="hud"><div id="prompt"></div><div id="bars" class="needs-survival">
     <span>Health</span><div class="bar"><div id="health"></div></div><span>Food</span><div class="bar"><div id="food"></div></div>
   </div><div id="bag" class="needs-survival"></div><div id="name"></div><div id="hotbar"></div></div>
@@ -135,7 +155,7 @@
     <fieldset id="modes" aria-label="Game mode">
       <label><input type="radio" name="mode" value="creative" checked> Creative</label>
       <label><input type="radio" name="mode" value="survival"> Survival</label>
-      <label><input type="radio" name="mode" value="deathcore"> Deathcore</label>
+      <label><input type="radio" name="mode" value="story"> Story</label>
     </fieldset>
     <p id="create-about"></p>
     <button>Create world</button>
@@ -162,6 +182,7 @@
       <dt>0–9 or wheel</dt><dd>Choose a block</dd>
       <dt class="needs-creative">R</dt><dd class="needs-creative">Return to the start</dd>
       <dt class="needs-survival">C</dt><dd class="needs-survival">Craft</dd>
+      <dt class="needs-story">J</dt><dd class="needs-story">Mission log (Story)</dd>
       <dt class="needs-survival">E</dt><dd class="needs-survival">Eat (what you hold, or berries)</dd>
       <dt>B or I</dt><dd>Inventory: blocks, weapons, redstone, spawn eggs and more</dd>
       <dt>Z</dt><dd>Take away the sports field you just built</dd>
@@ -221,6 +242,13 @@
     <p id="win-text"></p>
     <p>You can keep playing in this world. Ring the Boss bell any time for another fight!</p>
     <button class="play">Keep playing</button>
+  </div></div>
+  <div id="journal" class="screen" hidden><div class="panel wide">
+    <h2>📻 Mission log</h2>
+    <h3>The story</h3><ul id="journal-chapters" class="log"></ul>
+    <h3>Your blueprints</h3><ul id="journal-prints" class="log"></ul>
+    <h3>The radio said</h3><ul id="journal-log" class="log"></ul>
+    <button class="play">Back to the game (J)</button>
   </div></div>
   <div id="dead" class="screen" hidden><div class="panel">
     <h2 id="dead-title">You died</h2>

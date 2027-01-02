@@ -11,6 +11,7 @@ import { BLOCKS, PLANTS_FROM, FOODS_FROM, BUSH, GRASS, SAND, COAL_ORE, IRON_ORE,
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
 import { moveAxis, blocked } from "./physics.js";
 import { healGuards } from "./guards.js";
+import { Story, STORY_ITEMS, STORY_GIVES } from "./story.js";
 
 // ---------- Settings to tweak ----------
 export const DAY = 80, NIGHT = 40;   // seconds
@@ -117,7 +118,7 @@ const NATURAL = { 3: 3, 5: 2, [BIRCH]: 2, [RED_ROCK]: 3, [BLACK_ROCK]: 3 }; // h
 const PILES = { every: 80, near: 9, far: 55, apart: 8, stone: 12, planks: 9, coal: 9, iron: 8, garden: 6, bushes: 5, snacks: 13, most: 85 }; // piles of stone, planks and ore, vegetable patches, berry bushes and food on the ground: how often, where, and how many
 const PICK_NAMES = ["", "wooden pickaxe", "stone pickaxe", "iron pickaxe"];
 
-export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone" };
+export const ITEMS = { 6: "leaves", 8: "bricks", [GLASS]: "glass", 3: "stone", 4: "sand", 5: "wood", 7: "planks", coal: "coal", iron: "iron", berries: "berries", arrow: "arrows", [DUST]: "redstone", ...STORY_ITEMS };
 const redstone = ({ redstone: n, ...cost }) => (n ? { ...cost, [DUST]: n } : cost);
 export const RECIPES = [
   { name: "6 planks", use: "For building and tools", cost: { 5: 1 }, gives: [7, 6] },
@@ -186,11 +187,12 @@ export class Survival {
     this.air = BREATH;
     this.mining = null;
     this.wasNight = this.night;
+    this.story = world.mode === "story" ? new Story(this, s.story) : null;
   }
 
   toJSON() {
     const { time, health, food, tools, items, beaten, lives, piles, searched, won } = this;
-    return { won, lives, time, health, food, tools, items, beaten, piles, searched };
+    return { won, lives, time, health, food, tools, items, beaten, piles, searched, story: this.story?.toJSON() };
   }
 
   get boss() { return this.enemies.find(e => e.boss); }
@@ -200,7 +202,9 @@ export class Survival {
   get secondsLeft() { return (this.night ? CYCLE : DAY) - this.clock; }
   get raid() { return this.night && this.day % RAID_EVERY === 0; }
   get nextRaid() { return Math.ceil(this.day / RAID_EVERY) * RAID_EVERY; }
-  get raidSize() { return Math.min(4 + 2 * (this.day / RAID_EVERY - 1), 16); }
+  get raidSize() { return this.story ? this.story.raid.size : Math.min(4 + 2 * (this.day / RAID_EVERY - 1), 16); }
+  // The recipes for crafting. Story has its own on top.
+  get recipes() { return this.story ? this.story.recipes(RECIPES) : RECIPES; }
   // 1 in daylight, 0 at night, sliding between them at dusk and dawn.
   get daylight() {
     const t = this.clock;
@@ -209,11 +213,11 @@ export class Survival {
   }
 
   count(key) { return this.items[key] ?? 0; }
-  give(key, n) { this.items[key] = this.count(key) + n; }
+  give(key, n) { this.items[key] = this.count(key) + n; this.story?.gain(key, n); }
 
   // ---------- Crafting and eating ----------
   owned(recipe) { return !!recipe.tool && this.tools[recipe.tool[0]] >= recipe.tool[1]; }
-  canCraft(recipe) { return !this.owned(recipe) && Object.entries(recipe.cost).every(([key, n]) => this.count(key) >= n); }
+  canCraft(recipe) { return !this.owned(recipe) && !this.story?.missing(recipe) && Object.entries(recipe.cost).every(([key, n]) => this.count(key) >= n); }
   craft(recipe) {
     if (!this.canCraft(recipe)) return;
     for (const [key, n] of Object.entries(recipe.cost)) this.items[key] -= n;
@@ -285,7 +289,7 @@ export class Survival {
 
   // What a block gives you. placed: a person put it there
   collect(block, placed) {
-    const [item, n] = RULES[block]?.gives ?? [block, 1];
+    const [item, n] = (this.story && STORY_GIVES[block]) ?? RULES[block]?.gives ?? [block, 1];
     this.give(item, placed ? n : NATURAL[block] ?? n);
   }
 
@@ -444,6 +448,7 @@ export class Survival {
   // ---------- Time passing ----------
   update(dt, running, underwater, inLava) {
     if (this.health <= 0) return;
+    this.story?.update(dt);
     this.time += dt;
     this.hitClock = Math.max(0, this.hitClock - dt);
     if (this.night !== this.wasNight) {
@@ -523,6 +528,7 @@ export class Survival {
     this.beaten = this.spawned = 0;
     if (this.raid) this.hooks.say("They're coming! Survive until morning.");
     else this.hooks.say(`Night ${this.day}. It's quiet. Enemies attack on night ${this.nextRaid}.`);
+    this.story?.dusk();
   }
 
   dawn() {
@@ -532,7 +538,9 @@ export class Survival {
     this.thorns = [];
     healGuards(this.guards);
     this.beaten = this.spawned = 0;
-    this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.${this.won ? "" : " To win the game, craft a Boss bell and ring it!"}` : `Day ${this.day} begins.`);
+    this.hooks.say(survived % RAID_EVERY === 0 ? `Morning! You survived the attack on night ${survived}.${this.won || this.story ? "" : " To win the game, craft a Boss bell and ring it!"}` : `Day ${this.day} begins.`);
+    if (survived % RAID_EVERY === 0) this.story?.event("raid");
+    this.story?.dawn(this.day);
     for (let i = 0; i < 25; i++) { // a few new berry bushes every morning
       const [x, z] = [0, 2].map(i => Math.floor(this.player.pos[i] + (Math.random() - 0.5) * 240)); // near you
       if (Math.hypot(x - this.player.pos[0], z - this.player.pos[2]) < 3) continue;
@@ -586,7 +594,7 @@ export class Survival {
       // Swimmers need deep water, where most enemies are swimmers, and scorpions need sand. The rest come anywhere, each kind once before any comes again.
       const deep = atSea && wet && world.get(x, top - 3, z) === WATER, sea = deep && Math.random() < 0.7;
       const fits = kind => (swims(kind) ? deep : sea ? false : kind === SCORPION ? DIGGABLE.includes(under) : true);
-      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).filter(i => i !== DOOMZOLT && i !== RED_PANDA).sort(() => Math.random() - 0.5)];
+      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...(this.story ? [...this.story.raid.kinds] : FOES.map((_, i) => i).filter(i => i !== DOOMZOLT && i !== RED_PANDA)).sort(() => Math.random() - 0.5)];
       const kind = this.coming.splice(this.coming.findIndex(fits), 1)[0];
       this.arrive([x + 0.5, top + (swims(kind) ? -2.7 : flies(kind) ? 4 : 0.01), z + 0.5], kind);
       this.spawned++;
@@ -594,7 +602,7 @@ export class Survival {
     }
   }
   arrive(pos, kind, egg = false) {
-    const level = Math.max(1, this.day / RAID_EVERY), { half = 0.3, tall = 1.7, strong = 1, fast = 1 } = FOE_KINDS[kind], health = (10 + 3 * (level - 1)) * strong;
+    const level = this.story ? this.story.raid.level : Math.max(1, this.day / RAID_EVERY), { half = 0.3, tall = 1.7, strong = 1, fast = 1 } = FOE_KINDS[kind], health = (10 + 3 * (level - 1)) * strong;
     this.enemies.push({
       kind, egg, pos, vel: [0, 0, 0],
       half, tall, phase: Math.random() * 6, grounded: false, yaw: 0, stunned: 0, flash: 0, walked: Math.random() * 6,

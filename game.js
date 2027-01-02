@@ -16,6 +16,7 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
+import { CHAPTERS, BLUEPRINTS, FURNACE } from "./story.js";
 import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
@@ -1021,7 +1022,7 @@ function use(block) {
     const nights = survival.nextRaid - survival.day;
     return say(`"Hello, guardian here. ${nights ? `Expect an attack in ${nights} night${nights === 1 ? "" : "s"}.` : "They're coming tonight. Stay in town, I'll help!"}"`);
   }
-  crafting = block === OVEN ? RECIPES : TRADES;
+  crafting = block === OVEN ? survival.recipes : TRADES;
   leaveTo("craft");
 }
 
@@ -1100,7 +1101,7 @@ function useMore(block) {
   if (b.does === "saw") { sawUp(cell); return true; }
   if (b.does === "workbench") {
     if (!survival) say("In Creative you have everything already! Press B.");
-    else { crafting = RECIPES; leaveTo("craft"); }
+    else { crafting = survival.recipes; leaveTo("craft"); }
     return true;
   }
   if (b.does === "dispense") {
@@ -1116,7 +1117,15 @@ function useMore(block) {
     return true;
   }
   if (b.does === "drill") { drill(cell); return true; }
-  if (b.does === "boss") { ringBell(cell); return true; }
+  if (b.does === "boss") { if (survival?.story) say("It won't ring. Doomzolt is far away, on the Moon."); else ringBell(cell); return true; }
+  if (b.does === "antenna") {
+    sound("beep", player.pos);
+    if (!survival?.story) say("Kssht... Just static. In Story mode, it picks up signals from the Moon.");
+    else if (world.surface(cell[0], cell[2]) > cell[1] + 1) say("Kssht... The Antenna needs open sky above it.");
+    else survival.story.event("antenna");
+    return true;
+  }
+  if (survival?.story && block === FURNACE) { crafting = survival.recipes; leaveTo("craft"); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);
     puff([middle[0], cell[1] + 1.2, middle[2]], b.pops, 6, 1.2, 0.06, 0.8);
@@ -2311,6 +2320,7 @@ function say(text) {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function drawHud() {
+  drawStory();
   const { boss } = army;
   $("boss").hidden = !boss;
   if (boss) {
@@ -2517,11 +2527,55 @@ $("block-find").addEventListener("input", drawPicker);
 $("block-kind").addEventListener("change", drawPicker);
 $("get-egg").addEventListener("change", () => $("animal-find").focus());
 
-let crafting = RECIPES; // or TRADES, at a store
+let crafting = RECIPES; // or TRADES, at a store, or the recipes of Story
+
+// ---------- Story: the radio and the mission log ----------
+let radioTimer = null;
+function radio(who, text, seconds) {
+  $("radio-who").textContent = `📻 ${who}`;
+  $("radio-text").textContent = text;
+  $("radio").classList.toggle("villain", who === "DOOMZOLT");
+  $("radio").hidden = false;
+  sound(who === "DOOMZOLT" ? "roar" : "beep", player.pos);
+  clearTimeout(radioTimer);
+  radioTimer = setTimeout(() => { $("radio").hidden = true; }, seconds * 1000 + 1500);
+}
+function drawStory() {
+  const story = survival?.story;
+  $("story").hidden = !story;
+  if (!story) return;
+  const { title, text, tip, count } = story.view;
+  setText($("story-title"), title);
+  setText($("story-next"), count ? `${text} (${count})` : text);
+  setText($("story-tip"), `${tip} · J: mission log`);
+}
+function drawJournal() {
+  const story = survival.story, item = (text, state) => { const li = document.createElement("li"); li.textContent = text; li.className = state; return li; };
+  $("journal-chapters").replaceChildren(...CHAPTERS.map((chapter, i) => {
+    const li = item("", i < story.chapter ? "done" : i === story.chapter ? "now" : "locked"), name = document.createElement("strong"), about = document.createElement("small");
+    name.textContent = `${i < story.chapter ? "✔" : i === story.chapter ? "▶" : "🔒"} Chapter ${i + 1}: ${chapter.title}`;
+    about.textContent = chapter.about;
+    li.append(name, about);
+    if (i === story.chapter && chapter.steps) {
+      const steps = document.createElement("ol");
+      steps.append(...chapter.steps.map((step, n) => item(`${n < story.step ? "✔" : n === story.step ? "▶" : "·"} ${step.text}`, n < story.step ? "done" : n === story.step ? "now" : "locked")));
+      li.append(steps);
+    }
+    return li;
+  }));
+  const prints = BLUEPRINTS.filter(r => story.arrived(r));
+  $("journal-prints").replaceChildren(...(prints.length ? prints.map(r => item(`${r.name}: ${r.use}${r.at ? `. Made at the ${BLOCKS[r.at].name}` : ""}`, "now")) : [item("None yet. Mission Control will send some.", "locked")]));
+  $("journal-log").replaceChildren(...story.log.slice(-12).map(([who, text]) => item(`${who}: ${text}`, who === "DOOMZOLT" ? "villain" : "")));
+}
 function drawCrafting() {
   const store = crafting === TRADES;
   $("craft-title").textContent = store ? "Store" : "Crafting";
   $("craft-search").hidden = store;
+  const mission = $("craft-kind").querySelector("[value=Mission]");
+  if (!!survival?.story !== !!mission) { // Story has blueprints, at the top
+    if (mission) mission.remove(); else $("craft-kind").prepend(new Option("Mission blueprints", "Mission"));
+    $("craft-kind").selectedIndex = 0;
+  }
   const find = $("craft-find").value.trim().toLowerCase(), kind = $("craft-kind").value;
   const shown = store ? crafting : crafting.filter(r => (find ? `${r.name} ${r.kind ?? ""}`.toLowerCase().includes(find) : (r.group ?? GROUPS[0]) === kind));
   $("recipe-more").textContent = shown.length > 150 ? `And ${(shown.length - 150).toLocaleString("en")} more. Search to find them.` : "";
@@ -2530,7 +2584,8 @@ function drawCrafting() {
     const use = document.createElement("small"), cost = document.createElement("small"), button = document.createElement("button");
     name.textContent = recipe.name;
     use.textContent = recipe.use;
-    cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${nameOf(key)} (have ${survival.count(key)})`).join(", ");
+    const machine = !store && survival.story?.missing(recipe);
+    cost.textContent = Object.entries(recipe.cost).map(([key, n]) => `${n} ${nameOf(key)} (have ${survival.count(key)})`).join(", ") + (machine ? ` · Stand near a ${machine}` : "");
     text.append(name, use, cost);
     const done = survival.owned(recipe);
     button.textContent = done ? "Done" : store ? "Trade" : "Craft";
@@ -2911,7 +2966,7 @@ function saveNow() {
   world.camps = villagers?.camps() ?? [];
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page. If you have lots of worlds, there may be no room left.";
-  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
+  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, chapter: survival?.story ? survival.story.chapter + 1 : undefined, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
   return ok;
 }
 function save() { saveTimer ??= setTimeout(saveNow, 1000); }
@@ -2922,6 +2977,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveN
 const ABOUT = {
   creative: "Build whatever you like, with unlimited blocks and no enemies.",
   survival: "Gather materials, craft tools and build a shelter. Enemies attack every 5th night, and they can climb and break blocks. Prehistoric animals fight back, so take a sword to their lands. To win, craft a Boss bell and beat Doomzolt!",
+  story: "A voice on the radio needs your help. Doomzolt is up on the Moon, building a machine to block out the sun. Follow the missions, invent better and better machines, and build a rocket to stop him! Enemies attack every 5th night.",
   deathcore: `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing. Beat Doomzolt, the final boss, to win!`,
 };
 let current = null; // the world from the list that's loaded, or null when there's only something to look at
@@ -2961,10 +3017,12 @@ function loadWorld(entry) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, radio, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
+  document.body.classList.toggle("story", !!survival?.story);
   $("say").textContent = "";
+  $("radio").hidden = true;
   $("world-name").textContent = entry?.name ?? "";
   $("about").textContent = ABOUT[mode];
   $("play").textContent = "Play";
@@ -2999,7 +3057,7 @@ function die(cause) {
 
 // ---------- Input ----------
 const canvas = renderer.domElement;
-const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign", "win"];
+const SCREENS = ["worlds", "create", "menu", "craft", "dead", "arcade", "blocks", "cargo", "guide", "sign", "win", "journal"];
 let meant = false; // did this click start on a person or animal?
 let playing = false, held = null, heldFor = 0, nextScreen = "menu";
 
@@ -3044,7 +3102,7 @@ function chooseWorld(note = "") {
   $("world-list").replaceChildren(...listWorlds().map(entry => {
     const row = document.createElement("li"), enter = document.createElement("button"), remove = document.createElement("button"), name = document.createElement("b"), more = document.createElement("span");
     name.textContent = entry.name;
-    more.textContent = [entry.mode[0].toUpperCase() + entry.mode.slice(1), entry.day && `day ${entry.day}`, entry.won && "👑 beat the boss", entry.lives && `${entry.lives} ${entry.lives === 1 ? "life" : "lives"} left`, whenPlayed(entry.played)].filter(Boolean).join(" · ");
+    more.textContent = [entry.mode[0].toUpperCase() + entry.mode.slice(1), entry.chapter && `chapter ${entry.chapter}`, entry.day && `day ${entry.day}`, entry.won && "👑 beat the boss", entry.lives && `${entry.lives} ${entry.lives === 1 ? "life" : "lives"} left`, whenPlayed(entry.played)].filter(Boolean).join(" · ");
     enter.className = "enter";
     enter.append(name, more);
     enter.addEventListener("click", () => enterWorld(entry));
@@ -3105,6 +3163,7 @@ document.addEventListener("pointerlockchange", () => {
     if (survival && survival.time === 0) say("Hold left click on a tree to get wood, then press C to craft.");
   } else {
     if (nextScreen === "craft") drawCrafting();
+    if (nextScreen === "journal") drawJournal();
     if (nextScreen === "blocks") {
       $("block-find").value = "";
       drawPicker();
@@ -3121,7 +3180,7 @@ addEventListener("blur", () => { keys.clear(); held = null; aiming = false; });
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing) {
-    const back = { KeyC: ["craft"], KeyB: ["blocks"], KeyI: ["blocks"], KeyT: ["cargo", "craft", "arcade"], KeyL: ["guide"] }[e.code];
+    const back = { KeyC: ["craft"], KeyB: ["blocks"], KeyI: ["blocks"], KeyT: ["cargo", "craft", "arcade"], KeyL: ["guide"], KeyJ: ["journal"] }[e.code];
     if (!e.repeat && back?.some(id => !$(id).hidden) && !/INPUT|SELECT/.test(document.activeElement?.tagName)) {
       e.preventDefault();
       play();
@@ -3164,8 +3223,9 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM") setMusic(true);
   if (e.code === "KeyN") setMusic(false);
   if (survival) {
+    if (e.code === "KeyJ" && survival.story) leaveTo("journal");
     if (e.code === "KeyC") {
-      crafting = RECIPES;
+      crafting = survival.recipes;
       leaveTo("craft");
     }
     if (e.code === "KeyE") survival.eat(bar[selected]);
