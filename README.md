@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in thirty-six kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-seven kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -57,7 +57,7 @@ Survival enemies come in thirty-six kinds: Spark Zoltblocks (punk lizards crackl
 - **Sand Scorpion**: digs under the sand, and has the strongest hit.
 - **Robo-Spider**: climbs walls, and its webs slow you down.
 - **Ghost Knight**: drifts through walls.
-- **Panda King**: a big, strong panda with a golden crown, a cape and a bamboo staff. It throws bamboo at you.
+- **Panda King**: a big, strong panda with a golden crown, a cape and a bamboo staff. It throws bamboo at you, and calls Red Panda Warriors that leap at you. They run off when the king is beaten.
 - **Hypno Cobra**: a tall snake with spinning swirls. It mesmerizes you so you walk towards it, then bites hard. Look away, hide or hit it to break free.
 - **Boulder Brute**: made of rocks and boulders. Slow and very strong, and it throws rocks from far away.
 - **Camo Chameleon**: turns the color of the ground, so it's hard to see. Up close it shows itself and grabs at you with its long tongue.

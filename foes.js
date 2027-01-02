@@ -156,6 +156,23 @@ export function panda() {
   } });
 }
 
+// A Red Panda Warrior, from the Panda King's army: a gold headband and a red scarf, and a big striped tail
+export function redPanda() {
+  const fur = 0xb8481c, cream = 0xf6ead2, dark = 0x2a1612, ring = 0xe09048, gold = 0xf0c030, red = 0xb8202c;
+  const legs = [-0.24, 0.24].flatMap(z => both(i => [joint(i * 0.15, 0.36, z, [B(0.16, 0.34, 0.18, dark, i * 0.15, 0.19, z), B(0.18, 0.1, 0.26, dark, i * 0.15, 0.05, z - 0.04), ...[-0.05, 0.05].map(x => B(0.03, 0.04, 0.07, cream, i * 0.15 + x, 0.03, z - 0.19))])]));
+  const tail = [0, 1, 2, 3, 4].map(k => joint(0, 0.5, 0.38 + k * 0.17, [B(0.22 + (k % 4 ? 0.05 : 0), 0.22 + (k % 4 ? 0.05 : 0), 0.19, k === 4 ? dark : k % 2 ? ring : fur, 0, 0.52 + k * 0.05, 0.46 + k * 0.17)]));
+  const jaw = joint(0, 0.66, -0.56, [B(0.2, 0.06, 0.16, cream, 0, 0.62, -0.64), ...both(i => [B(0.035, 0.06, 0.03, 0xffffff, i * 0.06, 0.67, -0.7)])]);
+  const head = joint(0, 0.72, -0.34, [B(0.52, 0.42, 0.4, fur, 0, 0.82, -0.44), B(0.54, 0.16, 0.34, cream, 0, 0.69, -0.45), B(0.24, 0.15, 0.14, cream, 0, 0.72, -0.68), B(0.09, 0.06, 0.05, dark, 0, 0.78, -0.76), ...both(i => [B(0.17, 0.2, 0.1, fur, i * 0.22, 1.1, -0.4), B(0.11, 0.14, 0.04, cream, i * 0.22, 1.1, -0.46), B(0.07, 0.24, 0.03, 0x8a3010, i * 0.15, 0.74, -0.645), tilt(lit(0.1, 0.085, 0.03, 0xffe040, i * 0.13, 0.85, -0.65), 0, 0, i * 0.25), lit(0.035, 0.07, 0.03, dark, i * 0.12, 0.85, -0.665), tilt(B(0.15, 0.05, 0.05, cream, i * 0.14, 0.935, -0.65), 0, 0, i * 0.45)]),
+    B(0.56, 0.08, 0.44, gold, 0, 0.99, -0.44), lit(0.09, 0.07, 0.03, 0xff3050, 0, 0.99, -0.665), ...both(i => [tilt(B(0.06, 0.05, 0.3, gold, i * 0.07, 0.97, -0.1), i * 0.2 - 0.3)]), jaw]);
+  return group([...legs, ...tail, head, B(0.44, 0.38, 0.8, fur, 0, 0.5, 0.02), B(0.36, 0.1, 0.72, dark, 0, 0.3, 0.02), B(0.48, 0.12, 0.2, red, 0, 0.64, -0.3), tilt(B(0.14, 0.05, 0.34, red, 0.1, 0.72, -0.08), 0.25)], { animate(e, t) {
+    const leaps = e.pounce > 0, step = Math.sin(e.walked * 1.5) * 0.7;
+    legs.forEach((leg, i) => { leg.rotation.x = leaps ? (i < 2 ? 1.1 : -0.9) : (i === 0 || i === 3 ? 1 : -1) * step; });
+    tail.forEach((part, k) => { part.position.x = Math.sin(t * 4 - k * 0.6) * 0.035 * (k + 1); });
+    jaw.rotation.x = leaps || e.bite > 0.7 ? -0.6 : 0;
+    head.rotation.z = Math.sin(t * 2.3) * 0.06;
+  } });
+}
+
 // The Hypno Cobra: a tall snake with swirls on its hood that spin while it's mesmerizing you
 export function cobra() {
   const skin = 0x3a1f6e, belly = 0xe8c84a, dark = 0x22103f, pink = 0xff4ad0, aqua = 0x4affea, white = 0xffffff;

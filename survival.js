@@ -9,7 +9,7 @@ import { PLANTS } from "./plants.js";
 import { FOODS } from "./foods.js";
 import { BLOCKS, PLANTS_FROM, FOODS_FROM, BUSH, GRASS, SAND, COAL_ORE, IRON_ORE, WATER, SNOW, GLASS, LAMP, CONCRETE, ROAD, CHEST, RED, PURPLE, FRIDGE, BIRCH, RED_ROCK, BLACK_ROCK, MUD, BONE, DUST, HEROES_FROM, TRAMPOLINE, GATE, MORE, SPACE_FROM } from "./blocks.js";
 import { STUFFED, STUFFED_FROM } from "./stuffed.js";
-import { moveAxis } from "./physics.js";
+import { moveAxis, blocked } from "./physics.js";
 import { healGuards } from "./guards.js";
 
 // ---------- Settings to tweak ----------
@@ -39,7 +39,7 @@ const FOE_KINDS = [
   { name: "Doom Bat", half: 0.4, tall: 1, strong: 0.6, fast: 1.3, moves: "fly" },
   { name: "Ember Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly" },
   { name: "Thunder Cloud", half: 0.45, tall: 1.1, strong: 0.8, fast: 0.85, harm: 2, moves: "fly" },
-  { name: "Panda King", half: 0.45, tall: 2.5, strong: 1.9, fast: 0.75, harm: 2, wait: 1.5, throws: ["bamboo", 14, 4] },
+  { name: "Panda King", half: 0.45, tall: 2.5, strong: 1.9, fast: 0.75, harm: 2, wait: 2.2, throws: ["bamboo", 14, 4] },
   { name: "Hypno Cobra", half: 0.45, tall: 2.3, strong: 1.1, fast: 0.85, harm: 3, wait: 1.8 },
   { name: "Boulder Brute", half: 0.45, tall: 2.6, strong: 2.1, fast: 0.6, harm: 2, wait: 1.7, throws: ["rock", 16, 3] },
   { name: "Camo Chameleon", half: 0.45, tall: 1.4, strong: 0.9, fast: 0.95, harm: 1.5, wait: 1.7 },
@@ -60,12 +60,13 @@ const FOE_KINDS = [
   { name: "Thunder Dragon", half: 0.45, tall: 1.5, strong: 1.1, fast: 1.15, moves: "fly", breath: "lightning" },
   { name: "Venom Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly", breath: "venombreath" },
   { name: "Glow Manta", half: 0.45, tall: 0.9, strong: 1.1, harm: 1.5, moves: "swim" }, // never leaves the water
+  { name: "Red Panda Warrior", half: 0.3, tall: 0.95, strong: 0.5, fast: 1.3, harm: 0.5, wait: 2.2 }, // only comes when the Panda King calls
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36;
+const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36, PANDA = 18, RED_PANDA = 37;
 const GLEAM = { wait: 1.2, every: 7, far: 10, lasts: 2.5 }; // seconds until a manta dazzles you, and for how long
 const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
 const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
@@ -584,7 +585,7 @@ export class Survival {
       // Swimmers need deep water, where most enemies are swimmers, and scorpions need sand. The rest come anywhere, each kind once before any comes again.
       const deep = atSea && wet && world.get(x, top - 3, z) === WATER, sea = deep && Math.random() < 0.7;
       const fits = kind => (swims(kind) ? deep : sea ? false : kind === SCORPION ? DIGGABLE.includes(under) : true);
-      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).filter(i => i !== DOOMZOLT).sort(() => Math.random() - 0.5)];
+      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...FOES.map((_, i) => i).filter(i => i !== DOOMZOLT && i !== RED_PANDA).sort(() => Math.random() - 0.5)];
       const kind = this.coming.splice(this.coming.findIndex(fits), 1)[0];
       this.arrive([x + 0.5, top + (swims(kind) ? -2.7 : flies(kind) ? 4 : 0.01), z + 0.5], kind);
       this.spawned++;
@@ -627,6 +628,8 @@ export class Survival {
     if (!e.stunned) {
       let go = flat > (this.practice ? 2.2 : e.close && (e.kind === PENTADRAKE || e.kind === TICK || e.kind === BARON && !(e.rush > 0)) ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
       if (e.swell > 0) go = 0;
+      if (e.kind === PANDA) this.callPandas(e, dt);
+      if (e.kind === RED_PANDA) go *= this.pounce(e, flat, dt);
       if ((e.kind === TICK || e.kind === BARON && !e.rush) && e.sees && flat < 3.5 && flat > 0.1) go = -e.speed * 0.8 / flat; // the villains back away from you
       if (e.charm > 0) go *= 0.5; // no hurry: you're coming to it
       if (moves === "float" && e.sees) go = flat > 7 ? go : flat < 4 ? -go : 0; // a witch keeps her distance
@@ -870,6 +873,36 @@ export class Survival {
     Object.assign(this.enemies.at(-1), { minion: e, small: true, half: 0.25, tall: 0.6, health: 3, full: 3, vel: [(Math.random() - 0.5) * 8, 3, (Math.random() - 0.5) * 8] });
     this.hooks.sound?.("buzz", e.pos);
     this.hooks.say("Bzzzz! The Hornet Queen called a little hornet!");
+  }
+  // The Panda King calls red pandas, two at a time and never more than four. They run off when he's beaten.
+  callPandas(e, dt) {
+    e.call = Math.max(0, (e.call ?? 2) - dt);
+    const here = this.enemies.filter(o => o.minion === e).length;
+    if (e.call || !e.sees || here >= 3) return;
+    e.call = 9 + Math.random() * 2;
+    e.throwing = 0.8; // he holds up his staff
+    for (const side of [1, -1].slice(0, 4 - here)) {
+      const spot = [e.pos[0] + Math.cos(e.yaw) * side * 1.3, e.pos[1] + 0.1, e.pos[2] - Math.sin(e.yaw) * side * 1.3];
+      this.arrive(spot, RED_PANDA);
+      const one = this.enemies.at(-1);
+      if (blocked(this.world, one)) one.pos = [e.pos[0], e.pos[1] + 0.1, e.pos[2]];
+      Object.assign(one, { minion: e, vel: [0, 5, 0], reload: 0.5 + Math.random() });
+      this.hooks.puff?.([one.pos[0], one.pos[1] + 0.5, one.pos[2]], 0xe09048, 16, 2.5, 0.14, 0.7);
+    }
+    this.hooks.sound?.("bell", e.pos);
+    this.hooks.say("The Panda King called his red pandas!");
+  }
+  // Red pandas leap at you. Returns how much faster that makes them.
+  pounce(e, flat, dt) {
+    e.pounce = Math.max(0, (e.pounce ?? 0) - dt);
+    if (!e.pounce && e.grounded && e.sees && !e.reload && flat > 1.8 && flat < 5) {
+      e.pounce = 0.55;
+      e.reload = 2 + Math.random() * 1.5;
+      e.vel[1] = 6.2;
+      this.hooks.sound?.("whoosh", e.pos);
+    }
+    if (e.pounce) return 2;
+    return e.bite && flat < 3.6 && flat > 0.1 ? -0.9 : 1; // darts back after a bite
   }
   // A Jack-o'-Boomer stops next to you and swells up. Get away, or hit it to let the air out. Returns true while it's busy.
   boom(e, length, dt) {
