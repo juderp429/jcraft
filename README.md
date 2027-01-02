@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in thirty-seven kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-eight kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -67,6 +67,7 @@ Survival enemies come in thirty-seven kinds: Spark Zoltblocks (punk lizards crac
 - **Turbo Turtle**: an evil, very fast turtle. It tucks into its spiky shell and spins at you, bouncing off walls. Jump over it or step aside, then hit it while it's dizzy.
 - **Professor Tick-Tock**: a villain who throws gears and slows down time with his pocket watch. When he's losing, he turns back time, but only once.
 - **Baron Bolt**: a villain who shoots lightning, steals your redstone or iron, and has an electric shield that goes on and off.
+- **Ninja Starfish**: always come in threes, and throw each other at you like throwing stars. Beat two, and the last one throws little metal stars.
 - **Pentadrake**: a dragon with five heads that walks and flies, and glows at night. One shoots poison, one ice, one fire, one lightning and one venom.
 
 **Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
@@ -156,7 +157,8 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `guards.js`: the town guardians
 - `models.js`: 3D models of enemies, guardians and vehicles
 - `weapons.js`: the list of weapons, and how shots fly and explode
-- `foes.js` and `seaskyfoes.js`: 3D models of the newer enemies
+- `monsters.js`: what all the enemies look like
+- `foes.js`: thorns and sound rings that enemies make
 - `effects.js`: draws sparks, smoke and shots
 - `redstone.js`: how redstone power travels
 - `gadgets.js`: redstone things, figurines, kitchen and bedroom things, and candy

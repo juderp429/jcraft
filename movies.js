@@ -43,6 +43,11 @@ class Stage {
   walker(model, x, y, z, yaw, pace, arms) { // people, enemies and guardians
     this.prop(model, x, y, z, yaw);
     model.pace = pace;
+    if (model.userData.animate) { // enemies know how to walk by themselves
+      const e = { walked: 0, phase: 0, throwing: 0, bite: 0, grounded: true };
+      this.walkers.push(t => { e.walked = t * model.pace; model.userData.animate(e, t, 1); });
+      return model;
+    }
     this.walkers.push(t => {
       const swing = Math.sin(t * model.pace) * 0.7, { legs, arms: hands } = model.userData;
       legs[0].rotation.x = swing;

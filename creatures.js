@@ -342,6 +342,12 @@ const PLANS = {
 };
 
 const LIVE = { quad, theropod, primate, bird, fish, flop, snake, ray, tentacle, crab, worm, bug };
+export function livePlan(type) { // the parts of an animal, for the enemies that look like one
+  living = true;
+  const plan = LIVE[type.plan](type);
+  living = false;
+  return plan;
+}
 const cache = new Map(); // type name -> shapes, shared by every animal of that type
 // All the boxes of an animal standing still, for the stuffed ones: [x0, y0, z0, x1, y1, z1, colour]
 export function animalBoxes(type) {

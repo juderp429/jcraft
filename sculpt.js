@@ -61,7 +61,8 @@ export const tube = (rings, paint, { sides = 10, smooth = 3, shag = 0, square = 
 export const ball = (x, y, z, a, b, c, paint, options) => tube([-1, -0.92, -0.7, -0.38, 0, 0.38, 0.7, 0.92, 1].map(t => { const k = Math.sqrt(Math.max(0, 1 - t * t)); return [x, y, z + t * c, a * k, b * k]; }), paint, { smooth: 1, sides: 10, ...options });
 export const both = make => [1, -1].flatMap(make);
 
-const shade = (ny, nz) => 0.82 + (ny > 0 ? ny * 0.18 : ny * 0.27) + Math.abs(nz) * 0.04;
+let bright = false; // glowing things have no shadows
+const shade = (ny, nz) => bright ? 1 : 0.82 + (ny > 0 ? ny * 0.18 : ny * 0.27) + Math.abs(nz) * 0.04;
 function bend(rings, n) { // rounds off a path
   if (n < 2 || rings.length < 3) return rings;
   const out = [], at = i => rings[clamp(i, 0, rings.length - 1)];
@@ -128,9 +129,11 @@ function addSoft(out, box, scale, from) {
   }
 }
 // Joins parts into one shape. from: where the part is on the animal, so markings carry on across legs.
-export function sculpt(parts, scale, from = [0, 0, 0]) {
+export function sculpt(parts, scale, from = [0, 0, 0], glows = false) {
+  bright = glows;
   const out = { pos: [], color: [], index: [] };
   for (const part of parts) if (part.rings) addTube(out, part, scale, from); else addSoft(out, part, scale, from);
+  bright = false;
   const shape = new THREE.BufferGeometry();
   shape.setAttribute("position", new THREE.Float32BufferAttribute(out.pos, 3));
   shape.setAttribute("color", new THREE.Float32BufferAttribute(out.color, 3));

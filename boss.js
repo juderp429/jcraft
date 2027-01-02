@@ -1,56 +1,9 @@
-// Doomzolt, the final boss: how he looks and how he fights. Ring a Boss bell to call him.
-
-import * as THREE from "./vendor/three.module.min.js";
-import { box as B, group } from "./models.js";
-
-const lit = (...a) => B(...a, { glow: true }), both = make => [-1, 1].flatMap(make);
-const tilt = (part, x = 0, y = 0, z = 0) => { part.rotation.set(x, y, z); return part; };
-// Parts that turn together around the point x, y, z.
-function joint(x, y, z, parts) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  for (const part of parts) { part.position.x -= x; part.position.y -= y; part.position.z -= z; }
-  g.add(...parts);
-  return g;
-}
+// Doomzolt, the final boss, and how he fights. Ring a Boss bell to call him. He's drawn in monsters.js.
 
 const SIZE = 2;
 export const BOSS = { name: "Doomzolt", boss: true, half: 1.1, tall: 5.6 };
 const HEALTH = 500, MOST = 25; // the most one hit can do, so a bomb doesn't end it all at once
 const TIRED = 3.8, WAVE = { speed: 9, far: 13 }, STRIKE = { wait: 1.25, wide: 1.3 };
-
-// ---------- The model ----------
-export function bossModel() {
-  const all = new THREE.Group(), hide = 0x2a2038, dark = 0x181222, plate = 0x4a3a6a, gold = 0xf0c030, hot = 0xff5a20, bolt = 0xffe23a, bone = 0xe8e0d0, skin = 0x7a1e4a;
-  const legs = both(i => [joint(i * 0.34, 1.05, 0.05, [B(0.42, 0.6, 0.5, hide, i * 0.36, 0.84, 0.05), B(0.46, 0.2, 0.54, plate, i * 0.36, 0.72, 0), B(0.34, 0.5, 0.38, dark, i * 0.38, 0.32, 0.08), B(0.46, 0.16, 0.66, hide, i * 0.38, 0.08, -0.08), ...[-0.15, 0, 0.15].map(x => B(0.09, 0.1, 0.18, bone, i * 0.38 + x, 0.06, -0.46))])]);
-  const arms = both(i => [joint(i * 0.72, 1.95, 0, [B(0.46, 0.36, 0.52, plate, i * 0.76, 2, 0), tilt(B(0.12, 0.42, 0.12, bolt, i * 0.84, 2.34, 0), 0, 0, i * -0.35), B(0.3, 0.6, 0.34, hide, i * 0.82, 1.6, 0), B(0.4, 0.5, 0.42, plate, i * 0.84, 1.14, -0.06), lit(0.08, 0.3, 0.05, hot, i * 0.84, 1.16, -0.29), B(0.4, 0.24, 0.42, dark, i * 0.84, 0.8, -0.08), ...[-0.13, 0, 0.13].map(x => tilt(B(0.08, 0.3, 0.1, bone, i * 0.84 + x, 0.62, -0.24), 0.4))])]);
-  const wings = both(i => [joint(i * 0.3, 2.05, 0.36, [tilt(B(1.3, 0.12, 0.12, dark, i * 0.9, 2.3, 0.42), 0, 0, i * 0.4), ...[0, 1, 2].map(k => tilt(B(0.46, 1.15 - k * 0.22, 0.05, k % 2 ? 0x5a1638 : skin, i * (0.55 + k * 0.42), 1.72 + k * 0.28, 0.46), 0, 0, i * (0.1 + k * 0.1))), B(0.1, 0.34, 0.1, bone, i * 1.52, 2.72, 0.42)])]);
-  const tail = joint(0, 0.95, 0.4, [0.44, 0.38, 0.32, 0.26, 0.2].map((w, k) => B(w, w, 0.34, k % 2 ? dark : hide, 0, 0.9 - k * 0.13, 0.58 + k * 0.3)).concat([0, 1, 2].map(k => B(0.34 - k * 0.1, 0.1, 0.16, bolt, k % 2 ? 0.08 : -0.06, 0.34 - k * 0.03, 2 + k * 0.14)), [0, 1, 2].map(k => B(0.08, 0.2, 0.12, bolt, 0, 1.14 - k * 0.15, 0.62 + k * 0.34))));
-  const jaw = joint(0, 2.42, -0.3, [B(0.52, 0.12, 0.5, dark, 0, 2.34, -0.52), ...[-0.18, -0.06, 0.06, 0.18].map(x => B(0.07, 0.12, 0.06, bone, x, 2.44, -0.73))]);
-  const eyes = both(i => [tilt(lit(0.2, 0.11, 0.05, hot, i * 0.17, 2.72, -0.56), 0, 0, i * 0.35)]);
-  const crown = [B(0.66, 0.12, 0.6, gold, 0, 2.96, -0.16), ...[-0.27, 0, 0.27].flatMap(x => [-0.42, 0.1].map(z => B(0.1, x ? 0.2 : 0.3, 0.08, gold, x, x ? 3.1 : 3.15, z))), lit(0.13, 0.13, 0.04, 0xff3050, 0, 2.97, -0.47)];
-  const head = joint(0, 2.3, -0.1, [B(0.62, 0.52, 0.6, hide, 0, 2.66, -0.16), B(0.5, 0.26, 0.4, plate, 0, 2.56, -0.56), ...both(i => [tilt(B(0.15, 0.5, 0.15, bone, i * 0.44, 2.94, 0), 0, 0, i * -0.6), tilt(B(0.11, 0.36, 0.11, bone, i * 0.62, 3.24, 0), 0, 0, i * 0.2), B(0.06, 0.15, 0.06, bone, i * 0.19, 2.38, -0.73)]), B(0.6, 0.08, 0.1, dark, 0, 2.82, -0.48), ...eyes, ...crown, jaw]);
-  const core = lit(0.34, 0.34, 0.1, hot, 0, 1.72, -0.42);
-  const body = joint(0, 1, 0, [B(1.06, 0.72, 0.72, hide, 0, 1.82, 0), B(0.8, 0.44, 0.6, dark, 0, 1.28, 0), ...both(i => [B(0.4, 0.5, 0.12, plate, i * 0.3, 1.86, -0.38)]), tilt(B(0.52, 0.52, 0.08, gold, 0, 1.72, -0.37), 0, 0, 0.785), core, ...[1.12, 1.3, 1.46].map(y => B(0.56, 0.1, 0.06, plate, 0, y, -0.31)), B(0.86, 0.14, 0.66, gold, 0, 1.06, 0), B(0.24, 0.24, 0.05, bolt, 0, 1.06, -0.35),
-    ...[0, 1, 2].map(k => B(0.1, 0.34 - k * 0.06, 0.18, bolt, 0, 2.3 - k * 0.38, 0.42)), ...arms, ...wings, head]);
-  all.add(...legs, tail, body);
-  all.scale.setScalar(SIZE);
-  const weak = new THREE.Color(0x5affd0), angry = [0xffa020, 0xff5a20, 0xff2040].map(c => new THREE.Color(c));
-  return group([all], { animate(e, t) {
-    const plan = e.plan?.name, left = e.plan?.left ?? 0, tired = e.tired > 0, color = tired ? weak : angry[e.phase3 ?? 0], stride = Math.sin(e.walked * 0.7);
-    for (const part of [core, ...eyes]) part.userData.color.copy(color);
-    core.scale.setScalar(tired ? 1.5 + Math.sin(t * 9) * 0.25 : 1 + Math.sin(t * 3) * 0.08);
-    all.position.y = (e.lift ?? 0) - (e.rise ?? 0);
-    legs.forEach((leg, i) => { leg.rotation.x = e.lift > 0.1 ? 0.7 : (i ? 1 : -1) * stride * 0.45; });
-    body.rotation.x = tired ? -0.5 : plan === "stomp" ? -0.15 : 0;
-    body.position.y = 1 - (tired ? 0.18 : 0) + Math.sin(t * 2) * 0.02;
-    head.rotation.x = tired ? -0.35 + Math.sin(t * 3) * 0.06 : 0;
-    jaw.rotation.x = plan === "fire" ? -0.5 : plan === "roar" ? -0.6 : tired ? -0.25 : -0.05;
-    arms.forEach((arm, i) => { arm.rotation.x = tired ? 0.6 : plan === "storm" || plan === "call" || plan === "roar" ? 2.7 + Math.sin(t * 12) * 0.1 : plan === "stomp" ? 2.2 : e.throwing > 0 && i ? 1.9 : (i ? -1 : 1) * stride * 0.3; });
-    wings.forEach((wing, i) => { wing.rotation.y = (i ? -1 : 1) * (tired ? 0.9 : 0.25 + Math.sin(t * (e.lift > 0.1 || left && plan !== "fire" ? 12 : 2.2)) * 0.25); });
-    tail.rotation.y = Math.sin(t * 1.6) * 0.35;
-  } });
-}
 
 // ---------- The fight ----------
 // s is the Survival or Practice rules (see survival.js).

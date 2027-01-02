@@ -61,12 +61,13 @@ const FOE_KINDS = [
   { name: "Venom Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly", breath: "venombreath" },
   { name: "Glow Manta", half: 0.45, tall: 0.9, strong: 1.1, harm: 1.5, moves: "swim" }, // never leaves the water
   { name: "Red Panda Warrior", half: 0.3, tall: 0.95, strong: 0.5, fast: 1.3, harm: 0.5, wait: 2.2 }, // only comes when the Panda King calls
+  { name: "Ninja Starfish", half: 0.35, tall: 1.25, strong: 0.7, fast: 1.2, wait: 1.5 }, // always three of them
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36, PANDA = 18, RED_PANDA = 37;
+const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36, PANDA = 18, RED_PANDA = 37, NINJA = 38;
 const GLEAM = { wait: 1.2, every: 7, far: 10, lasts: 2.5 }; // seconds until a manta dazzles you, and for how long
 const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
 const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
@@ -621,12 +622,13 @@ export class Survival {
     e.throwing = Math.max(0, e.throwing - dt);
     if (moves === "swim" && world.get(...e.pos.map(Math.floor)) === WATER) return this.stepSwimmer(e, prey, dx, dy, dz, dt);
     if (e.kind === PENTADRAKE) this.takeOff(e, dy, flat, dt);
+    if (e.kind === NINJA && this.ninja(e, prey, dx, dy, dz, flat, dt)) return;
     if (e.kind === TURTLE && this.turbo(e, prey, dx, dy, dz, flat, dt)) return;
     if (moves === "fly" || e.air > 0) return this.stepFlyer(e, prey, dx, dy, dz, dt);
     const eyeHeight = Math.max(0.6, e.tall * 0.82);
 
     if (!e.stunned) {
-      let go = flat > (this.practice ? 2.2 : e.close && (e.kind === PENTADRAKE || e.kind === TICK || e.kind === BARON && !(e.rush > 0)) ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
+      let go = flat > (this.practice ? 2.2 : e.close && (e.kind === NINJA && this.friend(e) || e.kind === PENTADRAKE || e.kind === TICK || e.kind === BARON && !(e.rush > 0)) ? 4.5 : e.half > 0.4 && e.close ? 1.4 : 0.7) ? e.speed / flat : 0;
       if (e.swell > 0) go = 0;
       if (e.kind === PANDA) this.callPandas(e, dt);
       if (e.kind === RED_PANDA) go *= this.pounce(e, flat, dt);
@@ -1002,6 +1004,61 @@ export class Survival {
     }
   }
 
+  // Another ninja who is close enough to throw
+  friend(e) { return this.enemies.find(o => o !== e && o.kind === NINJA && !(o.thrown > 0) && !o.stunned && Math.hypot(o.pos[0] - e.pos[0], o.pos[1] - e.pos[1], o.pos[2] - e.pos[2]) < 4.5); }
+  // Ninja starfish come in threes and throw each other, like throwing stars. Returns true for one that's flying.
+  ninja(e, prey, dx, dy, dz, flat, dt) {
+    const { world, player } = this;
+    if (!e.team) { // the other two
+      e.team = true;
+      for (const side of [1, -1]) {
+        this.arrive([e.pos[0] + Math.cos(e.yaw) * side * 1.1, e.pos[1] + 0.05, e.pos[2] - Math.sin(e.yaw) * side * 1.1], NINJA, true);
+        const one = this.enemies.at(-1);
+        if (blocked(world, one)) one.pos = [...e.pos];
+        Object.assign(one, { team: true, reload: 2 + side });
+      }
+    }
+    if (e.thrown > 0) {
+      e.thrown -= dt;
+      e.vel[1] -= 9 * dt;
+      e.grounded = false;
+      moveAxis(world, e, 1, e.vel[1] * dt);
+      const bump = moveAxis(world, e, 0, e.vel[0] * dt) | moveAxis(world, e, 2, e.vel[2] * dt);
+      if ((e.trail = (e.trail ?? 0) - dt) <= 0) { e.trail = 0.05; this.hooks.puff?.([e.pos[0], e.pos[1] + 0.5, e.pos[2]], 0xff9a50, 1, 0.5, 0.1, 0.4); }
+      const hit = !e.struck && flat < 1.1 && Math.abs(dy) < 1.5;
+      if (hit) {
+        e.struck = true;
+        this.hooks.sound?.("hit", e.pos);
+        if (prey !== player) { prey.health -= 2; prey.flash = 0.15; } else {
+          const safe = this.hooks.riding?.();
+          this.pelted({ kind: { by: FOES[NINJA] }, harm: 1.5 });
+          if (!safe && !this.practice && this.health > 0) this.throwPlayer(e, 6, 4);
+        }
+      }
+      if (hit || bump || e.grounded || e.thrown <= 0) { // lands on its feet, a bit dizzy
+        Object.assign(e, { thrown: 0, stunned: 0.7, vel: [e.vel[0] * -0.2, 3, e.vel[2] * -0.2], reload: Math.max(e.reload, 2) });
+        return false;
+      }
+      return true;
+    }
+    if (e.reload || e.stunned || !e.sees || !e.grounded || flat < 2.5 || flat > 13) return false;
+    const friend = this.friend(e), far = Math.hypot(dx, dy, dz) || 1;
+    e.throwing = 0.6;
+    if (friend) {
+      const time = flat / 15, from = [e.pos[0], e.pos[1] + 1.1, e.pos[2]];
+      if (!world.solid(Math.floor(from[0]), Math.floor(from[1] + 0.9), Math.floor(from[2]))) friend.pos = from;
+      Object.assign(friend, { thrown: 1.5, struck: false, trail: 0, dig: null, vel: [dx / time, (player.pos[1] + 0.4 - friend.pos[1]) / time + 4.5 * time, dz / time] });
+      e.reload = 5 + Math.random() * 1.5;
+      this.hooks.sound?.("whoosh", e.pos);
+      if (!e.yelled) { e.yelled = true; this.hooks.say(`"${["HI-YAAAH!", "STAR THROW!", "WHEEEE!"][Math.floor(Math.random() * 3)]}" The ninja starfish are throwing each other!`); }
+    } else {
+      e.reload = 2.2 + Math.random();
+      const from = [e.pos[0] + dx / flat * 0.6, e.pos[1] + 0.8, e.pos[2] + dz / flat * 0.6];
+      this.hooks.shoot?.("shuriken", from, [dx / far, (dy + 0.2) / far, dz / far], far);
+    }
+    return false;
+  }
+
   // A Turbo Turtle tucks into its shell, spins at you and bounces off walls. Then it's dizzy. Returns true while it's busy.
   turbo(e, prey, dx, dy, dz, flat, dt) {
     const { world, player } = this, wet = world.get(...e.pos.map(Math.floor)) === WATER;
@@ -1170,7 +1227,7 @@ export class Survival {
     if (e.charge) this.lightning(e, dt);
     if (e.kind === TICK || e.kind === BARON) this.villain(e, prey, length, clear, dt);
     if (moves === "swim") return;
-    const far = throws?.[0] === "breath" || e.kind === TICK || e.kind === BARON && !(e.rush > 0);
+    const far = e.kind === NINJA && this.friend(e) || throws?.[0] === "breath" || e.kind === TICK || e.kind === BARON && !(e.rush > 0);
     if (throws && clear && prey === player && !e.stunned && e.reload === 0 && length < throws[1] && length > (far ? 0 : 2.5)) {
       e.reload = throws[2] + Math.random();
       e.throwing = 0.6;
