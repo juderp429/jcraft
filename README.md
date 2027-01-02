@@ -25,6 +25,7 @@ A small 3D block-building game that runs in the browser.
 | F | Drive a vehicle, or get out. Look at an animal or a dinosaur and press F to ride it |
 | G | Walk around inside a vehicle, and add things to it |
 | V | Look from inside or outside a vehicle |
+| J | Mission log (Story) |
 | N | Music off |
 | M | Music on |
 | Esc | Pause, or save and quit |
@@ -133,7 +134,8 @@ There is also a rocket turret, a rocket launch pad and a helipad.
   Piles of stone, planks, coal ore and iron ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and ore gives 3 coal or iron. Berry bushes give 5 berries, and fruit and vegetables grow in patches: press T to eat one, or pick it and press E.
   Another 64 kinds of food, from coconuts to tacos, lie on the ground all over the world. Press T to open a chest.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
-- **Deathcore**: Survival with only three lives. Lose them all and the world is deleted, so you start again.
+- **Story**: Survival with a story to follow. A voice on the radio gives you missions, and sends blueprints for new machines. Doomzolt is on the Moon, building a machine to block out the sun, and sends enemies every 5th night. Chapter 1 is ready: build a Workbench, a Furnace and an Antenna, hear Doomzolt's message, and get through the first attack. Press J for the mission log.
+- **Deathcore**: Survival with only three lives. You can't make new Deathcore worlds any more, but old ones still work.
 
 You can have as many worlds as you like, each with its own name and mode. Choose one, or create a new one, when you open the game. Your worlds are saved in your browser, on that computer only.
 
@@ -149,6 +151,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `settlements.js`: cities and villages
 - `vehicles.js`: how vehicles move
 - `cabin.js`: the rooms inside vehicles
+- `story.js`: Story mode: the chapters, the radio and the blueprints
 - `boss.js`: Doomzolt, the final boss
 - `sculpt.js`, `mammals.js`, `wildlife.js`: the smooth shapes of the living animals
 - `animals.js`: the list of animals, where they live and how they move

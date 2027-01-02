@@ -123,12 +123,13 @@ export class Story {
     if (name === "raid") this.raids++;
     if (name === "antenna") {
       if (this.now?.event !== "antenna") return this.s.hooks.say(this.chapter || this.step > 7 ? "Kssht... Only static. Doomzolt has gone quiet." : "Kssht... Just static.");
-      this.say(BROADCAST);
-      this.next();
+      this.next(BROADCAST);
     }
   }
-  next() {
+  // On to the next step. first: radio lines to say before it. Older lines that are still waiting are dropped, so the radio never falls behind.
+  next(first = []) {
     this.step++;
+    this.queue = [...first];
     this.s.hooks.sound?.("tada", this.s.player.pos);
     if (this.now) return this.say(this.now.says);
     this.say(CHAPTERS[this.chapter].ends);
