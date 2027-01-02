@@ -8,6 +8,14 @@ const TIRED = 3.8, WAVE = { speed: 9, far: 13 }, STRIKE = { wait: 1.25, wide: 1.
 // ---------- The fight ----------
 // s is the Survival or Practice rules (see survival.js).
 const flatFrom = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+// The floor nearest to yours at x, z: its height. Yours, if there isn't one.
+export function floorNear({ world, player }, x, z) {
+  let y = Math.min(Math.floor(player.pos[1]) + 4, 250);
+  const low = y - 14;
+  x = Math.floor(x); z = Math.floor(z);
+  while (y > low && y > 1 && !world.solid(x, y - 1, z)) y--;
+  return y > low ? y : player.pos[1];
+}
 export function startBoss(s, e) {
   Object.assign(e, { boss: true, egg: true, health: HEALTH, full: HEALTH, phase3: 0, rise: BOSS.tall / SIZE * 2, lift: 0, tired: 0, clock: 0, plan: { name: "roar", left: 3 }, marks: [], bite: 1, turn: 0 });
   s.hooks.sound?.("roar", e.pos);
@@ -32,7 +40,7 @@ const PLANS = [["fire", "stomp"], ["storm", "fire", "stomp"], ["call", "stomp", 
 const TIME = { roar: 3, fire: 2.2, stomp: 1.5, storm: 2.4, call: 1.4 };
 
 export function stepBoss(s, e, dt) {
-  const { world, player, hooks } = s, flat = flatFrom(e.pos, player.pos) || 0.001, dx = player.pos[0] - e.pos[0], dz = player.pos[2] - e.pos[2];
+  const { player, hooks } = s, flat = flatFrom(e.pos, player.pos) || 0.001, dx = player.pos[0] - e.pos[0], dz = player.pos[2] - e.pos[2];
   e.flash = Math.max(0, e.flash - dt);
   e.stunned = e.frozen = 0; // nothing stops him
   e.bite = Math.max(0, e.bite - dt);
@@ -43,10 +51,7 @@ export function stepBoss(s, e, dt) {
   if (s.health <= 0) return;
 
   // He stands on the floor nearest to yours, and walks through anything that's in the way.
-  let y = Math.min(Math.floor(player.pos[1]) + 4, 250);
-  const x = Math.floor(e.pos[0]), z = Math.floor(e.pos[2]), low = y - 14;
-  while (y > low && y > 1 && !world.solid(x, y - 1, z)) y--;
-  const floor = y > low ? y : player.pos[1]; // follows you through the air too
+  const floor = floorNear(s, e.pos[0], e.pos[2]); // follows you through the air too
   e.pos[1] += Math.max(-7 * dt, Math.min(7 * dt, floor + 0.01 - e.pos[1]));
 
   if (e.tired > 0) {
@@ -68,7 +73,7 @@ export function stepBoss(s, e, dt) {
     hurt(s, 2);
     return;
   }
-  if ((e.clock -= dt) > 0 || flat > 24) return;
+  if ((e.clock -= dt) > 0 || flat > 24 || s.gloomoth?.plan) return; // he and Gloomoth take turns
   const plans = PLANS[e.phase3], name = plans[e.turn++ % plans.length];
   e.plan = { name, left: TIME[name], shots: 0 };
   if (name === "stomp") { hooks.sound?.("whoosh", e.pos); hooks.say("He's going to stomp! JUMP over the wave!"); }

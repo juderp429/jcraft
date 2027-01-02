@@ -18,7 +18,7 @@ import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./wo
 import { blocked, moveAxis } from "./physics.js";
 import { inFacility } from "./moon.js";
 import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, REFINERY, PAD as LAUNCH_PAD } from "./story.js";
-import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
+import { Survival, Practice, GROUPS, FOES, DOOMZOLT, GLOOMOTH, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown, carriedVehicle } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT, INVASIVE, MADE_UP, madeUp, anyNumber } from "./animals.js";
@@ -27,7 +27,7 @@ import { getAudio, tunePlaying, playTune, playInstrument, startArcade, stopArcad
 import { Theater, MOVIES } from "./movies.js";
 import { Villagers } from "./villagers.js";
 import { makeGuards, stepGuard } from "./guards.js";
-import { thornsModel, screamRing } from "./foes.js";
+import { thornsModel, screamRing, shadowRing, diveLane } from "./foes.js";
 import { enemyModel, guardModel, vehicleModel, tint, dispose, cockpitModel, villagerModel, merModel, diverModel, heldModel } from "./models.js";
 import { TILE, PAD, CELL, TILES, drawSheet, tileImage, shapeImage, partsImage, eggImage } from "./textures.js";
 
@@ -1235,7 +1235,7 @@ function useMore(block) {
 let rung = -Infinity; // when the bell was rung, because you have to ring it twice
 function ringBell([x, y, z]) {
   if (cabin) return say("Not in here! Doomzolt is much too big.");
-  if (army.boss) return say("Doomzolt is already here!");
+  if (army.doomzolt) return say("Doomzolt is already here!");
   sound("bell", [x, y, z]);
   if (performance.now() - rung > 9000) {
     rung = performance.now();
@@ -1257,10 +1257,10 @@ function winGame(boss) {
   sound("boom", boss.pos);
   effects.puff([x, y + 2.5, z], 0xffd84a, 90, 9, 0.25, 2, true);
   effects.puff([x, y + 2.5, z], 0x8a5ae0, 60, 7, 0.4, 1.6);
-  say("YOU BEAT DOOMZOLT!!!");
+  say(survival?.story ? "YOU BEAT DOOMZOLT AND GLOOMOTH!!!" : "YOU BEAT DOOMZOLT!!!");
   for (let i = 0; i < 9; i++) setTimeout(() => { if (world === here) battle.fire("firework", [x + Math.random() * 12 - 6, y + 1, z + Math.random() * 12 - 6], [0, 1, 0]); }, i * 400);
   $("win-story").hidden = !!survival?.story;
-  $("win-text").textContent = survival?.story ? `You beat Doomzolt on day ${survival.day}, and saved the sun! You got the Doomzolt trophy and 30 iron. Now fly home: everybody is waiting for you.` : survival ? `You beat Doomzolt on day ${survival.day}${mode === "deathcore" ? `, in Deathcore, with ${survival.lives} ${survival.lives === 1 ? "life" : "lives"} left! Wow` : ""}! You got the Doomzolt trophy and 30 iron. Press B to find the trophy.` : "That was great practice! In Survival he fights back. Can you beat him there too?";
+  $("win-text").textContent = survival?.story ? `You beat Doomzolt and Gloomoth on day ${survival.day}, and saved the sun! You got the Doomzolt trophy and 30 iron. Now fly home: everybody is waiting for you.` : survival ? `You beat Doomzolt on day ${survival.day}${mode === "deathcore" ? `, in Deathcore, with ${survival.lives} ${survival.lives === 1 ? "life" : "lives"} left! Wow` : ""}! You got the Doomzolt trophy and 30 iron. Press B to find the trophy.` : "That was great practice! In Survival he fights back. Can you beat him there too?";
   saveNow();
   setTimeout(() => { if (world === here && playing) { held = null; leaveTo("win"); } }, 4500);
 }
@@ -2202,7 +2202,8 @@ function hatch({ species, type, enemy }, cell) {
     save();
     return say(`${v.name} moved in! ${v.pet ? `And so did ${v.pet.name} the ${v.pet.type.name.toLowerCase()}. ` : ""}Press T to say hi.`);
   }
-  if (enemy === DOOMZOLT) return !army.boss ? callBoss() : army.boss.rise > 0 || say("Doomzolt is already here!"); // he comes up out of the ground in front of you
+  if (enemy === DOOMZOLT) return !army.doomzolt ? callBoss() : army.doomzolt.rise > 0 || say("Doomzolt is already here!"); // he comes up out of the ground in front of you
+  if (enemy === GLOOMOTH && army.gloomoth) return say("Gloomoth is already here!");
   if (enemy !== undefined) {
     if (army.enemies.length >= 40) return say("That's plenty of enemies for now!");
     army.arrive(spot, enemy, true);
@@ -2233,7 +2234,7 @@ const ICONS = {}; // each is made when it's first needed
 const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.tiles[1], b.tints?.[1]) : shapeImage(sheet, b.look ?? b.shape));
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
-const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0xd07a68, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0xd8261e, 0x2a5a3a, 0x6a2a7a, 0x23262e, 0x4a9a28, 0x7ac0e4, 0x3c4256, 0x7a34b0, 0x5a1ea8, 0xb8481c, 0xe8622c][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0x6a4028, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x141012, 0x9aff30, 0xd8a030, 0x9cf02a, 0xb8ff40, 0xf0fbff, 0xf8d820, 0xff60f0, 0xe070ff, 0xf6ead2, 0x22222c][enemy] })) };
+const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0xd07a68, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0xd8261e, 0x2a5a3a, 0x6a2a7a, 0x23262e, 0x4a9a28, 0x7ac0e4, 0x3c4256, 0x7a34b0, 0x5a1ea8, 0xb8481c, 0xe8622c, 0x2a1248][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0x6a4028, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x141012, 0x9aff30, 0xd8a030, 0x9cf02a, 0xb8ff40, 0xf0fbff, 0xf8d820, 0xff60f0, 0xe070ff, 0xf6ead2, 0x22222c, 0xffd890][enemy] })) };
 // And eggs for people
 const FOLK = { name: "Villagers", homes: "", types: [["Villager", "villager", 0x3a78c8, 0xe0b088], ["Villager with a pet", "owner", 0x48a858, 0xe0b088], ["Village kid", "kid", 0xf0b820, 0xe8584a], ["Merfolk", "mer", 0x1fa8a0, 0xf0a0c0]].map(([name, folk, main, second]) => ({ name, folk, main, second })) };
 const FOLK_LOOKS = { villager: { shirt: 0x3a78c8, trousers: 0x3a3f4a, skin: 0xe0b088, hair: 0x4a2c18 }, owner: { shirt: 0x48a858, trousers: 0x6a4a34, skin: 0x8a5a3c, hair: 0x1a1210, long: true }, kid: { shirt: 0xf0b820, trousers: 0x2a4a8a, skin: 0xe8c098, hair: 0xb8602c }, mer: { tail: 0x1fa8a0, fin: 0x7fe0c8, shirt: 0xe0508a, skin: 0xe0b088, hair: 0xe0452a, long: true, crown: true } };
@@ -2336,12 +2337,12 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function drawHud() {
   drawStory();
-  const { boss } = army;
-  $("boss").hidden = !boss;
-  if (boss) {
-    $("boss-left").style.width = `${boss.health / boss.full * 100}%`;
-    $("boss").classList.toggle("tired", boss.tired > 0);
-    setText($("boss-name"), boss.tired > 0 ? "DOOMZOLT is tired: hit him!" : "DOOMZOLT");
+  for (const [id, boss, name, rests] of [["boss", army.doomzolt, "DOOMZOLT", "DOOMZOLT is tired: hit him!"], ["moth", army.gloomoth, "GLOOMOTH", "GLOOMOTH is resting: hit it!"]]) {
+    $(id).hidden = !boss;
+    if (!boss) continue;
+    $(`${id}-left`).style.width = `${boss.health / boss.full * 100}%`;
+    $(id).classList.toggle("tired", boss.tired > 0);
+    setText($(`${id}-name`), boss.tired > 0 ? rests : name);
   }
   const near = riding() ? null : nearbyVehicle(), carrying = inHand();
   let prompt = near ? `Press F to use the ${KINDS[near.kind].name}` : "";
@@ -2632,7 +2633,7 @@ $("craft-find").addEventListener("input", drawCrafting);
 // ---------- Drawing enemies, guardians and vehicles ----------
 const models = new Map(); // enemy, guardian or vehicle -> its 3D model
 function drawModels(light) {
-  const enemies = army.enemies, carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...army.thorns, ...army.screams, ...guards, ...vehicles.filter(close)]);
+  const enemies = army.enemies, { gloomoth } = army, warnings = gloomoth ? [...gloomoth.rings, ...(gloomoth.lane ? [gloomoth.lane] : [])] : [], carrying = inHand(), close = v => v === carrying || !v.carried && Math.hypot(v.pos[0] - player.pos[0], v.pos[2] - player.pos[2]) < VIEW + 30, shown = new Set([...enemies, ...army.thorns, ...army.screams, ...warnings, ...guards, ...vehicles.filter(close)]);
   for (const [thing, model] of models) if (!shown.has(thing)) {
     scene.remove(model);
     dispose(model);
@@ -2677,6 +2678,7 @@ function drawModels(light) {
     if (s.far <= 0) model.visible = false;
     for (const part of model.children) part.material.opacity = part.userData.fade * Math.min(1, (16 - s.far) / 7);
   }
+  for (const w of warnings) make(w, () => (w.long ? diveLane(w) : shadowRing(w))).userData.animate(w, performance.now() / 1000);
   for (const t of army.thorns) {
     const model = make(t, thornsModel), up = Math.min(1, t.age < 1 ? 0.12 + t.age * 0.2 : 0.32 + (t.age - 1) * 5, Math.max(0.05, (3.2 - t.age) * 3));
     model.scale.set(1, up, 1);

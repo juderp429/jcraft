@@ -48,7 +48,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in thirty-eight kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-nine kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -71,6 +71,7 @@ Survival enemies come in thirty-eight kinds: Spark Zoltblocks (punk lizards crac
 - **Tunnel Worm**: a giant worm that digs along under the ground. You can see the dirt move, but you can't hit it there. When the ground shakes under you, step away! It bursts out and throws you into the air. Hit it while it's out.
 - **Ninja Starfish**: always come in threes, and throw each other at you like throwing stars. Beat two, and the last one throws little metal stars.
 - **Pentadrake**: a dragon with five heads that walks and flies, and glows at night. One shoots poison, one ice, one fire, one lightning and one venom.
+- **Gloomoth, the Eclipse Moth**: Doomzolt's giant partner. It only comes to the last fight of Story mode, or out of a spawn egg. It circles above you and drops shadows: step out of the purple rings. Then it dives along a purple path, and lands to rest: that's when hits count most.
 
 **Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
 
@@ -144,7 +145,7 @@ There is also a rocket turret, a rocket launch pad and a helipad.
   7. **Liftoff**: a spacesuit, and the Moon rocket. Press T on it to fly.
   8. **The Moon**: low gravity, moonstone, a Moon base and the Star sword. The rocket flies both ways.
   9. **The Dark Facility**: three rooms with lever puzzles, a guard in each, and two bridges.
-  10. **Doomzolt**: beat him, switch off the Sun Blocker and fly home to a party, a golden statue and a rocket pack to fly with.
+  10. **Doomzolt**: beat him and his partner **Gloomoth**, the Eclipse Moth, switch off the Sun Blocker and fly home to a party, a golden statue and a rocket pack to fly with.
 
   Tools and metal need the right machine nearby. Enemies can't break your machines. You never lose rocket parts when you die.
 - **Deathcore**: Survival with only three lives. You can't make new Deathcore worlds any more, but old ones still work.
@@ -166,6 +167,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `story.js`: Story mode: the chapters, the radio and the blueprints
 - `moon.js`: the Moon of Story mode, and Doomzolt's facility
 - `boss.js`: Doomzolt, the final boss
+- `moth.js`: Gloomoth, his partner in the last fight of Story mode
 - `sculpt.js`, `mammals.js`, `wildlife.js`: the smooth shapes of the living animals
 - `animals.js`: the list of animals, where they live and how they move
 - `creatures.js`: 3D shapes of the animals

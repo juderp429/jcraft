@@ -9,7 +9,7 @@ export const GENERATOR = named("Generator"), BENCH = named("Circuit bench"), DEE
 const CLAM = named("Pearl clam"), SAND = 4, MOON_ROCK = named("Moon rock"), BEACON = named("Moon beacon"), SUN_BLOCKER = named("Sun Blocker");
 const COPPER_ORE = named("Copper ore"), COPPER = named("Copper bar"), BRICKS = 8;
 const SILVER_ORE = named("Silver ore"), SILVER = named("Silver bar"), GOLD_ORE = named("Gold ore"), GOLD = named("Gold bar"), DIAMOND_ORE = named("Diamond ore"), DIAMOND = named("Diamond");
-const BARON = 31, WORM = 17, KRAKEN = 12, TICK = 30, PANDA = 18, DRAKE = 26, BIG_BOSS = 25; // numbers from FOE_KINDS in survival.js
+const BARON = 31, WORM = 17, KRAKEN = 12, TICK = 30, PANDA = 18, DRAKE = 26, BIG_BOSS = 25, MOTH = 39; // numbers from FOE_KINDS in survival.js
 const WOOD = 5, PLANKS = 7, STONE = 3;
 const CONTROL = "Mission Control", DOOMZOLT = "DOOMZOLT";
 const NEAR = 6; // how close a machine has to be, in blocks
@@ -293,10 +293,10 @@ export const CHAPTERS = [
     steps: [
       { text: "Press T on the Sun Blocker", tip: "It's the big dark machine at the far end of the hall", event: "core",
         says: [[CONTROL, "That machine at the end is the Sun Blocker! Get to it and press T to shut it down!"]] },
-      { text: "Beat Doomzolt!", tip: "His armor is tough. Dodge his attacks, and hit him when he's tired. Jump over the stomp wave", have: s => (s.s.won ? 1 : 0), need: 1,
+      { text: "Beat Doomzolt and Gloomoth!", tip: "Dodge, then hit whoever is tired. Jump over his stomp wave, and step out of its purple rings", have: s => (s.s.won ? 1 : 0), need: 1,
         says: [[DOOMZOLT, "TOUCH MY MACHINE? I THINK NOT. YOUR SUN ENDS TODAY, AND SO DO YOU!"], [CONTROL, "HE'S HERE! Wait until he's tired, then hit him with everything you've got!"]] },
       { text: "Press T on the Sun Blocker to switch it off", tip: "Nobody is guarding it now", event: "core",
-        says: [[CONTROL, "YOU DID IT! YOU BEAT DOOMZOLT! ...Sorry. I'm shouting. Quick, switch off the Sun Blocker, for good!"]] },
+        says: [[CONTROL, "YOU DID IT! YOU BEAT THEM BOTH! ...Sorry. I'm shouting. Quick, switch off the Sun Blocker, for good!"]] },
       { text: "Fly home to Earth", tip: "Go back to your rocket and press T on it", event: "home",
         says: [[CONTROL, "It's off! The sun is safe! Come home. Everybody wants to see you."]] },
     ],
@@ -311,6 +311,9 @@ const BROADCAST = [
   [DOOMZOLT, "ENJOY YOUR DAYLIGHT WHILE YOU STILL HAVE IT. MWAHAHAHA!"],
   [CONTROL, "...Oh no. That's why they only attack at night. He wants it to be night all the time!"],
 ];
+// The last fight: Doomzolt calls his partner when he has this much health left.
+const CALLS = 0.6;
+const PARTNER = [[DOOMZOLT, "GLOOMOTH! BLOT OUT THIS PEST!"], [CONTROL, "A giant moth! Step out of its purple rings, and hit it when it rests!"]];
 // Who comes in an attack, by chapter: the kinds of enemy (numbers from FOE_KINDS in survival.js), how many, and how strong.
 const RAIDS = [{ kinds: [2, 2, 2, 0], size: 4, level: 1 }, { kinds: [2, 2, 0, 0, 1, 6], size: 6, level: 1.6 },
   { kinds: [2, 0, 0, 1, 1, 6, 9, 3], size: 8, level: 2.2 }, { kinds: [0, 1, 1, 6, 9, 3, 10, 20, 22], size: 9, level: 2.8 },
@@ -351,6 +354,7 @@ export class Story {
     this.opened = number(saved?.opened); // how many of the facility's gates are open
     this.landed = number(saved?.landed); // 1 once the rocket stands on the Moon
     this.done = number(saved?.done);     // 1 once the story is finished
+    this.downed = Array.isArray(saved?.downed) ? saved.downed.filter(k => k === BIG_BOSS || k === MOTH) : []; // which of the two last bosses you've beaten
     this.flight = 0; // seconds until the rocket takes off
     this.foe = null; // the villain, while it's here
     this.drilling = 0; // seconds until the Deep drill is done
@@ -365,7 +369,7 @@ export class Story {
     }
     else if (this.now) this.queue.push([CONTROL, `Kssht... Welcome back! Next: ${this.now.text.toLowerCase()}.`, true]);
   }
-  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done }; }
+  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done, downed } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done, downed }; }
 
   get now() { return CHAPTERS[this.chapter].steps?.[this.step]; } // undefined when there's no more story yet
   get tools() { return this.s.tools; }
@@ -401,6 +405,36 @@ export class Story {
     s.hooks.puff?.([room.boss[0], room.boss[1] + 1.5, room.boss[2]], 0x8a5ae0, 50, 5, 0.3, 1.4);
     s.hooks.sound?.("roar", s.player.pos);
     s.hooks.say(`${guard.name.toUpperCase()} IS HERE!`);
+  }
+  // ---------- The last fight ----------
+  get finale() { return this.chapter === 9 && this.step === 1 && !!this.s.world.moon && !this.s.won; }
+  // Doomzolt starts alone, and calls Gloomoth when he's losing. If you died or closed the game, whoever isn't beaten yet waits for you in the hall.
+  fight() {
+    const { s } = this, owed = kind => !this.downed.includes(kind), { doomzolt } = s;
+    if (!s.boss && this.inside(FACILITY.hall)) {
+      const both = owed(BIG_BOSS);
+      if (both) s.arrive([...FACILITY.throne], BIG_BOSS, true); else this.callMoth();
+      this.say([both ? [DOOMZOLT, "BACK AGAIN? GOOD. I WASN'T FINISHED WITH YOU.", true] : [CONTROL, "Gloomoth is still here! Dodge, and hit it when it lands to rest.", true]]);
+    } else if (doomzolt && doomzolt.health < doomzolt.full * CALLS && owed(MOTH) && !s.gloomoth) {
+      this.callMoth();
+      this.queue = [...PARTNER];
+      this.wait = 0;
+    }
+  }
+  callMoth() { // down through the hole in the roof
+    const { s } = this, [x, y, z] = FACILITY.core, [x0, z0, x1, z1] = FACILITY.hall, at = [x + 0.5, y + 10, z + 0.5];
+    s.arrive(at, MOTH, true);
+    s.gloomoth.home = [x0, z0, x1, z1, y + 15];
+    s.hooks.puff?.(at, 0x8a3aff, 60, 6, 0.35, 1.6);
+  }
+  // You beat one of them. Returns true if that wins the game.
+  bossDown(kind) {
+    if (!this.finale) return kind === BIG_BOSS;
+    if (!this.downed.includes(kind)) this.downed.push(kind);
+    if (this.downed.length === 2) return true;
+    this.queue = [[CONTROL, kind === BIG_BOSS ? "Doomzolt is down! Now finish Gloomoth!" : "The moth is down! Now finish Doomzolt!"]];
+    this.wait = 0;
+    return false;
   }
   // Opens the gates that you have the keys for.
   gates() {
@@ -441,7 +475,7 @@ export class Story {
     const { s } = this, { say } = s.hooks, first = this.now?.event === "launch";
     if (this.chapter < 6 || this.chapter === 6 && !first) return say("The Moon rocket! It isn't ready to fly yet.");
     if (!s.tools.space) return say("You can't go without a Spacesuit!");
-    if (s.boss) return say("Not now! Doomzolt is right behind you!");
+    if (s.boss) return say(`Not now! ${s.doomzolt ? "Doomzolt" : "Gloomoth"} is right behind you!`);
     if (this.flight > 0) return;
     this.to = s.world.moon ? "earth" : "moon";
     this.flight = first ? 11 : 3;
@@ -594,6 +628,7 @@ export class Story {
       }
       if (this.now?.room !== undefined) this.guard(this.now.room, dt);
       this.gates();
+      if (this.finale) this.fight();
     }
     if (this.partyDue) { // home, with Doomzolt beaten
       this.partyDue = false;

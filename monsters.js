@@ -512,8 +512,71 @@ function doomzolt() {
   });
 }
 
+// ---------- Gloomoth, the Eclipse Moth ----------
+// A flat wing, from its front edge to its back edge: front(u) and back(u) give z, for u from 0 (its root) to 1 (its tip).
+function mothWing(s, at, root, tip, front, back, paint, spots) {
+  const key = `${making}/${made++}`, across = 46, deep = 22, bow = u => Math.sin(u * 2.6) * 0.07, spot = u => [s * (root + (tip - root) * u), bow(u)];
+  if (!stock.has(key)) {
+    const pos = [], color = [], index = [];
+    for (let i = 0; i <= across; i++) for (let j = 0; j <= deep; j++) {
+      const u = i / across, v = j / deep, [x, y] = spot(u);
+      pos.push(x, y, front(u) + (back(u) - front(u)) * v);
+      color.push(...paint(u, v, Math.abs(x), pos.at(-1)));
+      if (i < across && j < deep) { const a = i * (deep + 1) + j, b = a + deep + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    shape.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    shape.setIndex(index);
+    shape.computeBoundingSphere();
+    stock.set(key, shape);
+  }
+  const sheet = new THREE.Mesh(stock.get(key), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  sheet.userData = { color: WHITE_TINT.clone(), glow: false, shared: true };
+  const line = (edge, r, c) => tube(Array.from({ length: 41 }, (_, i) => { const u = i / 40, [x, y] = spot(u); return [x, y, edge(u), r, r]; }), c, { sides: 5, smooth: 1 });
+  // An eclipse: a black sun with a ring of light around it, thicker on one side. You can see it from above and from below.
+  const discs = spots.map(([x, z, r]) => ball(s * x, bow((x - root) / (tip - root)), z, r, 0.022, r, 0x050208, { sides: 24 }));
+  const suns = spots.flatMap(([x, z, r]) => [tube(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 6.2832, thick = r * (0.06 + 0.13 * (1 + Math.cos(a - 2.4))); return [s * (x + Math.sin(a) * r), bow((x - root) / (tip - root)), z + Math.cos(a) * r, 0.03, thick]; }), 0xffffff, { sides: 6, smooth: 1 }), ball(s * x, bow((x - root) / (tip - root)), z, r * 0.17, 0.03, r * 0.55, 0xffffff, { sides: 10 })]);
+  const g = J(at, [], [line(front, 0.016, 0xa050ff), line(back, 0.011, 0x7a30d0)]), eyes = mesh(suns, { glow: true });
+  g.add(sheet, mesh(discs), eyes);
+  return Object.assign(g, { eyes });
+}
+function gloomoth() {
+  const all = body(), moth = new THREE.Group(), SIZE = 2, night = rgb(0x1a0c30), violet = rgb(0x6a2ab0), edge = rgb(0x0e0618), lilac = rgb(0xb070f0);
+  const fur = coat(0x3a2458, 0x3a2458, "", { plain: true }), ruff = coat(0xa890c8, 0xa890c8, "", { plain: true }), claw = 0x140a20;
+  // Night at the root, violet in the middle, black at the edge, with pale veins and a zigzag band
+  const paint = (u, v, x, z) => {
+    const vein = Math.abs(Math.sin(Math.atan2(z + 0.05, x + 0.15) * 15)), c = mix(mix(night, violet, Math.min(1, u * 1.5) * (0.55 + noise(x * 5, 3, z * 5) * 0.6)), edge, Math.max(0, Math.max(u, v) - 0.72) * 3.2);
+    const band = Math.abs(v - 0.78 + Math.abs(((u * 9) % 1) - 0.5) * 0.12);
+    return band < 0.035 ? mix(c, lilac, 0.75) : vein < 0.13 ? mix(c, lilac, 0.35) : c;
+  };
+  const tipZ = -1.02, scallop = (u, n, d) => Math.abs(Math.sin(u * Math.PI * n)) * d * Math.sin(Math.min(1, u) * Math.PI);
+  const fronts = [-1, 1].map(s => mothWing(s, [s * 0.14, 0.14, -0.12], 0, 1.5, u => -0.06 - 0.98 * Math.sin(u * 1.45) ** 1.25 + 0.04 * u ** 8, u => (0.34 + 0.1 * Math.sin(u * 3)) * (1 - u ** 3) + tipZ * u ** 3 + scallop(u, 6, 0.09), paint, [[0.84, -0.27, 0.235]]));
+  const hinds = [-1, 1].map(s => mothWing(s, [s * 0.12, 0.08, 0.14], 0, 1.02, u => -0.04 - 0.1 * Math.sin(u * 3) + 0.34 * u ** 4, u => 0.3 + 0.62 * Math.sin(Math.min(1, u * 1.15) * 2.6) * (1 - u ** 7) + 0.62 * Math.exp(-(((u - 0.56) / 0.085) ** 2)) + scallop(u, 7, 0.07), paint, [[0.52, 0.36, 0.15]]));
+  // Antennae like feathers
+  const feelers = [-1, 1].map(s => { const path = k => [s * (0.05 + k * 0.42 + k * k * 0.16), 0.04 + Math.sin(k * 2.6) * 0.16, -0.1 - k * 0.62 + k * k * 0.16]; return J([s * 0.07, 0.24, -0.58], [tube(Array.from({ length: 9 }, (_, i) => [...path(i / 8), 0.02 - i * 0.0018, 0.02 - i * 0.0018]), ruff, { sides: 6 }), ...Array.from({ length: 13 }, (_, i) => { const k = 0.1 + i * 0.07, [x, y, z] = path(k), l = 0.17 * Math.sin(k * 2.7) + 0.03; return [1, -1].map(q => tube([[x, y, z, 0.011, 0.011], [x + s * q * l * 0.75, y + 0.01, z - l * 0.7 - (q < 0 ? 0 : -l * 0.25), 0.004, 0.004]], ruff, { sides: 4, smooth: 1 })); }).flat()]); });
+  const eyes = J([0, 0.13, -0.66], [], both(s => [ball(s * 0.135, 0, 0, 0.1, 0.115, 0.1, 0xffffff, { sides: 14 })])), brows = both(s => [tube([[s * 0.03, 0.18, -0.77, 0.03, 0.03], [s * 0.14, 0.25, -0.75, 0.045, 0.04], [s * 0.27, 0.33, -0.64, 0.012, 0.012]], claw)]);
+  const head = J([0, 0, 0], [ball(0, 0.1, -0.56, 0.2, 0.2, 0.19, fur, { sides: 18, shag: 0.1 }), ...brows, ...both(s => [tube([[s * 0.09, -0.02, -0.68, 0.035, 0.035], [s * 0.13, -0.12, -0.78, 0.028, 0.028], [s * 0.04, -0.2, -0.86, 0.003, 0.003]], IVORY)])], [], eyes, ...feelers);
+  const tail = J([0, 0, 0.3], [tube([[0, 0, -0.08, 0.2, 0.2], [0, -0.01, 0.1, 0.235, 0.22], [0, -0.04, 0.45, 0.19, 0.18], [0, -0.08, 0.78, 0.09, 0.09], [0, -0.1, 0.9, 0.01, 0.01]], (x, y, z, ...n) => { const c = fur(x, y, z, ...n); return Math.sin(z * 30) > 0.35 ? mix(c, rgb(0x0e0618), 0.75) : c; }, { sides: 18, smooth: 6, shag: 0.1 })], [0, 1, 2, 3].map(k => ball(0, -0.215 + k * 0.022, 0.14 + k * 0.16, 0.075 - k * 0.012, 0.03, 0.035, 0xffffff, { sides: 10 })));
+  const legs = [-0.3, -0.08, 0.14].flatMap((z, i) => [-1, 1].map(s => J([s * 0.14, -0.1, z], [tube([[0, 0.03, 0, 0.04, 0.04], [s * 0.22, 0.04, -0.06 + i * 0.05, 0.03, 0.03], [s * 0.36, -0.2, -0.1 + i * 0.1, 0.022, 0.022], [s * 0.34, -0.34, -0.16 + i * 0.1, 0.003, 0.003]], claw, { sides: 7, smooth: 3 })])));
+  const aura = halo(0x8a3aff, 3.4, 0, 0, 0.1);
+  moth.add(...fronts, ...hinds, head, tail, ...legs, aura, mesh([ball(0, 0.02, -0.02, 0.27, 0.26, 0.38, fur, { sides: 20, shag: 0.14 }), tube([[0, 0.07, -0.44, 0.19, 0.19], [0, 0.07, -0.36, 0.29, 0.28], [0, 0.05, -0.24, 0.3, 0.29], [0, 0.04, -0.14, 0.23, 0.23]], ruff, { sides: 24, shag: 0.3 })]));
+  moth.position.y = 0.46; all.add(moth); all.scale.setScalar(SIZE);
+  const calm = new THREE.Color(0xffd890), mad = new THREE.Color(0xff2848), weak = new THREE.Color(0x5affd0), red = new THREE.Color(0xff3a5a), lights = [...fronts, ...hinds].map(w => w.eyes);
+  return done([all], (e, t) => {
+    const plan = e.plan?.name, tired = e.tired > 0, warns = plan === "rear" || plan === "shriek", dives = plan === "dive", color = tired ? weak : warns || dives ? mad : calm, beat = Math.sin(t * (warns ? 20 : 5.2));
+    for (const m of lights) m.userData.color.copy(color).multiplyScalar(warns ? 0.8 + Math.sin(t * 25) * 0.2 : 1);
+    eyes.children[0].userData.color.copy(tired ? weak : red); tail.children[1].userData.color.copy(color); aura.material.color.copy(tired ? weak : warns || dives ? mad : violetGlow); aura.material.opacity = warns ? 0.75 : 0.4 + Math.sin(t * 2.5) * 0.08;
+    const pitch = tired ? 0.5 : plan === "land" ? 0.7 : dives ? -0.12 : plan === "rear" ? 1.25 : 0.85, flap = tired ? 0.16 + Math.sin(t * 2) * 0.05 : dives ? 0.3 + Math.sin(t * 16) * 0.06 : warns ? 0.12 + beat * 0.12 : 0.1 + beat * 0.5, back = tired ? 0.22 : dives ? 0.5 : 0; // it hangs upright in the air, so you see its wings
+    moth.rotation.x += (pitch - moth.rotation.x) * 0.15; moth.position.y = 0.46 + (tired ? 0.12 + Math.sin(t * 3) * 0.015 : 0.1 + beat * -0.05);
+    fronts.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.set(0, -s * back, s * flap); }); hinds.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.set(0, -s * back * 0.4, s * (flap * 0.8 - 0.06)); });
+    feelers.forEach((f, i) => { f.rotation.x = (tired ? -0.5 : 0) + Math.sin(t * 2.3 + i) * 0.08; }); head.rotation.x = tired ? -0.5 : plan === "rear" ? -0.5 : plan ? -0.3 : -0.45; legs.forEach((l, i) => { l.rotation.z = tired ? 0 : Math.sin(t * 3 + i) * 0.12; });
+  });
+}
+const violetGlow = new THREE.Color(0x8a3aff);
+
 // In the same order as FOE_KINDS
-const MONSTERS = [spark, flame, shadowling, golem, slime, witch, pirate, eel, scorpion, spider, ghost, razorjaw, kraken, jelly, puffer, bat, dragon("ember"), worm, panda, cobra, brute, chameleon, twister, boomer, hornet, doomzolt, pentadrake, turtle, eagle, piranha, tickTock, baronBolt, dragon("toxic"), dragon("frost"), dragon("thunder"), dragon("venom"), manta, redPanda, ninja];
+const MONSTERS = [spark, flame, shadowling, golem, slime, witch, pirate, eel, scorpion, spider, ghost, razorjaw, kraken, jelly, puffer, bat, dragon("ember"), worm, panda, cobra, brute, chameleon, twister, boomer, hornet, doomzolt, pentadrake, turtle, eagle, piranha, tickTock, baronBolt, dragon("toxic"), dragon("frost"), dragon("thunder"), dragon("venom"), manta, redPanda, ninja, gloomoth];
 export function monster(kind) {
   making = kind;
   made = 0;

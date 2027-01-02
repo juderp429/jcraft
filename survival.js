@@ -2,6 +2,7 @@
 // Drawing happens in game.js.
 
 import { BOSS, startBoss, stepBoss, hitBoss } from "./boss.js";
+import { MOTH, startMoth, stepMoth, hitMoth } from "./moth.js";
 import { FURNITURE } from "./furniture.js";
 import { CIRCUITS, HEROES, EXTRAS } from "./gadgets.js";
 import { WEAPON_RECIPES, WEAPONS, SHOTS } from "./weapons.js";
@@ -63,11 +64,12 @@ const FOE_KINDS = [
   { name: "Glow Manta", half: 0.45, tall: 0.9, strong: 1.1, harm: 1.5, moves: "swim" }, // never leaves the water
   { name: "Red Panda Warrior", half: 0.3, tall: 0.95, strong: 0.5, fast: 1.3, harm: 0.5, wait: 2.2 }, // only comes when the Panda King calls
   { name: "Ninja Starfish", half: 0.35, tall: 1.25, strong: 0.7, fast: 1.2, wait: 1.5 }, // always three of them
+  MOTH,
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, WORM = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
-export const DOOMZOLT = 25; // the final boss
+export const DOOMZOLT = 25, GLOOMOTH = 39; // the final boss, and his partner in Story
 const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36, PANDA = 18, RED_PANDA = 37, NINJA = 38;
 const GLEAM = { wait: 1.2, every: 7, far: 10, lasts: 2.5 }; // seconds until a manta dazzles you, and for how long
 const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
@@ -195,7 +197,9 @@ export class Survival {
     return { won, lives, time, health, food, tools, items, beaten, piles, searched, story: this.story?.toJSON() };
   }
 
-  get boss() { return this.enemies.find(e => e.boss); }
+  get boss() { return this.enemies.find(e => e.boss); } // either of them
+  get doomzolt() { return this.enemies.find(e => e.kind === DOOMZOLT); }
+  get gloomoth() { return this.enemies.find(e => e.kind === GLOOMOTH); }
   get day() { return Math.floor(this.time / CYCLE) + 1; }
   get clock() { return this.time % CYCLE; }
   get night() { return this.clock >= DAY; }
@@ -399,8 +403,13 @@ export class Survival {
     }
     if (this.weak > 0) damage /= 2; // venom
     if (enemy.boss) {
-      if (!hitBoss(this, enemy, damage)) return;
+      if (!(enemy.kind === GLOOMOTH ? hitMoth : hitBoss)(this, enemy, damage)) return;
       this.enemies = this.enemies.filter(e => e !== enemy && e.minion !== enemy);
+      if (!(this.story ? this.story.bossDown(enemy.kind) : enemy.kind === DOOMZOLT)) { // one of two, or a Gloomoth from an egg
+        this.hooks.sound?.("boom", enemy.pos);
+        for (const color of [0x8a3aff, 0xffd890]) this.hooks.puff?.([enemy.pos[0], enemy.pos[1] + 1.5, enemy.pos[2]], color, 50, 6, 0.3, 1.6);
+        return this.hooks.say(!this.boss ? "You beat Gloomoth!" : enemy.kind === DOOMZOLT ? "Doomzolt is down! Now finish Gloomoth!" : "Gloomoth is down! Now finish Doomzolt!");
+      }
       if (!this.practice) {
         this.won ??= this.day;
         this.health = HITS;
@@ -596,7 +605,7 @@ export class Survival {
       // Swimmers need deep water, where most enemies are swimmers, and scorpions need sand. The rest come anywhere, each kind once before any comes again.
       const deep = atSea && wet && world.get(x, top - 3, z) === WATER, sea = deep && Math.random() < 0.7;
       const fits = kind => (swims(kind) ? deep : sea ? false : kind === SCORPION ? DIGGABLE.includes(under) : true);
-      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...(this.story ? [...this.story.raid.kinds] : FOES.map((_, i) => i).filter(i => i !== DOOMZOLT && i !== RED_PANDA)).sort(() => Math.random() - 0.5)];
+      if (!this.coming?.some(fits)) this.coming = [...(this.coming ?? []), ...(this.story ? [...this.story.raid.kinds] : FOES.map((_, i) => i).filter(i => i !== DOOMZOLT && i !== GLOOMOTH && i !== RED_PANDA)).sort(() => Math.random() - 0.5)];
       const kind = this.coming.splice(this.coming.findIndex(fits), 1)[0];
       this.arrive([x + 0.5, top + (swims(kind) ? -2.7 : flies(kind) ? 4 : 0.01), z + 0.5], kind);
       this.spawned++;
@@ -612,12 +621,13 @@ export class Survival {
       bite: 0.5, reload: kind === COBRA || kind === TURTLE ? 0.5 : 1.5 + Math.random() * 2, throwing: 0, buried: false, stuck: 0, best: Infinity, dig: null,
     });
     if (kind === DOOMZOLT) startBoss(this, this.enemies.at(-1));
+    if (kind === GLOOMOTH) startMoth(this, this.enemies.at(-1));
   }
 
   // Enemies walk straight at you. They jump up steps, climb if you're higher up,
   // and break blocks when nothing else works.
   stepEnemy(e, dt) {
-    if (e.boss) return stepBoss(this, e, dt);
+    if (e.boss) return (e.kind === GLOOMOTH ? stepMoth : stepBoss)(this, e, dt);
     const { world, player } = this, { moves } = FOE_KINDS[e.kind];
     const away = ({ pos }) => Math.hypot(pos[0] - e.pos[0], pos[1] - e.pos[1], pos[2] - e.pos[2]);
     // A guardian standing close by gets attacked first.

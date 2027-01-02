@@ -32,6 +32,21 @@ export function screamRing() {
   return group(parts);
 }
 
+// Gloomoth's warnings, flat on the ground. They fill up until it happens.
+const glowing = (shape, color, opacity) => { const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.rotation.x = -Math.PI / 2; return m; };
+export function shadowRing({ wide }) { // where a shadow is going to burst, with the shadow falling down to it. It bursts above your head, so it's never in your eyes
+  const disc = glowing(new THREE.CircleGeometry(wide, 36), 0x0a0214, 0.8), fill = glowing(new THREE.CircleGeometry(wide, 36), 0x8a2aff, 0.55), rim = glowing(new THREE.RingGeometry(wide * 0.9, wide, 40), 0xe070ff, 1), orb = new THREE.Group();
+  [disc, fill, rim].forEach((m, i) => { m.position.y = 0.05 + i * 0.02; m.renderOrder = i; });
+  orb.add(glowing(new THREE.IcosahedronGeometry(0.4, 2), 0x0c0416, 1), glowing(new THREE.IcosahedronGeometry(0.55, 2), 0xa040ff, 0.4));
+  return group([disc, fill, rim, orb], { animate(r, t) { const left = Math.max(0, r.wait / r.full); fill.scale.setScalar(1.001 - left); orb.position.y = 2.8 + left * 7; rim.material.opacity = 0.75 + Math.sin(t * 22) * 0.25; } });
+}
+export function diveLane({ wide, long }) { // the path of a dive, along z
+  const floor = glowing(new THREE.PlaneGeometry(wide * 2, long), 0x5a14b0, 0.35), edges = [-1, 1].map(s => glowing(new THREE.PlaneGeometry(0.14, long), 0xe070ff, 1)), fill = glowing(new THREE.PlaneGeometry(wide * 2, long), 0xb040ff, 0.45);
+  edges.forEach((m, i) => { m.position.x = (i ? 1 : -1) * wide; });
+  [floor, fill, ...edges].forEach((m, i) => { m.position.y = 0.05 + i * 0.02; m.renderOrder = i; });
+  return group([floor, fill, ...edges], { animate(l, t) { const done = 1 - Math.max(0, l.wait / l.full); fill.scale.y = Math.max(0.001, done); fill.position.z = long / 2 * (1 - done); for (const m of edges) m.material.opacity = 0.7 + Math.sin(t * 22) * 0.3; } });
+}
+
 // ---------- Blocky enemies. All face -z. ----------
 // Shadowling: the first enemy jcraft ever had. game.js moves its legs and arms.
 export function shadowling() {
