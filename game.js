@@ -16,7 +16,7 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
-import { CHAPTERS, BLUEPRINTS, FURNACE } from "./story.js";
+import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE } from "./story.js";
 import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
 import { Music } from "./music.js";
@@ -1125,7 +1125,8 @@ function useMore(block) {
     else survival.story.event("antenna");
     return true;
   }
-  if (survival?.story && block === FURNACE) { crafting = survival.recipes; leaveTo("craft"); return true; }
+  if (survival?.story && [FURNACE, ANVIL, FORGE].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
+  if (b.does === "forge") { sound("fire", player.pos); say("Whoosh! It's hot enough to make steel, in Story mode."); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);
     puff([middle[0], cell[1] + 1.2, middle[2]], b.pops, 6, 1.2, 0.06, 0.8);
@@ -2276,6 +2277,7 @@ function drawPicker() {
     furniture: PLACEABLE.filter(b => b >= FRIDGE && b < FRIDGE + 58 || b >= TRAMPOLINE && b < SPACE_FROM || BLOCKS[b].group === "Furniture"), blocks: PLACEABLE.filter(b => b < FRIDGE || BLOCKS[b].tiles && !BLOCKS[b].plant && !redstones.includes(b)) };
   const named = b => `${thing(b).name} ${thing(b).kind ?? ""}`.toLowerCase().includes(find);
   let blocks = (lists[kind] ?? PLACEABLE.filter(b => BLOCKS[b].group === kind)).filter(named);
+  if (survival?.story) blocks = blocks.filter(b => BLOCKS[b]?.does !== "boss"); // there's no Boss bell in Story: Doomzolt is on the Moon
   if (kind === "all" && find) blocks.push(...[...EGGS.keys()].filter(b => thing(b).name.toLowerCase().includes(find)));
   const more = blocks.length - 200;
   blocks = blocks.slice(0, 200);

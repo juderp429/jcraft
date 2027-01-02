@@ -81,7 +81,7 @@ const THORNS = { grow: 1, last: 3.2, wide: 1.1 }; // seconds before they hurt, s
 const KEEP = 0.5;                    // share of your materials you keep when you die
 const HUNGER_TIME = 14;              // seconds to lose one food
 const BERRY_FOOD = 4;
-const SWORD_DAMAGE = [2, 4, 6, 10];  // bare hands, wooden, stone, iron
+const SWORD_DAMAGE = [2, 4, 6, 10, 14];  // bare hands, wooden, stone, iron, and the steel one of Story
 const BREATH = 20;                   // seconds you can stay under water
 const CYCLE = DAY + NIGHT;
 
@@ -172,7 +172,7 @@ export class Survival {
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
     this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
-    this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 3), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
+    this.tools = { pick: number(s.tools?.pick, 0, 3), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
@@ -1362,6 +1362,7 @@ export class Survival {
       e.stuck = 0;
       return;
     }
+    if (this.story?.safe(world.get(...e.dig.cell))) { e.dig = null; e.best = length; e.stuck = 0; return; } // the machines of Story can't be broken
     e.dig.time += dt;
     if (e.dig.time >= RULES[world.get(...e.dig.cell)].enemy) {
       this.hooks.changeBlock(e.dig.cell, 0);

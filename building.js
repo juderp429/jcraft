@@ -239,8 +239,30 @@ shape(U, "Doomzolt trophy", [[3, 0, 3, 13, 3, 13], [5, 3, 5, 11, 5, 11]], "polis
 LIST.at(-1).shape.push(...[[5, 5, 5.5, 11, 10, 10.5], [5.5, 6, 3.5, 10.5, 8, 5.5], [3, 9, 7, 5, 13, 9], [11, 9, 7, 13, 13, 9], [5, 10, 5.5, 11, 11.4, 10.5], [5, 11.4, 5.5, 6.4, 13, 7], [7.3, 11.4, 5.5, 8.7, 13.6, 7], [9.6, 11.4, 5.5, 11, 13, 7]].map(b => [...b, tile("smooth"), 0xf0c030]), ...[5.8, 8.6].map(x => [x, 8.2, 5.2, x + 1.6, 9.2, 5.6, tile("smooth"), 0xff3050]));
 shape(U, "Chicken egg", [[6.2, 0.4, 6.2, 9.8, 4.2, 9.8], [6.8, 0, 6.8, 9.2, 5, 9.2], [7.2, 5, 7.2, 8.8, 5.5, 8.8]], "smooth", 0xf6ead6, null, { thin: true, food: 4, meal: "Egg", still: true, use: "Hens lay them. Press T to eat it" });
 
-// The Antenna of Story mode: a mast with a dish on top.
-shape(U, "Antenna", [[2, 0, 2, 14, 2, 14], [7, 2, 7, 9, 26, 9], [4, 8, 7.5, 12, 9, 8.5], [5, 15, 7.5, 11, 16, 8.5]], "smooth", 0xb8c0c8, null, { does: "antenna", still: true, use: "Press T to listen for signals from far away" });
-LIST.at(-1).shape.push(...[[3, 20, 5, 13, 21, 11], [2, 21, 4, 4, 24, 12], [12, 21, 4, 14, 24, 12], [4, 21, 4, 12, 24, 6], [4, 21, 10, 12, 24, 12]].map(b => [...b, tile("polished"), 0xe8ecf0]), [7.4, 26, 7.4, 8.6, 28, 8.6, tile("smooth"), 0xff4030]);
+// The Antenna of Story mode: a lattice mast on a control box, with a dish facing -z.
+shape(U, "Antenna", [...[[4.5, 8], [10.5, 8], [4.5, 13], [10.5, 13]].map(([x, z]) => [x, 2, z, x + 1, 22, z + 1]), ...[7, 12, 17, 21].flatMap(y => [[5.5, y, 8.2, 10.5, y + 0.8, 8.8], [5.5, y, 13.2, 10.5, y + 0.8, 13.8], [4.7, y, 9, 5.3, y + 0.8, 13], [10.7, y, 9, 11.3, y + 0.8, 13]]), [7, 20, 10, 9, 28, 12]], "smooth", 0xb8c0c8, null, { does: "antenna", still: true, use: "Press T to listen for signals from far away" });
+LIST.at(-1).shape.push(
+  // Base, control box with a screen and lights, and two cross aerials up top
+  ...[[0, 0, 0, 16, 2, 16]].map(b => [...b, tile("plates"), 0x8a929c]),
+  ...[[1, 2, 1, 10, 9, 6]].map(b => [...b, tile("polished"), 0x4a6a9a]),
+  [2, 4.5, 0.6, 7, 8, 1, tile("smooth"), 0x50f090], [8, 6.5, 0.6, 9, 7.5, 1, tile("smooth"), 0xff4030], [8, 4.5, 0.6, 9, 5.5, 1, tile("smooth"), 0xffc830], [2, 2.8, 0.6, 7, 3.6, 1, tile("smooth"), 0x202830],
+  ...[[3, 25, 10.5, 13, 26, 11.5], [5, 28, 10.5, 11, 29, 11.5], [3, 24, 10.5, 4, 27, 11.5], [12, 24, 10.5, 13, 27, 11.5]].map(b => [...b, tile("smooth"), 0x707884]),
+  // The dish: a round bowl drawn in rows, deeper in the middle and leaning back to look at the sky
+  ...[[3, 5], [5, 7], [7, 8], [8, 9], [9, 9], [8, 9], [7, 8], [5, 7], [3, 5]].flatMap(([, w], i) => {
+    const y = 9 + i * 2, out = [];
+    for (let x = 8 - w; x < 8 + w; x++) {
+      const r = Math.hypot(x + 0.5 - 8, y + 1 - 18), [depth, color] = r > 7 ? [4.5, 0xf6f9fd] : r > 4.5 ? [5.5, 0xc4cedc] : [6.5, 0x8e9bb0];
+      const z = depth + i * 0.25, last = out.at(-1);
+      if (last && last[7] === color) last[3] = x + 1; else out.push([x, y, z, x + 1, y + 2, z + 1.5, tile("smooth"), color]);
+    }
+    return out;
+  }),
+  // Feed arm and horn in front of the dish, and the red tip
+  ...[[7.5, 11.5, 0.5, 8.5, 12.5, 5], [7.5, 12.5, 0.5, 8.5, 17, 1.5]].map(b => [...b, tile("smooth"), 0x50565e]),
+  [6.5, 16.5, 0, 9.5, 19.5, 2, tile("smooth"), 0xf09020], [7.3, 28, 10.3, 8.7, 31, 11.7, tile("smooth"), 0xff2818]);
+
+// The Forge of Story mode: a brick oven with a glowing mouth, bellows and a chimney.
+shape(U, "Forge", [[0, 0, 0, 16, 3, 16], [1, 3, 1, 15, 12, 15], [0, 12, 0, 16, 14, 16], [5, 14, 5, 11, 22, 11], [4, 22, 4, 12, 24, 12]], "bricks", 0x9a5a48, null, { does: "forge", still: true, use: "Press T to make steel" });
+LIST.at(-1).shape.push(...[[4, 3, 0.4, 12, 9, 1.2], [5, 9, 0.4, 11, 10.4, 1.2]].map(b => [...b, tile("smooth"), 0x24201e]), [5, 3.4, 0.2, 11, 8, 0.8, tile("smooth"), 0xff8a20], [6, 3.4, 0, 10, 6, 0.5, tile("smooth"), 0xffe060], [6.4, 24, 6.4, 9.6, 24.6, 9.6, tile("smooth"), 0x24201e], [15, 4, 5, 18, 9, 11, tile("smoothwood"), 0xb07a44], [14.6, 5.6, 7.2, 15.2, 7.4, 8.8, tile("smooth"), 0x50545e]);
 
 export const BUILDING = LIST;
