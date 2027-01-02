@@ -34,7 +34,7 @@ export function updateWorld(key, changes) {
 }
 export function removeWorld(key) {
   const list = listWorlds().filter(w => w.key !== key);
-  try { localStorage.removeItem(key); } catch { /* nothing stored */ }
+  try { localStorage.removeItem(key); localStorage.removeItem(`${key}-moon`); } catch { /* nothing stored */ } // a Story world has a Moon too
   write(list);
 }
 

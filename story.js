@@ -1,14 +1,15 @@
 // Story mode: the radio, the chapters and the blueprints. The rules it changes are in survival.js, and game.js draws it.
 // Saved with the rest of your Survival things, as `story`.
 
-import { BLOCKS, named, GLASS, DUST, WATER } from "./blocks.js";
+import { BLOCKS, named, GLASS, DUST, WATER, LEVER, LEVER_ON, GATE } from "./blocks.js";
+import { FACILITY, CODE, LANDING, MOONSTONE_ORE, inFacility } from "./moon.js";
 
 export const WORKBENCH = named("Workbench"), FURNACE = named("Furnace"), ANTENNA = named("Antenna"), ANVIL = named("Anvil"), FORGE = named("Forge"), PAD = named("Launch pad");
 export const GENERATOR = named("Generator"), BENCH = named("Circuit bench"), DEEP = named("Deep drill"), REFINERY = named("Fuel refinery"), ROCKET = named("Moon rocket");
-const CLAM = named("Pearl clam"), SAND = 4;
+const CLAM = named("Pearl clam"), SAND = 4, MOON_ROCK = named("Moon rock"), BEACON = named("Moon beacon"), SUN_BLOCKER = named("Sun Blocker");
 const COPPER_ORE = named("Copper ore"), COPPER = named("Copper bar"), BRICKS = 8;
 const SILVER_ORE = named("Silver ore"), SILVER = named("Silver bar"), GOLD_ORE = named("Gold ore"), GOLD = named("Gold bar"), DIAMOND_ORE = named("Diamond ore"), DIAMOND = named("Diamond");
-const BARON = 31, WORM = 17, KRAKEN = 12, TICK = 30, PANDA = 18, DRAKE = 26; // numbers from FOE_KINDS in survival.js
+const BARON = 31, WORM = 17, KRAKEN = 12, TICK = 30, PANDA = 18, DRAKE = 26, BIG_BOSS = 25; // numbers from FOE_KINDS in survival.js
 const WOOD = 5, PLANKS = 7, STONE = 3;
 const CONTROL = "Mission Control", DOOMZOLT = "DOOMZOLT";
 const NEAR = 6; // how close a machine has to be, in blocks
@@ -16,16 +17,17 @@ const NEAR = 6; // how close a machine has to be, in blocks
 // Things you carry that aren't blocks.
 export const STORY_ITEMS = { ironore: "iron ore", copperore: "copper ore", steel: "steel", plate: "steel plates", wire: "copper wire",
   battery: "batteries", silverore: "silver ore", circuit: "circuit boards", tracker: "Bolt Tracker", core: "Power Core", goldore: "gold ore", motor: "drill motors", crystal: "deep crystals",
-  pearl: "pearls", greatpearl: "Great Pearl", pearlglass: "pearl glass", shield: "Heat shield", vtracker: "Villain Tracker", computer: "Flight Computer", nose: "Golden Nose Cone", engine: "Dragonfire Engine", fuel: "rocket fuel", tank: "Fuel Tank" };
+  pearl: "pearls", greatpearl: "Great Pearl", pearlglass: "pearl glass", shield: "Heat shield", vtracker: "Villain Tracker", computer: "Flight Computer", nose: "Golden Nose Cone", engine: "Dragonfire Engine", fuel: "rocket fuel", tank: "Fuel Tank",
+  moonstone: "moonstone", key0: "gate key", key1: "gate key", key2: "gate key" };
 // Rocket parts: you carry them to the Launch pad and press T.
 const PARTS = { core: "Power Core", shield: "Heat shield", computer: "Flight Computer", nose: "Golden Nose Cone", engine: "Dragonfire Engine", tank: "Fuel Tank" };
 const ALL_PARTS = Object.keys(PARTS).length;
 // You never lose these when you die.
 const PRECIOUS = new Set([...Object.keys(PARTS), "greatpearl", "tracker", "vtracker", "motor"]);
 // What a block gives in Story, when that isn't what Survival gives.
-export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1], [SILVER_ORE]: ["silverore", 1], [GOLD_ORE]: ["goldore", 1], [CLAM]: ["pearl", 1] };
+export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1], [SILVER_ORE]: ["silverore", 1], [GOLD_ORE]: ["goldore", 1], [CLAM]: ["pearl", 1], [MOONSTONE_ORE]: ["moonstone", 1] };
 // The pickaxe these need in Story: 4 is steel, and 5 is the Power drill.
-const STORY_PICKS = { [GOLD_ORE]: 4, [DIAMOND_ORE]: 5 };
+const STORY_PICKS = { [GOLD_ORE]: 4, [DIAMOND_ORE]: 5, [MOONSTONE_ORE]: 5 };
 
 // Blueprints: recipes that Mission Control sends you. at: the machine you must stand near. from: [chapter, step] when it arrives.
 export const BLUEPRINTS = [
@@ -69,11 +71,15 @@ export const BLUEPRINTS = [
   { name: "Fuel Tank", use: "A rocket part. Carry it to the Launch pad", cost: { plate: 6, fuel: 10, wire: 8 }, gives: ["tank", 1], at: ANVIL, from: [5, 10] },
   // Chapter 7
   { name: "Spacesuit", use: "There's no air on the Moon. You can't fly without it", cost: { pearlglass: 2, wire: 12, battery: 4, [GOLD]: 2, plate: 2 }, tool: ["space", 1], at: BENCH, from: [6, 0] },
+  // Chapter 8: on the Moon, these are made from what you find there
+  { name: "Moon beacon", use: "Marks your Moon base. Put it down with S", cost: { moonstone: 2, [MOON_ROCK]: 12 }, gives: [BEACON, 1], hold: BEACON, at: ANVIL, from: [7, 2] },
+  { name: "Star sword", use: "Hits ten times as hard as your hands. Made for Doomzolt", cost: { moonstone: 6, [MOON_ROCK]: 8 }, tool: ["sword", 5], at: ANVIL, from: [7, 3] },
 ].map(r => ({ ...r, group: "Mission" }));
 const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge", [GENERATOR]: "Generator", [BENCH]: "Circuit bench", [REFINERY]: "Fuel refinery" };
-const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD, GENERATOR, BENCH, DEEP, REFINERY, ROCKET]); // enemies can't break these in Story
+const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD, GENERATOR, BENCH, DEEP, REFINERY, ROCKET, BEACON]);
+const IN_ROCKET = [WORKBENCH, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, REFINERY]; // the rocket has a workshop on board: standing by it is like standing by all of these // enemies can't break these in Story
 // Survival recipes that Story leaves out: it has its own, or they don't belong.
-const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar", "6 × Redstone", "Generator", "Circuit bench", "Deep drill", "Silver bar", "Gold bar", "Fuel refinery", "Pearl clam"]);
+const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar", "6 × Redstone", "Generator", "Circuit bench", "Deep drill", "Silver bar", "Gold bar", "Fuel refinery", "Pearl clam", "Moonstone ore", "Moon beacon", "Sun Blocker"]);
 
 // A step is done when have(story) reaches need, or when its event happens. tip: how to do it. says: what the radio says when it starts.
 export const CHAPTERS = [
@@ -242,9 +248,60 @@ export const CHAPTERS = [
     ],
     ends: [[CONTROL, "We have liftoff! You're on your way to the Moon!"]],
   },
-  { title: "The Moon", about: "Big floaty jumps, a Moon base, and strange new rocks." },
-  { title: "The Dark Facility", about: "Bridges, puzzles and a guard behind every door." },
-  { title: "Doomzolt", about: "Stop the Sun Blocker." },
+  {
+    title: "The Moon", about: "Big floaty jumps, a Moon base, and strange new rocks.",
+    steps: [
+      { text: "Mine 20 moon rock", tip: "Everything is light here: jump, and see how high you go! Your rocket is your workshop now: stand by it to craft", have: s => s.total(MOON_ROCK), need: 20,
+        says: [[CONTROL, "Touchdown! You're standing on the MOON! Try a jump. Go on."], [CONTROL, "Your rocket has a workshop on board. Stand next to it and press C, and you can make anything."], [CONTROL, "First, dig up some moon rock. We'll build with it."]] },
+      { text: "Find 8 moonstone", tip: "It glows blue. Some lies on the ground, and more is just under it. You need your Power drill", have: s => s.total("moonstone"), need: 8,
+        says: [[CONTROL, "See anything glowing blue? That's moonstone. It's the only thing harder than diamond. Find some!"]] },
+      { text: "Craft a Moon beacon and put it down", tip: "2 moonstone and 12 moon rock, next to your rocket", have: s => s.near(BEACON), need: 1,
+        says: [[CONTROL, "Perfect. Now make this place a base. New blueprint: the Moon beacon. If you get beaten up here, you wake up by your rocket."]] },
+      { text: "Craft the Star sword", tip: "6 moonstone and 8 moon rock, next to your rocket", have: s => s.tools.sword, need: 5,
+        says: [[CONTROL, "Moon base one! I've saved the best blueprint for last: the Star sword. Nothing hits harder."]] },
+      { text: "Follow the arrow to Doomzolt's secret facility", tip: "Take food and building blocks. You can fly home for more: press T on the rocket", point: "door", have: s => s.at(FACILITY.door, 7), need: 1,
+        says: [[CONTROL, "That sword is glowing! Now... my scanner has found a huge, dark building to the north. That's it. That's his facility."], [CONTROL, "Follow the arrow. And be brave."]] },
+    ],
+    ends: [[CONTROL, "There's the door. It says KEEP OUT. I think we'll go in anyway."]],
+  },
+  {
+    title: "The Dark Facility", about: "Bridges, puzzles and a guard behind every door.",
+    steps: [
+      { text: "Find the 2 hidden levers and switch them on", tip: "Press T on a lever. They hide behind the dark pillars", have: s => s.levers(0), need: 2,
+        says: [[CONTROL, "It feels heavy in here. He's made his own gravity. The gate is shut: look for levers!"]] },
+      { text: "Beat the Ghost Knight captain", tip: "It drifts through walls. Beat it, and it drops the gate key", room: 0, have: s => s.total("key0"), need: 1,
+        says: [[CONTROL, "The levers woke a guard! A Ghost Knight, and it's a big one. It has the gate key."]] },
+      { text: "Cross the bridge", tip: "Don't fall! If you do, there are steps back up along the left wall", have: s => s.inside(FACILITY.rooms[1].inside), need: 1,
+        says: [[CONTROL, "The gate is open! There's a bridge ahead, over a very deep pit. Slowly now."]] },
+      { text: "Switch on the 3 levers up high", tip: "Climb the steps of rock. There's a lever on top of each", have: s => s.levers(1), need: 3,
+        says: [[CONTROL, "Another gate. I can see three levers, but they're high up. Time to climb."]] },
+      { text: "Beat the giant Robo-Spider", tip: "Its webs slow you down. Keep moving, and hit it when it comes close", room: 1, have: s => s.total("key1"), need: 1,
+        says: [[CONTROL, "Something is coming down from the ceiling. Eight legs. All metal. Get your sword up!"]] },
+      { text: "Cross the broken bridge", tip: "Jump the gaps, or put blocks in them with S", have: s => s.inside(FACILITY.rooms[2].inside), need: 1,
+        says: [[CONTROL, "Two gates down! The next bridge is broken. Jump, or fill the gaps with your own blocks."]] },
+      { text: "Set the 4 levers to match the code", tip: "The code is written on the wall behind you, from left to right", have: s => s.code(), need: 4,
+        says: [[CONTROL, "Four levers this time, and only one way is right. There's writing on the wall behind you: ON, OFF, ON, ON."]] },
+      { text: "Beat the Boulder Brute", tip: "It's slow and very strong, and throws rocks from far away. Get in close and keep moving", room: 2, have: s => s.total("key2"), need: 1,
+        says: [[CONTROL, "You cracked the code! And here comes the last guard: a Boulder Brute, the biggest one I've ever seen."]] },
+      { text: "Go into Doomzolt's hall", tip: "Eat something first, and check your armor. This is it", have: s => s.inside(FACILITY.hall), need: 1,
+        says: [[CONTROL, "The last gate is open. Behind it is the hall, and the Sun Blocker, and... him."], [CONTROL, "Whatever happens: I'm proud of you. Now go!"]] },
+    ],
+    ends: [[DOOMZOLT, "SO. THE LITTLE BUILDER HAS COME ALL THE WAY TO MY MOON."]],
+  },
+  {
+    title: "Doomzolt", about: "Stop the Sun Blocker.",
+    steps: [
+      { text: "Press T on the Sun Blocker", tip: "It's the big dark machine at the far end of the hall", event: "core",
+        says: [[CONTROL, "That machine at the end is the Sun Blocker! Get to it and press T to shut it down!"]] },
+      { text: "Beat Doomzolt!", tip: "His armor is tough. Dodge his attacks, and hit him when he's tired. Jump over the stomp wave", have: s => (s.s.won ? 1 : 0), need: 1,
+        says: [[DOOMZOLT, "TOUCH MY MACHINE? I THINK NOT. YOUR SUN ENDS TODAY, AND SO DO YOU!"], [CONTROL, "HE'S HERE! Wait until he's tired, then hit him with everything you've got!"]] },
+      { text: "Press T on the Sun Blocker to switch it off", tip: "Nobody is guarding it now", event: "core",
+        says: [[CONTROL, "YOU DID IT! YOU BEAT DOOMZOLT! ...Sorry. I'm shouting. Quick, switch off the Sun Blocker, for good!"]] },
+      { text: "Fly home to Earth", tip: "Go back to your rocket and press T on it", event: "home",
+        says: [[CONTROL, "It's off! The sun is safe! Come home. Everybody wants to see you."]] },
+    ],
+    ends: [[CONTROL, "Welcome home, hero! Look at those fireworks! They built a golden statue of you, right there."], [CONTROL, "And here's a prize from all of us: a rocket pack. Press Space twice, and you can FLY."], [CONTROL, "Your rocket still works, too. The Moon is yours now. Mission Control, signing off... for today."]],
+  },
 ];
 // What Doomzolt says when you tune in the Antenna.
 const BROADCAST = [
@@ -267,6 +324,8 @@ const HUNTS = {
   panda: { kind: PANDA, name: "The Panda King", health: 150, far: 200, loot: ["nose"], helpers: [] },
   drake: { kind: DRAKE, name: "The Pentadrake", health: 220, far: 230, loot: ["engine"], helpers: [] },
 };
+// The guards of the facility's three rooms.
+const GUARDS = [{ kind: 10, name: "The Ghost Knight captain", health: 110, helpers: [2, 2] }, { kind: 9, name: "The giant Robo-Spider", health: 130, helpers: [2, 2, 2] }, { kind: 20, name: "The Boulder Brute", health: 170, helpers: [2, 2] }];
 const ARROWS = ["↑", "↖", "←", "↙", "↓", "↘", "→", "↗"];
 
 const number = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
@@ -289,6 +348,10 @@ export class Story {
     this.built = number(saved?.built); // 1 once the rocket stands on the pad
     this.clams = Array.isArray(saved?.clams) ? saved.clams.filter(c => Array.isArray(c) && c.length === 3 && c.every(Number.isInteger)) : []; // where pearl clams have been put
     this.clamClock = 0;
+    this.opened = number(saved?.opened); // how many of the facility's gates are open
+    this.landed = number(saved?.landed); // 1 once the rocket stands on the Moon
+    this.done = number(saved?.done);     // 1 once the story is finished
+    this.flight = 0; // seconds until the rocket takes off
     this.foe = null; // the villain, while it's here
     this.drilling = 0; // seconds until the Deep drill is done
     this.queue = []; // radio lines waiting to be said
@@ -296,9 +359,13 @@ export class Story {
     this.clock = 0;
     this.nearby = new Set();
     if (!saved) this.say(this.now?.says);
+    else if (saved.flew) { // just out of the rocket
+      if (this.now?.event === "home" && !s.world.moon) { this.next(); this.partyDue = true; }
+      else this.say(this.chapter === 7 && this.step === 0 && !this.landed ? this.now.says : [[CONTROL, s.world.moon ? "Touchdown! You're back on the Moon." : "Touchdown! Welcome back to Earth.", true]]);
+    }
     else if (this.now) this.queue.push([CONTROL, `Kssht... Welcome back! Next: ${this.now.text.toLowerCase()}.`, true]);
   }
-  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams }; }
+  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams, opened, landed, done }; }
 
   get now() { return CHAPTERS[this.chapter].steps?.[this.step]; } // undefined when there's no more story yet
   get tools() { return this.s.tools; }
@@ -308,6 +375,44 @@ export class Story {
   safe(block) { return MACHINES.has(block); }
   pick(block) { return STORY_PICKS[block]; }
   keeps(key) { return PRECIOUS.has(key); }
+  // ---------- The Moon ----------
+  at([x, z], far) { const { pos } = this.s.player; return this.s.world.moon && Math.hypot(pos[0] - x, pos[2] - z) < far ? 1 : 0; }
+  inside([x0, z0, x1, z1]) { const { pos } = this.s.player; return this.s.world.moon && pos[0] >= x0 && pos[0] <= x1 + 1 && pos[2] >= z0 && pos[2] <= z1 + 1 ? 1 : 0; }
+  levers(n) { return this.s.world.moon ? FACILITY.rooms[n].levers.filter(cell => this.s.world.get(...cell) === LEVER_ON).length : 0; }
+  code() { return this.s.world.moon ? FACILITY.rooms[2].levers.filter((cell, i) => (this.s.world.get(...cell) === LEVER_ON) === CODE[i]).length : 0; }
+  // The facility can't be mined, except for blocks you put there yourself.
+  locked({ cell, block, edit }) {
+    const { world } = this.s;
+    return world.moon && !edit && inFacility(cell[0], cell[2]) && (!world.edits.has(world.index(...cell)) || [LEVER, LEVER_ON, GATE, SUN_BLOCKER].includes(block));
+  }
+  // The guard of room n comes when you're in its room, and drops the key to its gate.
+  guard(n, dt) {
+    const { s } = this, room = FACILITY.rooms[n], guard = GUARDS[n], [px, , pz] = s.player.pos;
+    if (this.total(`key${n}`) > 0) return; // beaten already
+    if (this.foe && !s.enemies.includes(this.foe)) this.foe = null;
+    if (this.foe && !inFacility(px, pz)) { s.enemies = s.enemies.filter(e => e !== this.foe && e.helps !== this.foe); this.foe = null; } // you left: it goes back to wait
+    this.rest = Math.max(0, (this.rest ?? 0) - dt);
+    if (this.foe || this.rest > 0 || s.health <= 0 || !this.inside(room.inside)) return;
+    s.arrive([...room.boss], guard.kind, true);
+    this.foe = s.enemies.at(-1);
+    Object.assign(this.foe, { health: guard.health, full: guard.health, loot: [`key${n}`] });
+    guard.helpers.forEach((kind, i) => { s.arrive([room.boss[0] + (i - 1) * 3, room.boss[1], room.boss[2] + 2], kind, true); s.enemies.at(-1).helps = this.foe; });
+    this.rest = 8;
+    s.hooks.puff?.([room.boss[0], room.boss[1] + 1.5, room.boss[2]], 0x8a5ae0, 50, 5, 0.3, 1.4);
+    s.hooks.sound?.("roar", s.player.pos);
+    s.hooks.say(`${guard.name.toUpperCase()} IS HERE!`);
+  }
+  // Opens the gates that you have the keys for.
+  gates() {
+    const { s } = this;
+    while (this.opened < 3 && this.total(`key${this.opened}`) > 0) {
+      for (const cell of FACILITY.rooms[this.opened].gate) s.hooks.changeBlock(cell, 0);
+      this.opened++;
+      this.rest = 0;
+      s.hooks.sound?.("bell", s.player.pos);
+      s.hooks.say("CLANG! The gate key fits. The gate is open!");
+    }
+  }
   leaves(block) { return block === CLAM ? WATER : undefined; } // what's there once it's mined
   // The nearest pearl clam, or else the nearest city under the sea: [x, z].
   nearestClam() {
@@ -331,15 +436,18 @@ export class Story {
       return;
     }
   }
-  // You pressed T on the Moon rocket.
+  // You pressed T on the Moon rocket: it flies to the Moon, or home again.
   launch() {
-    const { s } = this, { say } = s.hooks;
-    if (this.now?.event !== "launch") return say(this.chapter < 6 ? "The Moon rocket! It isn't ready to fly yet." : "The rocket is resting.");
+    const { s } = this, { say } = s.hooks, first = this.now?.event === "launch";
+    if (this.chapter < 6 || this.chapter === 6 && !first) return say("The Moon rocket! It isn't ready to fly yet.");
     if (!s.tools.space) return say("You can't go without a Spacesuit!");
-    if (this.counting) return;
-    this.counting = true;
-    this.next([[CONTROL, "All systems go. Hold on tight!"], [CONTROL, "5... 4... 3... 2... 1..."], [CONTROL, "LIFTOFF!"]]);
+    if (s.boss) return say("Not now! Doomzolt is right behind you!");
+    if (this.flight > 0) return;
+    this.to = s.world.moon ? "earth" : "moon";
+    this.flight = first ? 11 : 3;
     s.hooks.sound?.("rocket", s.player.pos);
+    if (first) this.next([[CONTROL, "All systems go. Hold on tight!"], [CONTROL, "5... 4... 3... 2... 1..."], [CONTROL, "LIFTOFF!"]]);
+    else say(this.to === "moon" ? "3... 2... 1... Off to the Moon!" : "3... 2... 1... Going home!");
   }
   // You pressed T on the Launch pad: rocket parts you carry go in.
   pad(cell) {
@@ -384,6 +492,7 @@ export class Story {
   // Tracking a villain down: it waits at this.target, and shows itself when you get close.
   track(dt, hunt) {
     const { s } = this, { world, player } = s, [px, py, pz] = player.pos;
+    if (hunt.loot.every(key => this.total(key) > 0)) return; // beaten already
     if (!this.target) {
       const angle = Math.random() * Math.PI * 2, edge = 40;
       this.target = [Math.max(edge, Math.min(world.w - edge, Math.round(px + Math.cos(angle) * hunt.far))), Math.max(edge, Math.min(world.d - edge, Math.round(pz + Math.sin(angle) * hunt.far)))];
@@ -416,10 +525,10 @@ export class Story {
   // What the top corner of the screen shows.
   get view() {
     const chapter = CHAPTERS[this.chapter], step = this.now;
-    if (!step) return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: "More of the story is coming soon!", tip: "Until then: build, explore and get stronger" };
+    if (!step) return { title: "The End", text: "You saved the sun!", tip: "Press Space twice to fly with your rocket pack. Your rocket still flies to the Moon" };
     const have = step.have ? Math.min(step.need, step.have(this)) : 0;
     let count = step.need > 1 ? `${have} / ${step.need}` : "";
-    const goal = step.hunt ? !this.foe && HUNTS[step.hunt].far > 0 && this.target : step.point === "clam" && this.nearestClam();
+    const goal = step.hunt ? !this.foe && HUNTS[step.hunt].far > 0 && this.target : step.point === "clam" ? this.nearestClam() : step.point === "door" && FACILITY.door;
     if (goal) { // the tracker: how far, and which way to turn
       const { pos, yaw } = this.s.player, dx = goal[0] - pos[0], dz = goal[1] - pos[2], turn = Math.atan2(-dx, -dz) - yaw;
       count = `${step.need > 1 ? `${count} · ` : ""}${Math.round(Math.hypot(dx, dz))} blocks ${ARROWS[(Math.round(turn / (Math.PI / 4)) % 8 + 8) % 8]}`;
@@ -439,6 +548,20 @@ export class Story {
   // Something happened: "antenna" (you pressed T on one) or "raid" (you got through an attack).
   event(name) {
     if (name === "raid") this.raids++;
+    if (name === "core") {
+      const { s } = this;
+      if (this.now?.event !== "core") return s.hooks.say(s.won ? "It's off, for good. The sun is safe." : "It hums and crackles. It's pointing at the sun!");
+      if (this.chapter === 9 && this.step === 0) { // he won't let you touch it
+        this.next();
+        s.arrive([...FACILITY.throne], BIG_BOSS, true);
+      } else { // with him gone, it can be switched off
+        s.hooks.changeBlock(FACILITY.core, 0);
+        s.hooks.puff?.([FACILITY.core[0] + 0.5, FACILITY.core[1] + 2, FACILITY.core[2] + 0.5], 0xb040f0, 90, 9, 0.3, 2, true);
+        s.hooks.sound?.("boom", s.player.pos);
+        s.hooks.say("BZZZT... KA-BOOM! The Sun Blocker is gone!");
+        this.next();
+      }
+    }
     if (name === "antenna") {
       if (this.now?.event !== "antenna") return this.s.hooks.say(this.chapter || this.step > 7 ? "Kssht... Only static. Doomzolt has gone quiet." : "Kssht... Just static.");
       this.next(BROADCAST);
@@ -453,14 +576,30 @@ export class Story {
     this.s.hooks.sound?.("tada", this.s.player.pos);
     if (this.now) return this.say(this.now.says);
     this.say(CHAPTERS[this.chapter].ends);
+    if (this.chapter === CHAPTERS.length - 1) this.done = 1;
     if (this.chapter < CHAPTERS.length - 1) { this.chapter++; this.step = 0; this.raidsAt = this.raids; this.target = null; this.found = 0; this.say(this.now?.says ?? [[CONTROL, `Chapter ${this.chapter + 1} is on its way. Keep building, and watch out on the attack nights!`]]); }
   }
   dusk() { if (this.s.raid) this.say([[CONTROL, "Here they come! Stay close to your shelter. They'll leave when the sun comes up."]]); }
   dawn(day) { if (day % 5 === 0) this.say([[CONTROL, "My scanner shows something falling from the Moon. They attack TONIGHT. Get ready!"]]); }
 
   update(dt) {
-    const hunt = HUNTS[this.now?.hunt];
+    const hunt = HUNTS[this.now?.hunt], { s } = this;
     if (hunt) this.track(dt, hunt);
+    if (this.flight > 0 && (this.flight -= dt) <= 0) { this.flight = 0; s.hooks.travel?.(this.to); }
+    if (s.world.moon) {
+      if (!this.landed) { // the rocket stands where it came down
+        const [x, , z] = LANDING;
+        s.hooks.changeBlock([x + 4, s.world.surface(x + 4, z), z], ROCKET);
+        this.landed = 1;
+      }
+      if (this.now?.room !== undefined) this.guard(this.now.room, dt);
+      this.gates();
+    }
+    if (this.partyDue) { // home, with Doomzolt beaten
+      this.partyDue = false;
+      const [x, , z] = s.player.pos.map(Math.floor);
+      s.hooks.party?.([x + 4, s.world.surface(x + 4, z + 4), z + 4]);
+    }
     if (this.drilling > 0 && (this.drilling -= dt) <= 0) this.drillDone();
     if (this.now?.point === "clam" && (this.clamClock -= dt) <= 0) { this.clamClock = 1.5; this.putClams(); }
     // Which machines are close by?
@@ -472,6 +611,7 @@ export class Story {
         const block = world.get(x, y, z);
         if (MACHINES.has(block)) this.nearby.add(block);
       }
+      if (this.nearby.has(ROCKET)) for (const machine of IN_ROCKET) this.nearby.add(machine);
       const step = this.now;
       if (step?.have && step.have(this) >= step.need) this.next();
     }

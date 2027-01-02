@@ -16,6 +16,7 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
+import { inFacility } from "./moon.js";
 import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, REFINERY, PAD as LAUNCH_PAD } from "./story.js";
 import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
 import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown, carriedVehicle } from "./vehicles.js";
@@ -291,13 +292,14 @@ function meetRegions() {
     villagers.arrive(settlements);
     redstone.wake(region, REGION);
     hangBoards(region);
-    if (region.schools.length) findSigns();
+    if (region.schools.length || world.moon) findSigns();
+    if (world.moon) continue; // no cars parked on the Moon
     const key = i + j * (world.w / REGION);
     if (world.parked.has(key)) continue; // its vehicles are out already
     world.parked.add(key);
     vehicles.push(...parkVehicles(world, region, REGION));
   }
-  for (const [key, region] of world.regions) if (!world.armed.has(key)) {
+  for (const [key, region] of world.regions) if (!world.armed.has(key) && !world.moon) {
     world.armed.add(key);
     vehicles.push(...armRegion(world, region, REGION, vehicles));
   }
@@ -535,13 +537,16 @@ const liquidAt = up => waterAt(up) || blockAt(up) === LAVA;
 const keys = new Set();
 const back = () => keys.has("KeyX") || keys.has("ArrowDown"); // S places blocks
 const running = () => keys.has("ShiftLeft") || keys.has("ShiftRight");
-// Flying, in Creative: Space twice starts and stops it.
+// Things are light on the Moon: you jump high and fall slowly. Doomzolt's facility makes its own gravity.
+const gravity = () => (world.moon && !inFacility(player.pos[0], player.pos[2]) ? GRAVITY * 0.3 : GRAVITY);
+
+// Flying, in Creative: Space twice starts and stops it. In Story, it's the prize for finishing.
 const FLY = 11, FLY_TOP = 70;
 let flying = false, lastSpace = -Infinity;
 function tapSpace(now) { // now: when the key was pressed, which is right even if the game is running slowly
   const twice = now - lastSpace < 400;
   lastSpace = twice ? -Infinity : now;
-  if (!twice || survival || riding() || mount) return;
+  if (!twice || survival && !survival.story?.done || riding() || mount) return;
   flying = !flying;
   if (flying) player.vel[1] = 0;
   say(flying ? "You're flying! Space goes up, Shift goes down. Press Space twice to stop." : "You stopped flying.");
@@ -675,11 +680,11 @@ function stepPlayer(dt) {
     else if (up && player.wall && !liquidAt(1.2)) vel[1] = JUMP; // climb out at the shore
     else vel[1] += ((up ? 4.5 : -1.8) - vel[1]) * (1 - Math.exp(-dt * 6));
   } else if (BLOCKS[blockAt(0.1)]?.climb || BLOCKS[blockAt(0.9)]?.climb) { // a ladder: Space goes up, and without it you slide down slowly
-    vel[1] = keys.has("Space") ? 4.6 : Math.max(vel[1] - GRAVITY * dt, running() ? -5 : -2);
+    vel[1] = keys.has("Space") ? 4.6 : Math.max(vel[1] - gravity() * dt, running() ? -5 : -2);
   } else {
     if (keys.has("Space") && player.grounded) vel[1] = JUMP * (mount ? (mount.type.traits.has("hop") ? 1.45 : 1.15) : 1);
     else if (mount && player.wall && player.grounded && (forward || right)) vel[1] = JUMP * 0.95; // steps up by itself
-    vel[1] = Math.max(vel[1] - GRAVITY * dt, -MAX_FALL);
+    vel[1] = Math.max(vel[1] - gravity() * dt, -MAX_FALL);
   }
   if (floating && (flying || swimming)) floating = 0;
   if (floating) { // holding on to a bunch of balloons
@@ -696,7 +701,7 @@ function stepPlayer(dt) {
     sound("boing", player.pos);
   }
   if (player.grounded && floating < 1) floating = 0;
-  if (player.grounded && !swimming && !mount) survival?.fall(down, GRAVITY);
+  if (player.grounded && !swimming && !mount) survival?.fall(down, gravity());
   const hitX = moveAxis(world, player, 0, vel[0] * dt), hitZ = moveAxis(world, player, 2, vel[2] * dt);
   player.wall = hitX || hitZ;
   if (mount) {
@@ -1129,6 +1134,8 @@ function useMore(block) {
   if (b.does === "rocket-ship") { sound("beep", player.pos); say("The Moon rocket! It isn't ready to fly yet."); return true; }
   if (survival?.story && block === LAUNCH_PAD) { survival.story.pad(cell); return true; }
   if (survival?.story && b.does === "rocket-ship") { survival.story.launch(); return true; }
+  if (b.does === "sunblocker") { if (survival?.story) survival.story.event("core"); else say("It hums. In Story mode, it's Doomzolt's machine for blocking out the sun."); return true; }
+  if (b.does === "beacon") { sound("beep", player.pos); say("Beep... beep... Your Moon base is here."); return true; }
   if (b.does === "machine") { sound("beep", player.pos); say("Bzzz. It only works in Story mode."); return true; }
   if (b.does === "deepdrill") { if (survival?.story) survival.story.deepDrill(cell); else say("BRRRR! In Story mode, it drills through the bedrock."); return true; }
   if (b.does === "forge") { sound("fire", player.pos); say("Whoosh! It's hot enough to make steel, in Story mode."); return true; }
@@ -1252,7 +1259,8 @@ function winGame(boss) {
   effects.puff([x, y + 2.5, z], 0x8a5ae0, 60, 7, 0.4, 1.6);
   say("YOU BEAT DOOMZOLT!!!");
   for (let i = 0; i < 9; i++) setTimeout(() => { if (world === here) battle.fire("firework", [x + Math.random() * 12 - 6, y + 1, z + Math.random() * 12 - 6], [0, 1, 0]); }, i * 400);
-  $("win-text").textContent = survival ? `You beat Doomzolt on day ${survival.day}${mode === "deathcore" ? `, in Deathcore, with ${survival.lives} ${survival.lives === 1 ? "life" : "lives"} left! Wow` : ""}! You got the Doomzolt trophy and 30 iron. Press B to find the trophy.` : "That was great practice! In Survival he fights back. Can you beat him there too?";
+  $("win-story").hidden = !!survival?.story;
+  $("win-text").textContent = survival?.story ? `You beat Doomzolt on day ${survival.day}, and saved the sun! You got the Doomzolt trophy and 30 iron. Now fly home: everybody is waiting for you.` : survival ? `You beat Doomzolt on day ${survival.day}${mode === "deathcore" ? `, in Deathcore, with ${survival.lives} ${survival.lives === 1 ? "life" : "lives"} left! Wow` : ""}! You got the Doomzolt trophy and 30 iron. Press B to find the trophy.` : "That was great practice! In Survival he fights back. Can you beat him there too?";
   saveNow();
   setTimeout(() => { if (world === here && playing) { held = null; leaveTo("win"); } }, 4500);
 }
@@ -2377,10 +2385,11 @@ function drawHud() {
   $("mining").style.width = `${(s.mining?.part ?? 0) * 100}%`;
   setText($("bag"), (s.lives < Infinity ? `Lives ${"♥".repeat(s.lives)}${"♡".repeat(LIVES - s.lives)} · ` : "") + (s.air < 19.9 ? `Air ${Math.ceil(s.air)} · ` : "") + `Coal ${s.count("coal")} · Iron ${s.count("iron")} · Berries ${s.count("berries")}`);
   const nights = s.nextRaid - s.day;
-  if (s.raid) setText($("when"), `Night ${s.day} · ${s.raidSize - s.beaten} enemies left · Morning in ${clockText(s.secondsLeft)}`);
+  if (world.moon) setText($("when"), `On the Moon · Day ${s.day}`);
+  else if (s.raid) setText($("when"), `Night ${s.day} · ${s.raidSize - s.beaten} enemies left · Morning in ${clockText(s.secondsLeft)}`);
   else setText($("when"), `${s.night ? "Night" : "Day"} ${s.day} · ${s.night ? "Morning" : "Night"} in ${clockText(s.secondsLeft)} · `
     + (nights ? `Attack on night ${s.nextRaid}` : "Enemies attack tonight"));
-  $("when").classList.toggle("danger", nights === 0);
+  $("when").classList.toggle("danger", nights === 0 && !world.moon);
 }
 
 // ---------- Vehicle storage ----------
@@ -2947,12 +2956,32 @@ function playMovie(now) {
   filmed = now;
 }
 
+// What you see in the sky from the Moon: stars, and the Earth.
+const space = new THREE.Group();
+{
+  const spots = [];
+  for (let i = 0; i < 500; i++) { const a = Math.random() * Math.PI * 2, up = Math.random() * 0.98 + 0.02, flat = Math.sqrt(1 - up * up); spots.push(Math.cos(a) * flat * 80, up * 80, Math.sin(a) * flat * 80); }
+  const stars = new THREE.BufferGeometry();
+  stars.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
+  space.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xffffff, size: 0.5, fog: false })));
+  const earth = new THREE.Group(), part = (size, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color, fog: false })); m.position.set(x, y, z); earth.add(m); };
+  part([8, 6, 6], 0x2a6ad8, 0, 0, 0); part([6, 8, 6], 0x2a6ad8, 0, 0, 0); part([6, 6, 8], 0x2a6ad8, 0, 0, 0);
+  part([3, 3, 0.4], 0x4fae4a, -1, 1, 4.1); part([2, 2, 0.4], 0x4fae4a, 2, -1.5, 4.1); part([4, 1, 0.4], 0xffffff, 0, 3, 4.1); part([3, 1, 0.4], 0xffffff, 1, -3, 4.1);
+  earth.position.set(20, 52, 50);
+  earth.lookAt(0, 0, 0);
+  space.add(earth);
+  space.visible = false;
+  scene.add(space);
+}
 const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color(0x101a33), RAID_SKY = new THREE.Color(0x35131d), BOSS_SKY = new THREE.Color(0x3a1658);
 let gloom = 0; // the sky goes dark while the boss is here
 function drawSky() {
   gloom += ((army.boss ? 1 : 0) - gloom) * 0.03;
-  const day = (survival ? survival.daylight : 1) * (1 - gloom * 0.7), light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
+  const day = (world.moon ? 0.9 : survival ? survival.daylight : 1) * (1 - gloom * 0.7), light = 0.28 + 0.72 * day; // colours are linear, so 0.28 still looks fairly bright
   scene.background.copy(survival?.raid ? RAID_SKY : NIGHT_SKY).lerp(DAY_SKY, day).lerp(BOSS_SKY, gloom * 0.75);
+  if (world.moon) scene.background.set(0x04050c).lerp(BOSS_SKY, gloom * 0.5); // no air, so the sky is black
+  space.visible = world.moon;
+  space.position.copy(camera.position);
   const inside = world.get(...camera.position.toArray().map(Math.floor)), under = inside === WATER || inside === LAVA;
   if (inside === WATER) scene.background.set(0x2a6ea8).multiplyScalar(0.35 + 0.65 * day);
   if (inside === LAVA) scene.background.set(0xd8531a);
@@ -2973,7 +3002,7 @@ function saveNow() {
   world.camps = villagers?.camps() ?? [];
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page. If you have lots of worlds, there may be no room left.";
-  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, chapter: survival?.story ? survival.story.chapter + 1 : undefined, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
+  if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, place: world.moon ? "moon" : undefined, chapter: survival?.story ? survival.story.chapter + 1 : undefined, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
   return ok;
 }
 function save() { saveTimer ??= setTimeout(saveNow, 1000); }
@@ -2988,12 +3017,16 @@ const ABOUT = {
   deathcore: `Survival with only ${LIVES} lives. Lose them all and your world is gone: you start again from nothing. Beat Doomzolt, the final boss, to win!`,
 };
 let current = null; // the world from the list that's loaded, or null when there's only something to look at
-function loadWorld(entry) {
+// place: "moon" for the Moon of a Story world. progress: what you carry there in the rocket.
+function loadWorld(entry, place = entry?.place, progress = null) {
   current = entry;
   mode = entry?.mode ?? "creative";
   balls?.landAll();
   world?.close();
-  world = new World(mode, entry?.key ?? null);
+  const moon = mode === "story" && place === "moon";
+  world = new World(mode, entry ? entry.key + (moon ? "-moon" : "") : null, moon);
+  if (progress) world.progress = progress;
+  if (entry) entry.place = moon ? "moon" : undefined;
   Object.assign(player, { vel: [0, 0, 0], yaw: 0, pitch: 0, grounded: false });
   if (world.player) {
     player.pos = world.player.slice(0, 3);
@@ -3023,8 +3056,8 @@ function loadWorld(entry) {
   meetRegions();
   buildWaiting(300);
   person = null;
-  for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, radio, ride: kind => { vehicles.push(carriedVehicle(kind, player.pos)); }, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
+  if (!world.moon) for (let i = 0; i < 80; i++) animals.arrive(player);
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, radio, travel, party, ride: kind => { vehicles.push(carriedVehicle(kind, player.pos)); }, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   document.body.classList.toggle("story", !!survival?.story);
@@ -3034,6 +3067,34 @@ function loadWorld(entry) {
   $("about").textContent = ABOUT[mode];
   $("play").textContent = "Play";
   drawHud();
+}
+
+// Story: the rocket flies to the Moon, or home. Everything you carry comes along.
+function travel(place) {
+  if (!survival?.story || !current) return;
+  const entry = current, words = place === "moon" ? "Flying to the Moon..." : "Flying home to Earth...";
+  $("flight-text").textContent = words;
+  $("flight").classList.add("on");
+  sound("rocket", player.pos);
+  setTimeout(() => {
+    if (current !== entry) return;
+    saveNow();
+    const progress = JSON.parse(JSON.stringify(survival.toJSON()));
+    progress.story.flew = true;
+    loadWorld(entry, place, progress);
+    $("play").textContent = "Keep playing";
+    saveNow();
+    setTimeout(() => $("flight").classList.remove("on"), 600);
+  }, 1800);
+}
+// Story: the party when you come home after beating Doomzolt. at: where to build the statue of you.
+function party(at) {
+  const here = world, [x, y, z] = at, GOLD = ids.named("Gold block"), put = (a, b, c, block) => { if (!world.get(x + a, y + b, z + c) || BLOCKS[world.get(x + a, y + b, z + c)].thin) changeBlock([x + a, y + b, z + c], block); };
+  for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) put(a, 0, c, ids.named("Polished marble") > 0 ? ids.named("Polished marble") : 3); // a plinth
+  for (const [a, b] of [[0, 1], [0, 2], [0, 3], [-1, 3], [1, 3], [0, 4]]) put(a, b, 0, GOLD); // legs, body, arms and head, all of gold
+  put(1, 4, 0, ids.named("Diamond block"));   // holding up a star
+  sound("cheer", player.pos);
+  for (let i = 0; i < 24; i++) setTimeout(() => { if (world === here) { battle.fire("firework", [player.pos[0] + Math.random() * 20 - 10, player.pos[1] + 1, player.pos[2] + Math.random() * 20 - 10], [0, 1, 0]); if (i % 6 === 0) sound("cheer", player.pos); } }, i * 500);
 }
 
 function hurt() {

@@ -7,6 +7,7 @@
 import { planFields, SPORT } from "./fields.js";
 import { BLOCKS, GRASS, DIRT, STONE, SAND, WOOD, LEAVES, BEDROCK, COAL_ORE, IRON_ORE, BUSH, WATER, SNOW, BRICK, LAMP, LAVA, BIRCH, PINE, CHERRY, MAPLE, ASPEN, RED_ROCK, BLACK_ROCK, MUD, BONE, EGG, ORES } from "./blocks.js";
 import { planSettlements, buildSettlement } from "./settlements.js";
+import { moonRegion } from "./moon.js";
 
 export const H = 48;        // world height in blocks; width and depth are world.w and world.d
 export const WATER_TOP = 14; // the sea fills everything below here, up to and including this layer
@@ -514,7 +515,8 @@ const moveSchool = ({ x, z, cells, turned, boards, signs, till, ...s }, dx, dz) 
 
 // Makes the region in column i, row j of the map. Everything it returns uses the whole map's coordinates, except the
 // arrays with one entry per cell or column. This is also called in the background, by mapmaker.js.
-export function makeRegion({ core, seed, i, j }) {
+export function makeRegion({ core, seed, i, j, moon }) {
+  if (moon) return moonRegion({ seed, i, j }, REGION, H); // the Moon of Story mode is a map of its own
   const x0 = i * REGION, z0 = j * REGION, dx = x0 - MIDDLE * REGION, dz = z0 - MIDDLE * REGION;
   let region;
   if (i !== MIDDLE || j !== MIDDLE) region = new Region(5, Math.floor(hash(i, j, seed + 900) * 1e9), REGION, (x, z) => borderland(core, seed, x + dx, z + dz)).build();
@@ -557,8 +559,10 @@ const LISTS = ["settlements", "signs", "screens", "anchors", "lakes", "secrets",
 export const cleanCargo = things => Object.fromEntries(Object.entries(things).filter(([, n]) => Number.isInteger(n) && n > 0));
 export class World {
   // key: the name of its save. null: a world that is only looked at, and never saved.
-  constructor(mode, key = SAVE_KEYS[mode]) {
+  // moon: this is the Moon of a Story world, which has a save of its own.
+  constructor(mode, key = SAVE_KEYS[mode], moon = false) {
     this.mode = mode;
+    this.moon = moon;
     this.key = key;
     let save = null;
     try { save = JSON.parse(key && localStorage.getItem(key)); } catch { /* unreadable save: start fresh */ }
@@ -666,7 +670,7 @@ export class World {
   }
   // Makes the regions right around a place, if they aren't there yet. This takes a moment.
   need(x, z) {
-    for (const [i, j] of this.near(x, z, NOW)) if (!this.regions.has(i + ACROSS * j)) this.add(makeRegion({ core: this.core, seed: this.seed, i, j }));
+    for (const [i, j] of this.near(x, z, NOW)) if (!this.regions.has(i + ACROSS * j)) this.add(makeRegion({ core: this.core, seed: this.seed, i, j, moon: this.moon }));
   }
   // Call often. Gets land ready before the player reaches it, and lets go of what's far behind.
   travel(x, z) {
@@ -675,7 +679,7 @@ export class World {
       const key = i + ACROSS * j;
       if (this.regions.has(key) || this.asked.has(key)) continue;
       this.asked.add(key);
-      this.maker()?.postMessage({ core: this.core, seed: this.seed, i, j });
+      this.maker()?.postMessage({ core: this.core, seed: this.seed, i, j, moon: this.moon });
     }
     const keep = new Set(this.near(x, z, GONE).map(([i, j]) => i + ACROSS * j));
     for (const [key, region] of this.regions) if (!keep.has(key)) {

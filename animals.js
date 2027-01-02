@@ -247,6 +247,7 @@ export class Animals {
   // Brings in animals around the player, and lets go of the ones left far behind.
   // In Survival, fight has { spotted(animal), bite(animal, harm) } for when prehistoric ones attack.
   update(player, dt, fight = null) {
+    if (this.world.moon) { this.list = []; return; } // nothing lives on the Moon
     this.player = player;
     this.fight = fight;
     this.nipped = Math.max(0, (this.nipped ?? 0) - dt);

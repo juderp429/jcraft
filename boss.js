@@ -78,7 +78,7 @@ export function stepBoss(s, e, dt) {
 }
 
 function hurt(s, harm) {
-  if (!s.hooks.shield?.()) s.damage(s.tools.armor ? harm / 2 : harm, "Doomzolt got you. Ring the Boss bell to try again!");
+  if (!s.hooks.shield?.()) s.damage(s.tools.armor ? harm / 2 : harm, s.story ? "Doomzolt got you. He's still out there. Go back and get him!" : "Doomzolt got you. Ring the Boss bell to try again!");
 }
 
 // Doing one of his attacks. Afterwards he's tired for a moment: that's your chance.

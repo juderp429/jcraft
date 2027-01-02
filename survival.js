@@ -81,7 +81,7 @@ const THORNS = { grow: 1, last: 3.2, wide: 1.1 }; // seconds before they hurt, s
 const KEEP = 0.5;                    // share of your materials you keep when you die
 const HUNGER_TIME = 14;              // seconds to lose one food
 const BERRY_FOOD = 4;
-const SWORD_DAMAGE = [2, 4, 6, 10, 14];  // bare hands, wooden, stone, iron, and the steel one of Story
+const SWORD_DAMAGE = [2, 4, 6, 10, 14, 20];  // bare hands, wooden, stone, iron, and the steel and star swords of Story
 const BREATH = 20;                   // seconds you can stay under water
 const CYCLE = DAY + NIGHT;
 
@@ -172,7 +172,7 @@ export class Survival {
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
     this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
-    this.tools = { pick: number(s.tools?.pick, 0, 5), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1), helmet: number(s.tools?.helmet, 0, 1), space: number(s.tools?.space, 0, 1) }; // the last two are only in Story
+    this.tools = { pick: number(s.tools?.pick, 0, 5), sword: number(s.tools?.sword, 0, 5), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1), helmet: number(s.tools?.helmet, 0, 1), space: number(s.tools?.space, 0, 1) }; // the last two are only in Story
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
@@ -200,7 +200,7 @@ export class Survival {
   get clock() { return this.time % CYCLE; }
   get night() { return this.clock >= DAY; }
   get secondsLeft() { return (this.night ? CYCLE : DAY) - this.clock; }
-  get raid() { return this.night && this.day % RAID_EVERY === 0; }
+  get raid() { return !this.world.moon && this.night && this.day % RAID_EVERY === 0; } // he doesn't attack his own Moon
   get nextRaid() { return Math.ceil(this.day / RAID_EVERY) * RAID_EVERY; }
   get raidSize() { return this.story ? this.story.raid.size : Math.min(4 + 2 * (this.day / RAID_EVERY - 1), 16); }
   // The recipes for crafting. Story has its own on top.
@@ -267,6 +267,7 @@ export class Survival {
   mine(target, dt) {
     const rule = target && RULES[target.block];
     if (!rule) { this.mining = null; return; }
+    if (this.story?.locked(target)) { this.mining = null; return this.hooks.say("It won't break. Doomzolt built this place strong."); }
     const { pick } = this.tools, needs = this.story?.pick(target.block) ?? rule.pick ?? 0;
     if (needs > pick) {
       this.mining = null;

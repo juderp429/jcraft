@@ -303,4 +303,11 @@ LIST.at(-1).shape.push(...painted([[2, 5, 11, 14, 8, 13], [3, 8, 12, 13, 10, 13.
 shape(U, "Fuel refinery", [[0, 0, 0, 16, 2, 16], [1, 2, 1, 9, 14, 9], [2, 14, 2, 8, 16, 8]], "plates", 0x8a9aa8, null, { does: "machine", still: true, use: "Turns deep crystals into rocket fuel" });
 LIST.at(-1).shape.push(...round(12, 2, 11, 3.4, 16, 0xe0a030), ...round(12, 18, 11, 2.4, 2, 0x50545e), ...painted([[9, 10, 4, 11, 11.4, 6], [11, 10, 4, 12.4, 18, 6], [4, 16, 4, 6, 24, 6]], 0xc0c8d2), [3, 5, 0.4, 7, 9, 1, tile("smooth"), 0x60e0ff], [4.4, 24, 4.4, 5.6, 26, 5.6, tile("smooth"), 0xff8a20]);
 
+// Things of the Moon, in Story mode.
+block(U, "Moonstone ore", "crystal", 0x7ab8ff, null, { glow: true, mine: 2.4, use: "Glowing blue stone from the Moon" });
+shape(U, "Moon beacon", [[2, 0, 2, 14, 3, 14], [6, 3, 6, 10, 20, 10]], "plates", 0xc0c8d2, null, { still: true, does: "beacon", use: "Marks your Moon base. Its light can be seen from far away" });
+LIST.at(-1).shape.push(...round(8, 20, 8, 5, 5, 0x7ab8ff, "crystal"), ...round(8, 25, 8, 3, 3, 0xd0e8ff, "crystal"), ...painted([[4, 8, 7, 12, 9, 9], [7, 12, 4, 9, 13, 12]], 0x50545e));
+shape(U, "Sun Blocker", [[-8, 0, -8, 24, 6, 24], [-4, 6, -4, 20, 30, 20], [0, 30, 0, 16, 44, 16]], "plates", 0x3a2a5a, null, { still: true, does: "sunblocker", use: "Doomzolt's machine for blocking out the sun" });
+LIST.at(-1).shape.push(...round(8, 44, 8, 14, 4, 0x24202c), ...round(8, 48, 8, 18, 3, 0x24202c), ...round(8, 51, 8, 22, 3, 0x3a2a5a), ...round(8, 54, 8, 9, 10, 0xb040f0, "crystal"), ...painted([[-5, 10, -5, 21, 12, 21], [-5, 22, -5, 21, 24, 21]], 0xb040f0, "light"), [2, 12, -4.6, 14, 20, -4, tile("smooth"), 0xff3050], [2, 12, 20, 14, 20, 20.6, tile("smooth"), 0xff3050]);
+
 export const BUILDING = LIST;
