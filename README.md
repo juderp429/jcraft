@@ -134,7 +134,19 @@ There is also a rocket turret, a rocket launch pad and a helipad.
   Piles of stone, planks, coal ore and iron ore lie around, new ones every day. Trees give 2 wood, each wood makes 6 planks, and rock gives 3 stone and ore gives 3 coal or iron. Berry bushes give 5 berries, and fruit and vegetables grow in patches: press T to eat one, or pick it and press E.
   Another 64 kinds of food, from coconuts to tacos, lie on the ground all over the world. Press T to open a chest.
   Fifteen enemy hits will kill you if you don't heal, and dying costs you half of your materials.
-- **Story**: Survival with a story to follow. A voice on the radio gives you missions, and sends blueprints for new machines. Doomzolt is on the Moon, building a machine to block out the sun, and sends enemies every 5th night. Chapters 1 and 2 are ready. In chapter 1 you build a Workbench, a Furnace and an Antenna, hear Doomzolt's message, and get through the first attack. In chapter 2 you dig deep for copper, build an Anvil and a Forge, make steel, and put down the launch pad. Enemies can't break your machines. Press J for the mission log.
+- **Story**: Survival with a story to follow, in ten chapters. A voice on the radio, Mission Control, gives you missions and sends blueprints for new machines. Doomzolt is on the Moon, building a machine to block out the sun, and sends enemies every 5th night: a few more, and stronger ones, with each chapter. Press J for the mission log.
+  1. **The Radio**: a Workbench, a Furnace and an Antenna, and Doomzolt's message.
+  2. **Fire and Metal**: dig for copper, build an Anvil and a Forge, make steel and the Launch pad.
+  3. **Sparks**: a Generator, batteries and circuits. Track down Baron Bolt for the Power Core.
+  4. **Into the Deep**: a steel pickaxe for gold, a Power drill for diamonds, and a Deep drill that goes through the bedrock.
+  5. **Under the Sea**: build a submarine, find pearls in clams, and beat the Ink Kraken.
+  6. **Time and Fuel**: Professor Tick-Tock, the Panda King and the Pentadrake each have a rocket part. Then make rocket fuel.
+  7. **Liftoff**: a spacesuit, and the Moon rocket. Press T on it to fly.
+  8. **The Moon**: low gravity, moonstone, a Moon base and the Star sword. The rocket flies both ways.
+  9. **The Dark Facility**: three rooms with lever puzzles, a guard in each, and two bridges.
+  10. **Doomzolt**: beat him, switch off the Sun Blocker and fly home to a party, a golden statue and a rocket pack to fly with.
+
+  Tools and metal need the right machine nearby. Enemies can't break your machines. You never lose rocket parts when you die.
 - **Deathcore**: Survival with only three lives. You can't make new Deathcore worlds any more, but old ones still work.
 
 You can have as many worlds as you like, each with its own name and mode. Choose one, or create a new one, when you open the game. Your worlds are saved in your browser, on that computer only.
@@ -152,6 +164,7 @@ You can have as many worlds as you like, each with its own name and mode. Choose
 - `vehicles.js`: how vehicles move
 - `cabin.js`: the rooms inside vehicles
 - `story.js`: Story mode: the chapters, the radio and the blueprints
+- `moon.js`: the Moon of Story mode, and Doomzolt's facility
 - `boss.js`: Doomzolt, the final boss
 - `sculpt.js`, `mammals.js`, `wildlife.js`: the smooth shapes of the living animals
 - `animals.js`: the list of animals, where they live and how they move

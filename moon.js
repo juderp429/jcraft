@@ -41,7 +41,7 @@ function facility(put) {
   // A stretch of building from z1 (north) to z0 (south): walls, a floor and a roof, hollow inside.
   const shell = (z1, z0, half = HALF, tall = TALL) => {
     box(CX - half, FLOOR - 1, z1, CX + half, FLOOR + tall, z0, BLACK_ROCK);
-    box(CX - half + 1, FLOOR, z1, CX + half - 1, FLOOR + tall - 1, z0, 0);
+    box(CX - half + 1, FLOOR, z1 + 1, CX + half - 1, FLOOR + tall - 1, z0, 0);
     for (let z = z1; z <= z0; z++) if ((z - Z0) % 6 === 0) for (const a of [-half, half]) { put(CX + a, FLOOR + 3, z, LAMP); put(CX + a, FLOOR + tall, z, PURPLE); }
   };
   const wall = (z, door, half = HALF, tall = TALL) => {

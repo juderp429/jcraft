@@ -62,6 +62,15 @@ Read CLAUDE.md first. Change as few lines as you can, and nothing else. If it ta
 - Don't change how land is made in `world.js`, `mapmaker.js` and `settlements.js`: old worlds would get seams.
 - If something is removed from the game, a save that still has it must load fine.
 
+## Story mode
+
+The story is in `story.js`: `CHAPTERS` (the steps and what the radio says), `BLUEPRINTS` (the recipes it sends), `RAIDS` (who attacks in each chapter) and `HUNTS` (the villains you track down). `survival.js` asks it for the rules it changes, and `game.js` draws it. The Moon is a map of its own in `moon.js`, saved beside its world as `<key>-moon`.
+
+- A save keeps the chapter and step by number. Add new steps and chapters at the **end** of a chapter or of the story, or a saved game would jump.
+- Story blocks (machines, the rocket, Moon things) are at the end of `LIST` in `building.js`, like every new block.
+- Story only changes things when `world.mode === "story"`. Creative and Survival must play as before.
+- Every step needs a `tip` that says how to do it, so a new player always knows what to do next.
+
 ## Adding an enemy
 
 An enemy's number is its place in the list, so these must all stay in the same order:

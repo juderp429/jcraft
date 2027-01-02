@@ -309,5 +309,6 @@ shape(U, "Moon beacon", [[2, 0, 2, 14, 3, 14], [6, 3, 6, 10, 20, 10]], "plates",
 LIST.at(-1).shape.push(...round(8, 20, 8, 5, 5, 0x7ab8ff, "crystal"), ...round(8, 25, 8, 3, 3, 0xd0e8ff, "crystal"), ...painted([[4, 8, 7, 12, 9, 9], [7, 12, 4, 9, 13, 12]], 0x50545e));
 shape(U, "Sun Blocker", [[-8, 0, -8, 24, 6, 24], [-4, 6, -4, 20, 30, 20], [0, 30, 0, 16, 44, 16]], "plates", 0x3a2a5a, null, { still: true, does: "sunblocker", use: "Doomzolt's machine for blocking out the sun" });
 LIST.at(-1).shape.push(...round(8, 44, 8, 14, 4, 0x24202c), ...round(8, 48, 8, 18, 3, 0x24202c), ...round(8, 51, 8, 22, 3, 0x3a2a5a), ...round(8, 54, 8, 9, 10, 0xb040f0, "crystal"), ...painted([[-5, 10, -5, 21, 12, 21], [-5, 22, -5, 21, 24, 21]], 0xb040f0, "light"), [2, 12, -4.6, 14, 20, -4, tile("smooth"), 0xff3050], [2, 12, 20, 14, 20, 20.6, tile("smooth"), 0xff3050]);
+LIST.at(-1).shape = LIST.at(-1).shape.map(([x0, y0, z0, x1, y1, z1, ...rest]) => [x0 * 2 - 8, y0 * 2, z0 * 2 - 8, x1 * 2 - 8, y1 * 2, z1 * 2 - 8, ...rest]); // twice as big: it's 8 blocks tall
 
 export const BUILDING = LIST;
