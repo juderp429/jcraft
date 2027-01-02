@@ -350,21 +350,27 @@ export function piranha() {
   } });
 }
 
-// The Screech Eagle: a huge dark eagle that screams rings of sound
+// The Screech Eagle: a huge red eagle with black zigzags that screams rings of sound
 export function eagle() {
-  const all = new THREE.Group(), feather = 0x3a2a24, dark = 0x1e1614, white = 0xf0ece0, gold = 0xf0b020, blue = 0x50e8ff;
+  const all = new THREE.Group(), feather = 0xd8261e, dark = 0x8e1410, white = 0xe8342a, black = 0x141012, gold = 0xf0b020, blue = 0x50e8ff;
+  // A zigzag of black strips from x0 to x1, seen from above and below
+  const zigzag = (i, x0, x1, y, z, n, tall, deep) => Array.from({ length: n }, (_, k) => { const w = (x1 - x0) / n; return tilt(B(Math.hypot(w, deep) + 0.02, tall, 0.085, black, i * (x0 + w * (k + 0.5)), y, z), 0, (k % 2 ? 1 : -1) * i * Math.atan2(deep, w), 0); });
   const wings = both(i => {
-    const tip = joint(i * 0.95, 0.8, 0.05, [B(0.75, 0.07, 0.5, feather, i * 1.3, 0.8, 0.05), ...[0, 1, 2, 3].map(k => tilt(B(0.17, 0.05, 0.66 - k * 0.07, k % 2 ? feather : dark, i * (1.08 + k * 0.19), 0.78, 0.46 - k * 0.05), 0, i * (0.1 + k * 0.12))), ...[0, 1, 2, 3].map(k => tilt(lit(0.12, 0.055, 0.1, blue, i * (1.11 + k * 0.215), 0.78, 0.76 - k * 0.085), 0, i * (0.1 + k * 0.12)))]);
-    const wing = joint(i * 0.24, 0.8, 0.05, [B(0.74, 0.1, 0.56, feather, i * 0.6, 0.8, 0.05), B(0.78, 0.13, 0.12, dark, i * 0.6, 0.81, -0.22), ...[0, 1, 2, 3].map(k => B(0.17, 0.05, 0.62, k % 2 ? dark : feather, i * (0.34 + k * 0.185), 0.78, 0.46)), tip]);
+    const tip = joint(i * 0.95, 0.8, 0.05, [...zigzag(i, 0.94, 1.66, 0.8, 0.02, 5, 0.085, 0.16), ...zigzag(i, 1.0, 1.62, 0.78, 0.38, 4, 0.066, 0.12), B(0.75, 0.07, 0.5, feather, i * 1.3, 0.8, 0.05), ...[0, 1, 2, 3].map(k => tilt(B(0.17, 0.05, 0.66 - k * 0.07, k % 2 ? feather : dark, i * (1.08 + k * 0.19), 0.78, 0.46 - k * 0.05), 0, i * (0.1 + k * 0.12))), ...[0, 1, 2, 3].map(k => tilt(lit(0.12, 0.055, 0.1, blue, i * (1.11 + k * 0.215), 0.78, 0.76 - k * 0.085), 0, i * (0.1 + k * 0.12)))]);
+    const wing = joint(i * 0.24, 0.8, 0.05, [...zigzag(i, 0.26, 0.95, 0.8, 0.06, 5, 0.115, 0.17), ...zigzag(i, 0.28, 0.95, 0.78, 0.46, 5, 0.066, 0.14), B(0.74, 0.1, 0.56, feather, i * 0.6, 0.8, 0.05), B(0.78, 0.13, 0.12, dark, i * 0.6, 0.81, -0.22), ...[0, 1, 2, 3].map(k => B(0.17, 0.05, 0.62, k % 2 ? dark : feather, i * (0.34 + k * 0.185), 0.78, 0.46)), tip]);
     tip.position.set(i * 0.71, 0, 0);
     return [Object.assign(wing, { tip })];
   });
   const jaw = joint(0, 1.06, -0.72, [B(0.14, 0.05, 0.24, 0xc88a10, 0, 1.03, -0.84), B(0.08, 0.03, 0.16, 0xc02040, 0, 1.06, -0.8)]);
-  const head = joint(0, 1, -0.42, [B(0.34, 0.32, 0.3, white, 0, 1, -0.4), B(0.38, 0.34, 0.38, white, 0, 1.16, -0.58), B(0.18, 0.13, 0.28, gold, 0, 1.14, -0.86), B(0.14, 0.15, 0.08, gold, 0, 1.06, -1.01), ...both(i => [tilt(lit(0.04, 0.09, 0.12, 0xff3020, i * 0.195, 1.19, -0.66), 0.3), tilt(B(0.1, 0.07, 0.26, dark, i * 0.17, 1.28, -0.66), 0.35), tilt(B(0.07, 0.24, 0.07, white, i * 0.1, 1.38, -0.4), 0.9), tilt(B(0.05, 0.2, 0.05, dark, i * 0.1, 1.45, -0.28), 1)]), jaw]);
+  const head = joint(0, 1, -0.42, [B(0.34, 0.32, 0.3, white, 0, 1, -0.4), B(0.38, 0.34, 0.38, white, 0, 1.16, -0.58), B(0.18, 0.13, 0.28, gold, 0, 1.14, -0.86), B(0.14, 0.15, 0.08, gold, 0, 1.06, -1.01), ...both(i => [tilt(lit(0.04, 0.1, 0.13, 0xffe830, i * 0.195, 1.19, -0.66), 0.3), tilt(B(0.1, 0.07, 0.26, dark, i * 0.17, 1.28, -0.66), 0.35), tilt(B(0.07, 0.24, 0.07, white, i * 0.1, 1.38, -0.4), 0.9), tilt(B(0.05, 0.2, 0.05, dark, i * 0.1, 1.45, -0.28), 1)]), ...both(i => [0, 1, 2].map(k => tilt(B(0.03, 0.06, 0.14, black, i * 0.19, 1.06 + k * 0.012, -0.72 + k * 0.11), (k % 2 ? 1 : -1) * 0.8))), jaw]);
   const legs = both(i => [joint(i * 0.15, 0.52, 0.12, [B(0.16, 0.22, 0.18, feather, i * 0.15, 0.44, 0.12), B(0.08, 0.18, 0.08, gold, i * 0.15, 0.28, 0.1), ...[-0.07, 0, 0.07].map(x => B(0.045, 0.06, 0.2, gold, i * 0.15 + x, 0.18, 0.03)), ...[-0.07, 0, 0.07].map(x => B(0.03, 0.1, 0.05, dark, i * 0.15 + x, 0.14, -0.08))])]);
-  const tail = joint(0, 0.78, 0.5, [-0.18, 0, 0.18].map(x => tilt(B(0.18, 0.05, 0.55, white, x * 1.2, 0.76, 0.76), 0, x * 1.4)));
+  const tail = joint(0, 0.78, 0.5, [...[-0.18, 0, 0.18].map(x => tilt(B(0.18, 0.05, 0.55, white, x * 1.2, 0.76, 0.76), 0, x * 1.4)), ...[0, 1, 2, 3].map(k => tilt(B(0.17, 0.07, 0.045, black, -0.22 + k * 0.147, 0.76, 0.84), 0, (k % 2 ? 1 : -1) * 0.7))]);
   const throat = [0, 1, 2].map(k => lit(0.3 - k * 0.07, 0.045, 0.03, blue, 0, 0.9 - k * 0.1, -0.52 + k * 0.02));
-  all.add(...wings, head, ...legs, tail, tilt(B(0.48, 0.46, 1, feather, 0, 0.74, 0.06), 0.1), B(0.4, 0.4, 0.2, dark, 0, 0.76, -0.4), ...throat);
+  all.add(...wings, head, ...legs, tail, tilt(B(0.48, 0.46, 1, feather, 0, 0.74, 0.06), 0.1), B(0.4, 0.4, 0.2, dark, 0, 0.76, -0.4), ...throat,
+    ...both(i => [0, 1, 2, 3, 4, 5].map(k => tilt(B(0.03, 0.08, 0.2, black, i * 0.243, 0.78 - k * 0.006, -0.36 + k * 0.15), (k % 2 ? 1 : -1) * 0.75, 0, 0))), // along its sides
+    ...[0.68, 0.58].flatMap(y => [0, 1, 2, 3].map(k => tilt(B(0.13, 0.05, 0.03, black, -0.15 + k * 0.1, y, -0.505), 0, 0, (k % 2 ? 1 : -1) * 0.75))), // across its chest
+    ...[0, 1, 2, 3, 4, 5].map(k => tilt(B(0.2, 0.03, 0.08, black, 0, 0.985 - k * 0.012, -0.28 + k * 0.13), 0.1, (k % 2 ? 1 : -1) * 0.65, 0)), // and its back
+  );
   return group([all], { animate(e, t) {
     const dives = e.dash > 0, screams = e.scream > 0 || e.throwing > 0, flap = dives ? 0.75 : Math.sin(t * 6.5 + e.phase) * 0.5;
     wings.forEach((wing, i) => { const side = i ? 1 : -1; wing.rotation.z = side * flap; wing.rotation.y = dives ? side * -0.7 : 0; wing.tip.rotation.z = side * (dives ? 0 : Math.sin(t * 6.5 + e.phase - 0.9) * 0.45); });
@@ -437,6 +443,33 @@ function halo(color, size, x, y, z) {
   s.scale.setScalar(size);
   s.position.set(x, y, z);
   return s;
+}
+
+// The Glow Manta: a purple ray with lights under its skin. It gets brighter and brighter before it dazzles you.
+export function manta() {
+  const all = new THREE.Group(), skin = 0x5a1ea8, dark = 0x34106a, pale = 0xb47af0, neon = 0xe070ff, hot = 0xff9cff;
+  const wings = both(i => {
+    const tip = joint(i * 1.0, 0.5, 0.1, [B(0.42, 0.08, 0.56, skin, i * 1.2, 0.5, 0.14), B(0.26, 0.06, 0.3, dark, i * 1.5, 0.5, 0.24), lit(0.4, 0.025, 0.05, neon, i * 1.2, 0.555, -0.1), lit(0.24, 0.025, 0.05, hot, i * 1.5, 0.545, 0.13), lit(0.08, 0.03, 0.08, hot, i * 1.2, 0.555, 0.22), lit(0.06, 0.09, 0.06, hot, i * 1.64, 0.5, 0.3)]);
+    const wing = joint(i * 0.3, 0.5, 0, [B(0.4, 0.15, 0.95, skin, i * 0.48, 0.5, 0.04), B(0.36, 0.11, 0.78, skin, i * 0.84, 0.5, 0.1), B(0.7, 0.03, 0.7, pale, i * 0.64, 0.43, 0.08), lit(0.4, 0.03, 0.05, neon, i * 0.48, 0.585, -0.38), lit(0.36, 0.03, 0.05, neon, i * 0.84, 0.565, -0.24), ...[[0.45, -0.12, 0.1], [0.62, 0.06, 0.08], [0.45, 0.22, 0.08], [0.82, 0.02, 0.09], [0.8, 0.28, 0.07]].map(([x, z, s]) => lit(s, 0.03, s, x > 0.7 ? hot : neon, i * x, x > 0.7 ? 0.56 : 0.58, z)), tip]);
+    tip.position.set(i * 0.7, 0, 0.1);
+    return [Object.assign(wing, { tip })];
+  });
+  const horns = both(i => [joint(i * 0.24, 0.48, -0.5, [B(0.12, 0.2, 0.3, skin, i * 0.25, 0.46, -0.62), B(0.1, 0.16, 0.2, dark, i * 0.22, 0.44, -0.82), lit(0.04, 0.1, 0.12, neon, i * 0.285, 0.46, -0.78)])]);
+  const tail = Array.from({ length: 7 }, (_, k) => joint(0, 0.5, 0.5 + k * 0.2, [B(0.11 - k * 0.012, 0.09 - k * 0.009, 0.22, k % 2 ? dark : skin, 0, 0.5, 0.58 + k * 0.2), lit(0.03, 0.03, 0.1, k % 2 ? hot : neon, 0, 0.555 - k * 0.005, 0.58 + k * 0.2), ...(k === 6 ? [lit(0.13, 0.13, 0.13, hot, 0, 0.5, 1.92)] : [])]));
+  const aura = halo(0xb040ff, 3.6, 0, 0.5, 0), glows = [halo(hot, 0.9, 0, 0.5, 1.92), ...both(i => [halo(neon, 1, i * 0.7, 0.55, 0.05)])];
+  all.add(aura, ...glows, ...wings, ...horns, ...tail, B(0.66, 0.26, 1.06, skin, 0, 0.5, 0), B(0.5, 0.1, 0.9, dark, 0, 0.63, 0.05), B(0.56, 0.05, 0.9, pale, 0, 0.36, 0), B(0.4, 0.1, 0.04, 0x1a0630, 0, 0.45, -0.54), ...[-0.12, -0.04, 0.04, 0.12].map(x => B(0.04, 0.07, 0.03, 0xffffff, x, 0.48, -0.555)), lit(0.05, 0.03, 0.8, hot, 0, 0.69, 0.05), ...[-0.2, 0.05, 0.3].map(z => lit(0.34, 0.03, 0.05, neon, 0, 0.685, z)),
+    ...both(i => [tilt(lit(0.05, 0.1, 0.16, 0xffffa0, i * 0.335, 0.56, -0.36), 0.35), tilt(B(0.08, 0.05, 0.24, dark, i * 0.33, 0.64, -0.36), 0.35), ...[0, 1, 2].map(k => lit(0.05, 0.02, 0.16, neon, i * (0.12 + k * 0.05), 0.33, -0.25 + k * 0.1))]));
+  return group([all], { animate(e, t) {
+    const fast = e.dash > 0, charge = e.gleam > 0 ? 1 - e.gleam / 1.2 : 0, glow = 0.45 + Math.sin(t * 2.2) * 0.12 + charge * 0.5 + (e.throwing > 0 ? 0.3 : 0), beat = t * (fast ? 7 : 3) + (e.phase ?? 0);
+    wings.forEach((wing, i) => { const s = i ? 1 : -1; wing.rotation.z = s * Math.sin(beat) * 0.42; wing.tip.rotation.z = s * Math.sin(beat - 0.9) * 0.55; });
+    tail.forEach((part, k) => { part.position.x = Math.sin(t * 2.6 - k * 0.6) * 0.035 * (k + 1); });
+    glows[0].position.x = Math.sin(t * 2.6 - 3.6) * 0.25;
+    horns.forEach((horn, i) => { horn.rotation.y = (i ? 1 : -1) * (fast ? 0.35 : Math.sin(t * 2) * 0.12); });
+    aura.material.opacity = glow * 0.75;
+    aura.scale.setScalar(3.4 + charge * 2.6);
+    glows.forEach((g, i) => { g.material.opacity = 0.35 + Math.sin(t * 2.2 + i * 2) * 0.15 + charge * 0.3; });
+    all.rotation.x = fast ? -0.1 : Math.sin(t * 1.5) * 0.06;
+  } });
 }
 
 // The Pentadrake: a dragon with five heads. From left to right: poison, ice, fire, lightning and venom

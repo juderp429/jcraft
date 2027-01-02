@@ -40,6 +40,8 @@
     #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #d0202066; }
     #hurt.on { animation: hurt .4s; }
     @keyframes hurt { from { opacity: 1; } }
+    #dazzle { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; background: radial-gradient(#f6dcff 10%, #c860ff 55%, #6a1ec0); }
+    #dazzle.on { opacity: .88; transition-duration: .25s; }
     #trance { position: fixed; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .6s; }
     #trance::before { content: ""; position: absolute; left: 50%; top: 50%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(#8a2be266 0 15deg, #ff4ad033 15deg 30deg); -webkit-mask: radial-gradient(transparent 12%, #000 45%); mask: radial-gradient(transparent 12%, #000 45%); }
     #trance.on { opacity: .8; }
@@ -111,6 +113,7 @@
 <body>
   <div id="crosshair"></div>
   <div id="minebar" class="needs-survival"><div id="mining"></div></div>
+  <div id="dazzle"></div>
   <div id="trance"></div>
   <div id="hurt"></div>
   <div id="top"><div id="when" class="needs-survival"></div><div id="boss" hidden><div id="boss-name">DOOMZOLT</div><div id="boss-bar"><div id="boss-left"></div></div></div><div id="say" role="status"></div></div>

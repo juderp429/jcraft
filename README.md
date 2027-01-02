@@ -47,7 +47,7 @@ There are 49 kinds of furniture, toys and gadgets, and 9 kinds of snacks (press 
 Press T to play arcade machines, trade at counters and heal at first-aid stations.
 Prehistoric lands lie between those areas: a dinosaur jungle, fern prairie, volcano, red badlands, ice age tundra,
 giant bug swamp, ancient sea and flying reptile cliffs. Dinosaurs and other prehistoric creatures live only there.
-Survival enemies come in thirty-five kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
+Survival enemies come in thirty-six kinds: Spark Zoltblocks (punk lizards crackling with electricity), Flame Zoltblocks (haunted armour with burning swords), Shadowlings, and:
 
 - **Frost Golem**: big, slow and strong. Its ice slows you down.
 - **Lava Slime**: bounces at you, and splits in two when hit.
@@ -71,13 +71,14 @@ Survival enemies come in thirty-five kinds: Spark Zoltblocks (punk lizards crack
 
 **Winning:** craft a Boss bell (20 iron, 10 coal, 20 stone), put it down and press T twice to call **Doomzolt**, the final boss. He breathes fireballs, stomps (jump over the wave), and later calls lightning and Shadowlings. After most attacks he gets tired: that's when hits count most. Beating him gives you a trophy, and you can keep playing.
 
-Five more live only in the sea, and come when you're in the water:
+Six more live only in the sea, and come when you're in the water:
 
 - **Razorjaw**: an armored shark that circles you, then charges.
 - **Ink Kraken**: squirts ink that slows you down, then swims in to grab you.
 - **Ghost Jelly**: a see-through ghost that fades in and out. It's slow, but its sting hurts and slows you.
 - **Spike Puffer**: swells up, then shoots out its spikes. Swim away, or hit it to let the air out.
 - **Poison Piranha**: a fast fish with huge teeth. It spits poison that hurts a little every second, then darts in to bite.
+- **Glow Manta**: a glowing purple ray. It circles you, then gets brighter and brighter: look away, or it dazzles you. Then it swoops in and slaps you with its wings.
 
 And eight fly:
 

@@ -59,12 +59,14 @@ const FOE_KINDS = [
   { name: "Frost Dragon", half: 0.45, tall: 1.5, strong: 1.3, fast: 0.9, moves: "fly", breath: "frostbreath" },
   { name: "Thunder Dragon", half: 0.45, tall: 1.5, strong: 1.1, fast: 1.15, moves: "fly", breath: "lightning" },
   { name: "Venom Dragon", half: 0.45, tall: 1.5, strong: 1.2, moves: "fly", breath: "venombreath" },
+  { name: "Glow Manta", half: 0.45, tall: 0.9, strong: 1.1, harm: 1.5, moves: "swim" }, // never leaves the water
 ];
 export const FOES = FOE_KINDS.map(f => f.name);
 const SLIME = 4, PIRATE = 6, EEL = 7, SCORPION = 8, RAZORJAW = 11, KRAKEN = 12, JELLY = 13, PUFFER = 14, BAT = 15, DRAGON = 16, CLOUD = 17, COBRA = 19, CHAMELEON = 21, TWISTER = 22, BOOMER = 23, HORNET = 24;
 const BREATHS = ["poisonspit", "icebreath", "firebreath", "lightning", "venomspit"]; // what each of a Pentadrake's heads shoots
 export const DOOMZOLT = 25; // the final boss
-const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31;
+const PENTADRAKE = 26, TURTLE = 27, EAGLE = 28, PIRANHA = 29, TICK = 30, BARON = 31, MANTA = 36;
+const GLEAM = { wait: 1.2, every: 7, far: 10, lasts: 2.5 }; // seconds until a manta dazzles you, and for how long
 const WATCH = { wait: 1.1, slow: 3, every: 8 }, SHIELD = { on: 2.6, every: 7 }; // seconds
 const SCREAM = { wait: 0.7, rings: 4, gap: 0.14, speed: 15, far: 15, harm: 1.5 };
 const TURBO = { rev: 0.7, go: 1.9, dizzy: 1.7, speed: 13, harm: 2 }; // seconds getting ready, spinning and dizzy
@@ -315,7 +317,7 @@ export class Survival {
 
   // You wake up at the start with your tools and buildings, but only part of your materials.
   revive() {
-    this.player.slowed = this.player.trance = this.poison = this.weak = 0;
+    this.player.dazzled = this.player.slowed = this.player.trance = this.poison = this.weak = 0;
     this.health = HITS;
     this.food = FULL;
     this.air = BREATH;
@@ -685,7 +687,7 @@ export class Survival {
       return;
     }
     if (!e.stunned) {
-      const near = { [RAZORJAW]: 0.8, [KRAKEN]: 6, [JELLY]: 1, [PUFFER]: 1.8, [PIRANHA]: 5 }[e.kind] ?? 2.4, ease = Math.min(1, dt * 4);
+      const near = { [RAZORJAW]: 0.8, [MANTA]: 0.8, [KRAKEN]: 6, [JELLY]: 1, [PUFFER]: 1.8, [PIRANHA]: 5 }[e.kind] ?? 2.4, ease = Math.min(1, dt * 4);
       let go = far > near ? e.speed * 1.15 : 0, way = [dx / far, up / far, dz / far];
       if (e.kind === KRAKEN || e.kind === PIRANHA) { // keeps its distance, but comes in to get you after every two squirts
         e.dash = Math.max(0, (e.dash ?? 0) - dt);
@@ -693,7 +695,8 @@ export class Survival {
         else if (far < 4) go = -e.speed;
       }
       if (e.kind === PUFFER && e.swell > 0) go = 0;
-      if (e.kind === RAZORJAW) { // circles around you, then charges in a straight line
+      if (e.kind === MANTA) this.gleam(e, prey, far, dt);
+      if (e.kind === RAZORJAW || e.kind === MANTA) { // circles around you, then charges in a straight line
         e.dash = Math.max(0, (e.dash ?? 0) - dt);
         if (!e.dash && !e.reload && far < 10 && this.reachable(prey)) {
           e.dash = 1.1;
@@ -750,8 +753,8 @@ export class Survival {
       return;
     }
     if (e.bite || e.stunned) return;
-    if (e.kind === RAZORJAW) {
-      if (far > 1.7) return;
+    if (e.kind === RAZORJAW || e.kind === MANTA) {
+      if (far > (e.kind === MANTA ? 2 : 1.7)) return;
       e.bite = 1.6;
       e.throwing = 0.3;
       e.dash = 0;
@@ -773,6 +776,29 @@ export class Survival {
     this.hooks.sound?.("zap", e.pos);
     for (let k = 1; k <= 6; k++) this.hooks.puff?.([e.pos[0] + dx * k / 6, e.pos[1] + 0.4 + up * k / 6, e.pos[2] + dz * k / 6], 0xfff06a, 4, 1.4, 0.08, 0.35);
     this.sting(e, harm);
+  }
+  // A Glow Manta gets brighter and brighter, then dazzles you if you're looking at it. Look away in time!
+  gleam(e, prey, far, dt) {
+    const { player } = this;
+    e.trick = (e.trick ?? 3) - dt;
+    if (!(e.gleam > 0)) {
+      if (e.trick > 0 || prey !== player || far > GLEAM.far || e.dash || !this.reachable(player)) return;
+      e.trick = GLEAM.every + Math.random() * 3;
+      e.gleam = GLEAM.wait;
+      this.hooks.sound?.("hypno", e.pos);
+      return;
+    }
+    e.reload = Math.max(e.reload, 0.3);
+    e.gleam -= dt;
+    if (e.gleam > 0) return;
+    e.throwing = 0.6;
+    this.hooks.puff?.([e.pos[0], e.pos[1] + 0.5, e.pos[2]], 0xe070ff, 40, 6, 0.12, 0.8);
+    const eyes = [e.pos[0], e.pos[1] + 0.5, e.pos[2]], ray = eyes.map((v, i) => v - player.pos[i] - (i === 1 ? 1.5 : 0)), length = Math.hypot(...ray) || 1, flat = Math.cos(player.pitch ?? 0);
+    const looking = (-Math.sin(player.yaw) * flat * ray[0] + Math.sin(player.pitch ?? 0) * ray[1] - Math.cos(player.yaw) * flat * ray[2]) / length;
+    if (looking < 0.45 || length > GLEAM.far + 2 || this.practice || this.hooks.riding?.() || this.world.raycast(eyes, ray.map(v => -v / length), length, true)) return;
+    player.dazzled = GLEAM.lasts;
+    this.slow(1);
+    this.hooks.say("The Glow Manta dazzled you! Look away when it gets brighter.");
   }
   // Can a swimmer get at them?
   reachable({ pos: [x, y, z] }) { return [0.3, -0.3].some(h => this.world.get(Math.floor(x), Math.floor(y + h), Math.floor(z)) === WATER); }
