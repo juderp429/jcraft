@@ -3,7 +3,7 @@
 
 import { named, GLASS } from "./blocks.js";
 
-export const WORKBENCH = named("Workbench"), FURNACE = named("Furnace"), ANTENNA = named("Antenna"), ANVIL = named("Anvil"), FORGE = named("Forge"), PAD = named("Rocket launch pad");
+export const WORKBENCH = named("Workbench"), FURNACE = named("Furnace"), ANTENNA = named("Antenna"), ANVIL = named("Anvil"), FORGE = named("Forge"), PAD = named("Launch pad");
 const COPPER_ORE = named("Copper ore"), COPPER = named("Copper bar"), BRICKS = 8;
 const WOOD = 5, PLANKS = 7, STONE = 3;
 const CONTROL = "Mission Control", DOOMZOLT = "DOOMZOLT";
@@ -34,7 +34,7 @@ export const BLUEPRINTS = [
 const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge" };
 const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD]); // enemies can't break these in Story
 // Survival recipes that Story leaves out: it has its own, or they don't belong.
-const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Rocket launch pad", "Copper bar"]);
+const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar"]);
 
 // A step is done when have(story) reaches need, or when its event happens. tip: how to do it. says: what the radio says when it starts.
 export const CHAPTERS = [

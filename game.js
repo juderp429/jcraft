@@ -1126,6 +1126,7 @@ function useMore(block) {
     return true;
   }
   if (survival?.story && [FURNACE, ANVIL, FORGE].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
+  if (b.does === "rocket-ship") { sound("beep", player.pos); say("The Moon rocket! It isn't ready to fly yet."); return true; }
   if (b.does === "forge") { sound("fire", player.pos); say("Whoosh! It's hot enough to make steel, in Story mode."); return true; }
   if (b.does === "bop") {
     sound("whoosh", player.pos);

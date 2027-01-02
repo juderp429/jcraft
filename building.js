@@ -265,4 +265,29 @@ LIST.at(-1).shape.push(
 shape(U, "Forge", [[0, 0, 0, 16, 3, 16], [1, 3, 1, 15, 12, 15], [0, 12, 0, 16, 14, 16], [5, 14, 5, 11, 22, 11], [4, 22, 4, 12, 24, 12]], "bricks", 0x9a5a48, null, { does: "forge", still: true, use: "Press T to make steel" });
 LIST.at(-1).shape.push(...[[4, 3, 0.4, 12, 9, 1.2], [5, 9, 0.4, 11, 10.4, 1.2]].map(b => [...b, tile("smooth"), 0x24201e]), [5, 3.4, 0.2, 11, 8, 0.8, tile("smooth"), 0xff8a20], [6, 3.4, 0, 10, 6, 0.5, tile("smooth"), 0xffe060], [6.4, 24, 6.4, 9.6, 24.6, 9.6, tile("smooth"), 0x24201e], [15, 4, 5, 18, 9, 11, tile("smoothwood"), 0xb07a44], [14.6, 5.6, 7.2, 15.2, 7.4, 8.8, tile("smooth"), 0x50545e]);
 
+// The launch pad and the Moon rocket of Story mode. They're far bigger than one block: the rocket is 3 blocks wide and 15 tall.
+const round = (x, y, z, r, tall, color, look = "smooth") => [[x - r, y, z - r * 0.55, x + r, y + tall, z + r * 0.55], [x - r * 0.55, y, z - r, x + r * 0.55, y + tall, z + r], [x - r * 0.8, y, z - r * 0.8, x + r * 0.8, y + tall, z + r * 0.8]].map(b => [...b, tile(look), color]);
+const painted = (boxes, color, look = "smooth") => boxes.map(b => [...b, tile(look), color]);
+shape(U, "Launch pad", [[-32, 0, -32, 48, 3, 48]], "plates", 0x8a8e96, null, { does: "launch", still: true, use: "Where the Moon rocket stands. Press T for a countdown" });
+LIST.at(-1).shape.push(
+  ...painted([[-32, 3, -32, 48, 3.4, -26], [-32, 3, 42, 48, 3.4, 48], [-32, 3, -26, -26, 3.4, 42], [42, 3, -26, 48, 3.4, 42]], 0xffffff, "hazard"), // a striped edge
+  ...round(8, 3, 8, 20, 1.2, 0x3a3e46), // the scorched ring in the middle
+  ...painted([[-30, 3, 36, -24, 150, 38], [-30, 3, 44, -24, 150, 46], [-30, 3, 36, -28, 150, 46], [-26, 3, 36, -24, 150, 46]], 0xd83a30), // the tower
+  ...painted([20, 40, 60, 80, 100, 120, 140].map(y => [-31, y, 35, -23, y + 3, 47]), 0xf4f4f0),
+  ...painted([[-24, 96, 39, -2, 99, 43], [-24, 140, 39, -8, 143, 43]], 0xd83a30), // arms that hold the rocket
+  [-29, 150, 39, -25, 162, 43, tile("smooth"), 0x50545e], [-28.5, 162, 39.5, -25.5, 165, 42.5, tile("smooth"), 0xff4030],
+);
+shape(U, "Moon rocket", [], "smooth", 0xf4f4f0, null, { does: "rocket-ship", still: true, use: "It flies to the Moon, when every part is ready" });
+LIST.at(-1).shape.push(
+  ...[[-10, -10], [26, -10], [-10, 26], [26, 26]].flatMap(([x, z]) => [...round(x, 0, z, 7, 8, 0x3a3e46), ...round(x, 8, z, 8, 58, 0xf4f4f0), ...round(x, 66, z, 6, 6, 0xd83a30), ...round(x, 72, z, 3.5, 6, 0xd83a30)]), // four boosters
+  ...round(8, 0, 8, 12, 10, 0x3a3e46), ...round(8, 10, 8, 24, 6, 0x50545e), // the engine
+  ...round(8, 16, 8, 24, 44, 0xf4f4f0), ...round(8, 60, 8, 24.4, 8, 0xd83a30), ...round(8, 68, 8, 24, 50, 0xf4f4f0), ...round(8, 118, 8, 24.4, 5, 0x2a2c32), ...round(8, 123, 8, 24, 37, 0xf4f4f0), ...round(8, 160, 8, 24.4, 8, 0xd83a30),
+  ...round(8, 168, 8, 21, 14, 0xd83a30), ...round(8, 182, 8, 17, 14, 0xd83a30), ...round(8, 196, 8, 12, 14, 0xd83a30), ...round(8, 210, 8, 7, 14, 0xd83a30), ...round(8, 224, 8, 3, 12, 0xc0c8d2), // the nose
+  ...painted([[7, 16, -34, 9, 56, -16], [7, 16, 32, 9, 56, 50], [-34, 16, 7, -16, 56, 9], [32, 16, 7, 50, 56, 9]], 0xd83a30), // fins
+  ...[b => b, ([x0, y0, z0, x1, y1, z1, ...rest]) => [x0, y0, 16 - z1, x1, y1, 16 - z0, ...rest]].flatMap(side => [ // the same on the front and the back
+    ...painted([[2, 134, -16.6, 14, 150, -15], [0, 132, -16.4, 16, 152, -15.6]], 0x50545e), [3, 135, -17, 13, 149, -16, tile("glass"), 0x7ac8f0], // the window
+    ...painted([[3, 78, -16.4, 13, 80, -15.8], [3, 84, -16.4, 13, 86, -15.8], [3, 90, -16.4, 13, 92, -15.8]], 0x2a60c0), [2, 20, -16.4, 14, 44, -15.8, tile("plates"), 0x8a8e96], // stripes and the door
+  ].map(side)),
+);
+
 export const BUILDING = LIST;
