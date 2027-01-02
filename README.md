@@ -120,6 +120,7 @@ Sixteen superhero figurines, all invented for jcraft, talk when you press T. The
 
 There are 120 instruments from around the world. Each has its own sound and tune: press T to play it, and again to stop.
 Home things include sofas, chairs, tables, carpets, books, computers, 23 kinds of doors, presents to open, campfires, posters, stickers, Christmas things and signs you can write on.
+There are spawn eggs for villagers too: a villager, one with a pet, a village kid, and merfolk for the sea. They live where you hatch them, and use the furniture you build nearby.
 There is a stuffed toy of every animal, and 53 space figurines that tell you a fact.
 Twenty gems and metals, from copper to diamond, are hidden in the rock deep underground.
 There is also a rocket turret, a rocket launch pad and a helipad.

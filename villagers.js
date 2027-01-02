@@ -92,6 +92,7 @@ const SWIMMING = ["Blub! I'm off to see a friend.", "Lovely current today.", "Mi
 const TAILS = [[0x1fa8a0, 0x7fe0c8], [0x7a4ad0, 0xc8a0f8], [0xe0508a, 0xf8b0c8], [0x2f78d8, 0x90d0f8], [0xe8862a, 0xf8d070], [0x3fa850, 0xb0e870]];
 const SEA_HAIR = [0xe0452a, 0x2fb8a8, 0x9a5ae0, 0xf070a8, 0x2a1a12, 0xf0d060, 0x3a70d8];
 
+const CAMP = 13; // how far people from spawn eggs go
 const SPEED = 1.7, NEARBY = 58, STEPS = 5000; // STEPS: how many places to look at when working out a way
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const seatHeight = { [SOFA]: -0.27, [CHAIR]: -0.14, [SPIN_CHAIR]: -0.14, [ROCKING_CHAIR]: -0.14, [schoolThing("School chair")]: -0.08 }; // where someone's feet would be
@@ -102,6 +103,7 @@ export class Villagers {
     this.towns = [];
     this.list = [];
     for (const court of world.courts) this.addCourt(court);
+    this.bringBack(world.camps);
   }
   // The players on a field that the player built. They live there, so it counts as a tiny town.
   addCourt(court) { this.towns.push({ town: { x: court.x + (court.wide >> 1), z: court.z + (court.deep >> 1), half: 18, level: court.y, court }, people: null }); }
@@ -146,6 +148,90 @@ export class Villagers {
     return spots;
   }
 
+  // Somebody new who lives in this town. owner: they have a pet
+  someone(home, owner) {
+    const { town } = home;
+    const kind = pick(Object.keys(PETS)), breed = pick(PETS[kind]);
+    return {
+      name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
+      looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: Math.random() < 0.2 ? pick(SHIRTS) : null, jacket: Math.random() < (town.biome === "snow" ? 0.85 : 0.25) ? pick(JACKETS) : undefined, style: Math.random() < 0.3 ? pick(HAIRDOS) : undefined },
+      pet: owner ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n))), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
+    };
+  }
+  // And somebody new under the sea: merfolk, and every third one a diver
+  seaSomeone(home, i) {
+    const [tail, fin] = pick(TAILS), mer = i % 3 !== 2, kind = i % 2 ? pick(Object.keys(SEA_PETS)) : null, breed = kind && pick(SEA_PETS[kind]);
+    return {
+      name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, swims: true, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
+      looks: { tail: mer ? tail : null, fin, crown: i === 0, shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(mer ? SEA_HAIR : HAIRS), long: Math.random() < 0.6 },
+      pet: kind ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n)).concat("Bubbles")), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
+    };
+  }
+
+  // ---------- People from spawn eggs ----------
+  // They live in a camp: a small town around the place where their egg hatched. Camps are saved with the world.
+  camp(x, y, z) {
+    let home = this.towns.find(h => h.town.camp && Math.hypot(h.town.x - x, h.town.z - z) < 10 && Math.abs(h.town.level - y + 2) < 6);
+    if (!home) this.towns.push(home = { town: { x, z, half: CAMP, level: y - 2, biome: "grass", camp: true }, people: [], spots: [], streets: [], waters: [], age: 0 });
+    return home;
+  }
+  // Looks around a camp: what there is to do, and where to walk or swim. Done again now and then, in case you build something.
+  survey(home) {
+    const { x, z, half, level } = home.town;
+    home.age = 15;
+    home.spots = this.explore(home.town);
+    home.streets = [];
+    home.waters = [];
+    const swimmers = home.people.some(v => v.swims);
+    for (let b = z - half; b <= z + half; b++) for (let a = x - half; a <= x + half; a++) {
+      for (let y = level; y < level + 7; y++) if (this.free(a, y, b)) { home.streets.push([a, y, b]); break; }
+      if (swimmers) for (let y = Math.max(1, level - 8); y < Math.min(H, level + 14); y++) if (this.free(a, y, b, true)) home.waters.push([a, y, b]);
+    }
+  }
+  // kind: villager, owner (with a pet), kid or mer. Returns the new person, or null if there's no room for them.
+  hatch(kind, [x, y, z]) {
+    if (this.towns.reduce((n, h) => n + (h.town.camp ? h.people.length : 0), 0) >= 60) return null;
+    const mer = kind === "mer";
+    if (mer) { // the closest water
+      let best = null, least = 9;
+      for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) for (let c = -7; c <= 4; c++) { const far = Math.hypot(a, b, c); if (far < least && this.free(x + a, y + c, z + b, true)) { best = [x + a, y + c, z + b]; least = far; } }
+      if (!best) return null;
+      [x, y, z] = best;
+    } else if (!this.free(x, y, z)) return null;
+    const home = this.camp(x, y, z), v = mer ? this.seaSomeone(home, Math.random() < 0.7 ? 1 : 2) : this.someone(home, kind === "owner");
+    if (kind === "kid") Object.assign(v, { kid: true, tall: 1.25, looks: { ...v.looks, hat: null, jacket: undefined } });
+    if (mer) v.looks.crown = Math.random() < 0.2;
+    home.people.push(v);
+    this.survey(home);
+    this.stand(v, [x, y, z]);
+    return v;
+  }
+  // Puts someone down in a cell, doing something right there.
+  stand(v, cell) {
+    v.goal = { act: v.swims ? IN_SEA.at(-2) : { ...OUTSIDE[1], doing: "saying hello", pose: "wave", lines: ["Hi! I just moved in!", "Hello, new neighbor!", "What a lovely place to live!"] }, block: null, stand: cell, look: null };
+    v.path = [];
+    v.pos = [cell[0] + 0.5, cell[1], cell[2] + 0.5];
+    if (v.pet) v.pet.pos = [...v.pos];
+    this.begin(v);
+    v.left = 5;
+  }
+  camps() {
+    return this.towns.filter(h => h.town.camp && h.people.length).map(({ town, people }) => ({ x: town.x, y: town.level + 2, z: town.z, people: people.map(v => ({ at: v.pos.map(Math.floor), name: v.name, looks: v.looks, kid: v.kid, swims: v.swims, pet: v.pet && { name: v.pet.name, type: v.pet.type.name } })) }));
+  }
+  bringBack(camps) {
+    for (const { x, y, z, people } of camps) {
+      const home = this.camp(x, y, z);
+      for (const { at, name, looks, kid, swims, pet } of people) {
+        const v = { ...(swims ? this.seaSomeone(home, 1) : this.someone(home, false)), name, looks, kid, pet: null }, type = pet && SPECIES.flatMap(s => s.types).find(t => t.name === pet.type);
+        if (kid) v.tall = 1.25;
+        if (type) v.pet = { name: pet.name, type, pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null };
+        home.people.push(v);
+        this.stand(v, at);
+        v.left = Math.random() * 6;
+      }
+    }
+  }
+
   settle(home) {
     if (home.town.court) {
       Object.assign(home, { spots: [], streets: [], people: [] });
@@ -162,12 +248,7 @@ export class Villagers {
       if (this.free(a, town.level + 1, b) && this.world.surface(a, b) === town.level + 1 && this.world.get(a, town.level, b) !== ROAD) home.streets.push([a, town.level + 1, b]);
     home.people = [];
     for (let i = 0; i < count; i++) {
-      const owner = i % 5 !== 4, kind = pick(Object.keys(PETS)), breed = pick(PETS[kind]);
-      const v = {
-        name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
-        looks: { shirt: pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKINS), hair: pick(HAIRS), long: Math.random() < 0.5, hat: Math.random() < 0.2 ? pick(SHIRTS) : null, jacket: Math.random() < (town.biome === "snow" ? 0.85 : 0.25) ? pick(JACKETS) : undefined, style: Math.random() < 0.3 ? pick(HAIRDOS) : undefined },
-        pet: owner ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n))), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
-      };
+      const v = this.someone(home, i % 5 !== 4);
       // The first few are always busy with these, so there's plenty to see when you arrive.
       const first = ["watch", "pet", "movies", "garden", "pet", "cook", "arcade", "watch"][i];
       if (this.appear(v, first)) home.people.push(v);
@@ -277,12 +358,7 @@ export class Villagers {
     for (let y = level + 1; y < H; y++) for (let b = z - half; b <= z + half; b++) for (let a = x - half; a <= x + half; a++) if (this.free(a, y, b, true)) home.waters.push([a, y, b]);
     if (!home.waters.length) return;
     for (let i = 0; i < 14; i++) {
-      const [tail, fin] = pick(TAILS), mer = i % 3 !== 2, kind = i % 2 ? pick(Object.keys(SEA_PETS)) : null, breed = kind && pick(SEA_PETS[kind]);
-      const v = {
-        name: pick(NAMES.filter(n => !home.people.some(p => p.name === n))), home, swims: true, pos: [0, 0, 0], yaw: Math.random() * 6, walked: 0, path: [], act: null, left: 0, clock: Math.random() * 9, half: 0.3, tall: 1.8,
-        looks: { tail: mer ? tail : null, fin, crown: i === 0, shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(mer ? SEA_HAIR : HAIRS), long: Math.random() < 0.6 },
-        pet: kind ? { name: pick(PET_NAMES.filter(n => !home.people.some(p => p.pet?.name === n)).concat("Bubbles")), type: SPECIES.find(s => s.name === kind).types.find(t => t.name === breed), pos: [0, 0, 0], yaw: 0, walked: 0, moving: false, spot: null } : null,
-      };
+      const v = this.seaSomeone(home, i);
       if (this.appear(v)) home.people.push(v);
     }
   }
@@ -528,6 +604,7 @@ export class Villagers {
       const { town } = home;
       if (Math.max(Math.abs(player.pos[0] - town.x), Math.abs(player.pos[2] - town.z)) > town.half + NEARBY || !this.world.loaded(town.x, town.z)) continue;
       if (!home.people) this.settle(home);
+      if (town.camp && (home.age -= dt) <= 0) this.survey(home);
       for (const v of home.people) {
         this.list.push(v);
         v.clock += dt;

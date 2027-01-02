@@ -2167,6 +2167,14 @@ const overlapsYou = ([x, y, z]) => player.pos[0] + player.half > x && player.pos
 // ---------- Spawn eggs ----------
 function hatch({ species, type, enemy }, cell) {
   const spot = [cell[0] + 0.5, cell[1] + 0.01, cell[2] + 0.5];
+  if (type.folk) {
+    if (cabin) return say("There's no room for a villager in here. Try it outside.");
+    const v = villagers.hatch(type.folk, cell);
+    if (!v) return say(type.folk === "mer" ? "Merfolk need water: put the egg by the sea." : "There's not enough room here, or there are too many villagers already.");
+    effects.puff([v.pos[0], v.pos[1] + 0.9, v.pos[2]], type.main, 18, 2.2, 0.13, 0.8);
+    save();
+    return say(`${v.name} moved in! ${v.pet ? `And so did ${v.pet.name} the ${v.pet.type.name.toLowerCase()}. ` : ""}Press T to say hi.`);
+  }
   if (enemy === DOOMZOLT) return !army.boss ? callBoss() : army.boss.rise > 0 || say("Doomzolt is already here!"); // he comes up out of the ground in front of you
   if (enemy !== undefined) {
     if (army.enemies.length >= 40) return say("That's plenty of enemies for now!");
@@ -2199,6 +2207,10 @@ const blockIcon = b => (b.tiles && !b.stuffed && !b.shape ? tileImage(sheet, b.t
 for (const [key, w] of Object.entries({ ...WEAPONS, ...BUCKETS })) ICONS[key] = partsImage(w.parts, w.gun);
 // Spawn eggs: "egg:Fox/Red fox" -> { species, type }, or { type, enemy } for enemies
 const ENEMIES = { name: "Enemies", homes: "", types: FOES.map((name, enemy) => ({ name, enemy, main: [0x4c3f8f, 0x2c2f3d, 0x7d6b96, 0xa8d8f4, 0x5a1a10, 0x3a6034, 0xe8e4d4, 0x2450a0, 0xd0963c, 0x4a5260, 0x7088b8, 0x3a4656, 0x7a2a5a, 0x58a8f0, 0xe8a030, 0x2e2440, 0xb8321e, 0x5a6074, 0xf4f2ea, 0x3a1f6e, 0x7c8086, 0x58c83a, 0xb8c4d0, 0xf08020, 0xf8c020, 0x4a3a6a, 0x2c4a5a, 0x24362a, 0xd8261e, 0x2a5a3a, 0x6a2a7a, 0x23262e, 0x4a9a28, 0x7ac0e4, 0x3c4256, 0x7a34b0, 0x5a1ea8, 0xb8481c][enemy], second: [0xffe23a, 0x34d8ff, 0xffd23e, 0x30e0ff, 0xffa020, 0xff50c0, 0xa82a2a, 0xf8f040, 0xa030d0, 0xff3040, 0x80f0ff, 0xff3020, 0xffb030, 0xff80d8, 0xff4020, 0xffe030, 0xffb838, 0xffe94a, 0x1c1c22, 0xff4ad0, 0xffa030, 0xf8d030, 0xfff06a, 0x4a8a2c, 0x24202a, 0xffe23a, 0xe8b030, 0xff3a1a, 0x141012, 0x9aff30, 0xd8a030, 0x9cf02a, 0xb8ff40, 0xf0fbff, 0xf8d820, 0xff60f0, 0xe070ff, 0xf6ead2][enemy] })) };
+// And eggs for people
+const FOLK = { name: "Villagers", homes: "", types: [["Villager", "villager", 0x3a78c8, 0xe0b088], ["Villager with a pet", "owner", 0x48a858, 0xe0b088], ["Village kid", "kid", 0xf0b820, 0xe8584a], ["Merfolk", "mer", 0x1fa8a0, 0xf0a0c0]].map(([name, folk, main, second]) => ({ name, folk, main, second })) };
+const FOLK_LOOKS = { villager: { shirt: 0x3a78c8, trousers: 0x3a3f4a, skin: 0xe0b088, hair: 0x4a2c18 }, owner: { shirt: 0x48a858, trousers: 0x6a4a34, skin: 0x8a5a3c, hair: 0x1a1210, long: true }, kid: { shirt: 0xf0b820, trousers: 0x2a4a8a, skin: 0xe8c098, hair: 0xb8602c }, mer: { tail: 0x1fa8a0, fin: 0x7fe0c8, shirt: 0xe0508a, skin: 0xe0b088, hair: 0xe0452a, long: true, crown: true } };
+const folkModel = folk => (folk === "mer" ? merModel : villagerModel)(FOLK_LOOKS[folk]);
 // "egg:new/123" is the egg of made-up species 123. Those are worked out from the number.
 class Eggs extends Map {
   get(key) {
@@ -2213,7 +2225,7 @@ class Eggs extends Map {
     return number >= 1 && number <= MADE_UP ? number : 0;
   }
 }
-const EGGS = new Eggs([ENEMIES, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: type.enemy === DOOMZOLT ? "Doomzolt spawn egg (final boss)" : `${type.name} spawn egg` }])));
+const EGGS = new Eggs([ENEMIES, FOLK, ...SPECIES].flatMap(species => species.types.map(type => [`egg:${species.name}/${type.name}`, { species, type, enemy: type.enemy, name: type.enemy === DOOMZOLT ? "Doomzolt spawn egg (final boss)" : `${type.name} spawn egg` }])));
 const thing = key => BLOCKS[key] ?? WEAPONS[key] ?? EGGS.get(key) ?? RIDES[key] ?? BUCKETS[key];
 const icon = key => (ICONS[key] ??= BLOCKS[key] ? blockIcon(BLOCKS[key]) : EGGS.has(key) ? eggImage(EGGS.get(key).type.main, EGGS.get(key).type.second, EGGS.get(key).type.enemy === DOOMZOLT) : RIDES[key] ? portrait(RIDES[key]) : undefined);
 const owned = key => (EGGS.has(key) ? 1 : RIDES[key] ? ridesOf(key).length : survival.count(key)); // eggs never run out
@@ -2415,8 +2427,8 @@ const portraits = new Map(); // type -> picture
 function portrait(type) {
   if (portraits.has(type)) return portraits.get(type);
   studio ??= { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100), target: new THREE.WebGLRenderTarget(THUMB, THUMB, { samples: 4 }) };
-  const animal = type.enemy === undefined && !type.kind; // or an enemy, or a vehicle
-  const model = type.kind ? vehicleModel(type.kind) : animal ? animalModel(type) : enemyModel(type.enemy), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
+  const animal = type.enemy === undefined && !type.kind && !type.folk; // or an enemy, or a vehicle
+  const model = type.folk ? folkModel(type.folk) : type.kind ? vehicleModel(type.kind) : animal ? animalModel(type) : enemyModel(type.enemy), box = new THREE.Box3(), pixels = new Uint8Array(THUMB * THUMB * 4);
   if (animal) moveLimbs(model, 0.6, true, type.plan === "bug", type.size);
   else tint(model, 1, false);
   model.updateMatrixWorld(true);
@@ -2449,11 +2461,12 @@ const byName = [...SPECIES].sort((a, b) => a.name.localeCompare(b.name));
 $("species").append(...byName.map(s => new Option(`${s.name} (${s.types.length})`, s.name)));
 $("species").prepend(new Option(`Invasive species (${INVASIVE.length})`, "All invasive"));
 $("species").prepend(new Option(`Made-up species (${MADE_UP.toLocaleString("en")})`, "Made-up"));
+$("species").prepend(new Option(`Villagers (${FOLK.types.length})`, "Villagers"));
 $("species").prepend(new Option(`Enemies (${FOES.length})`, "Enemies"));
 $("animal-count").textContent = `${TYPE_COUNT.toLocaleString("en")} types of animal live in this world, and so do ${MADE_UP.toLocaleString("en")} made-up species. Search for any number up to that to see one.`;
 function drawGuide() {
   const find = $("animal-find").value.trim().toLowerCase();
-  const kinds = [ENEMIES, ...SPECIES], digits = find.replace(/[#,\s]/g, ""), number = /^\d+$/.test(digits) ? Number(digits) : 0;
+  const kinds = [ENEMIES, FOLK, ...SPECIES], digits = find.replace(/[#,\s]/g, ""), number = /^\d+$/.test(digits) ? Number(digits) : 0;
   const numbers = number ? Array.from({ length: 20 }, (_, i) => number + i).filter(n => n <= MADE_UP) : !find && $("species").value === "Made-up" ? Array.from({ length: 19 }, anyNumber) : null;
   const shown = numbers ? numbers.map(madeUp).map(a => [a.species, a.type])
     : find && "invasive species".startsWith(find) && find.length > 4 || !find && $("species").value === "All invasive" ? INVASIVE
@@ -2467,7 +2480,7 @@ function drawGuide() {
     button.className = "pick big";
     button.append(img, name);
     button.addEventListener("click", () => {
-      if (species === ENEMIES || $("get-egg").checked) {
+      if (species === ENEMIES || species === FOLK || $("get-egg").checked) {
         setSlot(selected, type.number ? `egg:new/${type.number}` : `egg:${species.name}/${type.name}`);
         select(selected);
         saveBar();
@@ -2727,6 +2740,7 @@ function drawVillagers(light) {
     }
     const t = v.clock, pose = v.mad && !v.swims ? "box" : v.act ? v.act.pose : "walk", sits = v.act && (v.goal.seat || v.act.floor) && SITTING.includes(pose) || pose === "kneel" || pose === "brush";
     model.position.set(...v.pos);
+    model.scale.setScalar(v.kid ? 0.68 : 1);
     model.rotation.set(0, v.yaw, 0);
     head.rotation.set(0, 0, 0);
     if (v.swims) { drawSwimmer(v, model, pose); tint(model, bright, v.flash > 0); }
@@ -2889,6 +2903,7 @@ function saveNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
   if (over) return;
+  world.camps = villagers?.camps() ?? [];
   const ok = world.save([...player.pos, player.yaw, player.pitch], survival?.toJSON(), packVehicles(vehicles));
   if (!ok) $("note").textContent = "This browser isn't letting jcraft save, so your world will be lost when you close the page. If you have lots of worlds, there may be no room left.";
   if (current) updateWorld(current.key, { day: survival?.day, lives: mode === "deathcore" ? survival.lives : undefined, won: survival?.won, ...(playing || !$("menu").hidden ? { played: Date.now() } : {}) });
