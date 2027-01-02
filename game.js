@@ -16,9 +16,9 @@ import { buildCourt, removeCourt } from "./fields.js";
 import { HAIRDOS } from "./hairdos.js";
 import { listWorlds, addWorld, updateWorld, removeWorld, whenPlayed } from "./worlds.js";
 import { blocked, moveAxis } from "./physics.js";
-import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, PAD as LAUNCH_PAD } from "./story.js";
+import { CHAPTERS, BLUEPRINTS, FURNACE, ANVIL, FORGE, GENERATOR, BENCH, REFINERY, PAD as LAUNCH_PAD } from "./story.js";
 import { Survival, Practice, GROUPS, FOES, DOOMZOLT, RECIPES, TRADES, ITEMS, FULL, HITS, LIVES } from "./survival.js";
-import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown } from "./vehicles.js";
+import { KINDS, loadVehicles, packVehicles, stepVehicle, damageVehicle, replaceVehicle, STRONG, parkVehicles, armRegion, wayOut, inWater, roomIn, vehicleAt, putDown, carriedVehicle } from "./vehicles.js";
 import { Music } from "./music.js";
 import { Animals, SPECIES, TYPE_COUNT, INVASIVE, MADE_UP, madeUp, anyNumber } from "./animals.js";
 import { animalModel, animalMaterial, moveLimbs, seatOf } from "./creatures.js";
@@ -1125,9 +1125,10 @@ function useMore(block) {
     else survival.story.event("antenna");
     return true;
   }
-  if (survival?.story && [FURNACE, ANVIL, FORGE, GENERATOR, BENCH].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
+  if (survival?.story && [FURNACE, ANVIL, FORGE, GENERATOR, BENCH, REFINERY].includes(block)) { crafting = survival.recipes; leaveTo("craft"); return true; }
   if (b.does === "rocket-ship") { sound("beep", player.pos); say("The Moon rocket! It isn't ready to fly yet."); return true; }
-  if (survival?.story && block === LAUNCH_PAD) { survival.story.pad(); return true; }
+  if (survival?.story && block === LAUNCH_PAD) { survival.story.pad(cell); return true; }
+  if (survival?.story && b.does === "rocket-ship") { survival.story.launch(); return true; }
   if (b.does === "machine") { sound("beep", player.pos); say("Bzzz. It only works in Story mode."); return true; }
   if (b.does === "deepdrill") { if (survival?.story) survival.story.deepDrill(cell); else say("BRRRR! In Story mode, it drills through the bedrock."); return true; }
   if (b.does === "forge") { sound("fire", player.pos); say("Whoosh! It's hot enough to make steel, in Story mode."); return true; }
@@ -3023,7 +3024,7 @@ function loadWorld(entry) {
   buildWaiting(300);
   person = null;
   for (let i = 0; i < 80; i++) animals.arrive(player);
-  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, radio, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
+  survival = mode !== "creative" ? new Survival(world, player, { changeBlock, say, hurt, die, shield, got, radio, ride: kind => { vehicles.push(carriedVehicle(kind, player.pos)); }, riding: () => !!riding(), win: winGame, ...foeHooks }, guards) : null;
   army = survival ?? new Practice(world, player, { changeBlock, say, hurt, die, got, ...foeHooks }, guards);
   document.body.classList.toggle("survival", !!survival);
   document.body.classList.toggle("story", !!survival?.story);

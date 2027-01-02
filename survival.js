@@ -172,7 +172,7 @@ export class Survival {
     this.health = number(s.health, HITS, HITS) || HITS;
     this.food = number(s.food, FULL, FULL);
     this.lives = world.mode === "deathcore" ? number(s.lives, LIVES, LIVES) || LIVES : Infinity;
-    this.tools = { pick: number(s.tools?.pick, 0, 5), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1) };
+    this.tools = { pick: number(s.tools?.pick, 0, 5), sword: number(s.tools?.sword, 0, 4), armor: number(s.tools?.armor, 0, 1), suit: number(s.tools?.suit, 0, 1), helmet: number(s.tools?.helmet, 0, 1), space: number(s.tools?.space, 0, 1) }; // the last two are only in Story
     this.items = {};
     for (const [key, count] of Object.entries(s.items ?? {})) this.items[key] = number(count, 0);
     this.beaten = number(s.beaten, 0); // enemies already dealt with tonight, so reloading can't skip or repeat them
@@ -222,6 +222,7 @@ export class Survival {
     if (!this.canCraft(recipe)) return;
     for (const [key, n] of Object.entries(recipe.cost)) this.items[key] -= n;
     if (recipe.tool) this.tools[recipe.tool[0]] = recipe.tool[1];
+    else if (recipe.ride) { this.hooks.ride?.(recipe.ride); this.story?.gain(`ride:${recipe.ride}`, 1); } // a vehicle, in Story
     else this.give(...recipe.gives);
   }
 
@@ -283,7 +284,7 @@ export class Survival {
       this.give(FOODS_FROM + FOODS.indexOf(pick), 1);
       this.hooks.say(`Something fell out of the leaves: ${pick.name.toLowerCase()}. Yum!`);
     }
-    (target.edit ?? this.hooks.changeBlock)(target.cell, 0);
+    (target.edit ?? this.hooks.changeBlock)(target.cell, this.story?.leaves(target.block) ?? 0);
     this.hooks.got?.(target.block);
   }
 
@@ -327,7 +328,7 @@ export class Survival {
     this.health = HITS;
     this.food = FULL;
     this.air = BREATH;
-    for (const key in this.items) this.items[key] = Math.floor(this.items[key] * KEEP);
+    for (const key in this.items) if (!this.story?.keeps(key)) this.items[key] = Math.floor(this.items[key] * KEEP);
     this.hungerClock = this.healClock = 0;
   }
 
@@ -478,7 +479,7 @@ export class Survival {
       if (this.health <= 0) return;
     }
     if (!underwater) this.air = Math.min(BREATH, this.air + dt * 8);
-    else if ((this.air = Math.max(0, this.air - dt)) === 0 && (this.drownClock += dt) >= 1) {
+    else if ((this.air = Math.max(0, this.air - dt * (this.tools.helmet ? 0.25 : 1))) === 0 && (this.drownClock += dt) >= 1) {
       this.drownClock = 0;
       this.damage(2, "You ran out of air.");
       if (this.health <= 0) return;

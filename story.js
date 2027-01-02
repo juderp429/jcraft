@@ -1,24 +1,29 @@
 // Story mode: the radio, the chapters and the blueprints. The rules it changes are in survival.js, and game.js draws it.
 // Saved with the rest of your Survival things, as `story`.
 
-import { named, GLASS, DUST, WATER } from "./blocks.js";
+import { BLOCKS, named, GLASS, DUST, WATER } from "./blocks.js";
 
 export const WORKBENCH = named("Workbench"), FURNACE = named("Furnace"), ANTENNA = named("Antenna"), ANVIL = named("Anvil"), FORGE = named("Forge"), PAD = named("Launch pad");
-export const GENERATOR = named("Generator"), BENCH = named("Circuit bench"), DEEP = named("Deep drill");
+export const GENERATOR = named("Generator"), BENCH = named("Circuit bench"), DEEP = named("Deep drill"), REFINERY = named("Fuel refinery"), ROCKET = named("Moon rocket");
+const CLAM = named("Pearl clam"), SAND = 4;
 const COPPER_ORE = named("Copper ore"), COPPER = named("Copper bar"), BRICKS = 8;
 const SILVER_ORE = named("Silver ore"), SILVER = named("Silver bar"), GOLD_ORE = named("Gold ore"), GOLD = named("Gold bar"), DIAMOND_ORE = named("Diamond ore"), DIAMOND = named("Diamond");
-const BARON = 31, WORM = 17; // numbers from FOE_KINDS in survival.js
+const BARON = 31, WORM = 17, KRAKEN = 12, TICK = 30, PANDA = 18, DRAKE = 26; // numbers from FOE_KINDS in survival.js
 const WOOD = 5, PLANKS = 7, STONE = 3;
 const CONTROL = "Mission Control", DOOMZOLT = "DOOMZOLT";
 const NEAR = 6; // how close a machine has to be, in blocks
 
 // Things you carry that aren't blocks.
 export const STORY_ITEMS = { ironore: "iron ore", copperore: "copper ore", steel: "steel", plate: "steel plates", wire: "copper wire",
-  battery: "batteries", silverore: "silver ore", circuit: "circuit boards", tracker: "Bolt Tracker", core: "Power Core", goldore: "gold ore", motor: "drill motors", crystal: "deep crystals" };
+  battery: "batteries", silverore: "silver ore", circuit: "circuit boards", tracker: "Bolt Tracker", core: "Power Core", goldore: "gold ore", motor: "drill motors", crystal: "deep crystals",
+  pearl: "pearls", greatpearl: "Great Pearl", pearlglass: "pearl glass", shield: "Heat shield", vtracker: "Villain Tracker", computer: "Flight Computer", nose: "Golden Nose Cone", engine: "Dragonfire Engine", fuel: "rocket fuel", tank: "Fuel Tank" };
 // Rocket parts: you carry them to the Launch pad and press T.
-const PARTS = { core: "Power Core" };
+const PARTS = { core: "Power Core", shield: "Heat shield", computer: "Flight Computer", nose: "Golden Nose Cone", engine: "Dragonfire Engine", tank: "Fuel Tank" };
+const ALL_PARTS = Object.keys(PARTS).length;
+// You never lose these when you die.
+const PRECIOUS = new Set([...Object.keys(PARTS), "greatpearl", "tracker", "vtracker", "motor"]);
 // What a block gives in Story, when that isn't what Survival gives.
-export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1], [SILVER_ORE]: ["silverore", 1], [GOLD_ORE]: ["goldore", 1] };
+export const STORY_GIVES = { 11: ["ironore", 3], [COPPER_ORE]: ["copperore", 1], [SILVER_ORE]: ["silverore", 1], [GOLD_ORE]: ["goldore", 1], [CLAM]: ["pearl", 1] };
 // The pickaxe these need in Story: 4 is steel, and 5 is the Power drill.
 const STORY_PICKS = { [GOLD_ORE]: 4, [DIAMOND_ORE]: 5 };
 
@@ -52,11 +57,23 @@ export const BLUEPRINTS = [
   { name: "Drill motor", use: "Spins very, very fast", cost: { circuit: 2, battery: 2, wire: 8, plate: 2 }, gives: ["motor", 1], at: BENCH, from: [3, 3] },
   { name: "Power drill", use: "Mines diamonds, and digs fastest of all", cost: { motor: 1, steel: 6, [GOLD]: 2 }, tool: ["pick", 5], at: ANVIL, from: [3, 4] },
   { name: "Deep drill", use: "Drills right through the bedrock. Put it down at the very bottom of the world", cost: { motor: 1, plate: 6, [DIAMOND]: 2, battery: 2 }, gives: [DEEP, 1], hold: DEEP, at: ANVIL, from: [3, 6] },
+  // Chapter 5
+  { name: "Diving helmet", use: "Your air lasts four times as long under water", cost: { [GLASS]: 2, [COPPER]: 2, battery: 1 }, tool: ["helmet", 1], at: ANVIL, from: [4, 1] },
+  { name: "Submarine", use: "Dives deep. Put it in the water with S, then press F. It runs on coal", cost: { plate: 8, [GLASS]: 6, motor: 1, battery: 4, circuit: 2 }, ride: "submarine", hold: "ride:submarine", at: ANVIL, from: [4, 2] },
+  { name: "Pearl glass", use: "Glass that no heat can crack", cost: { pearl: 1, [GLASS]: 2, coal: 2 }, gives: ["pearlglass", 1], at: FORGE, from: [4, 5] },
+  { name: "Heat shield", use: "A rocket part. Carry it to the Launch pad", cost: { pearlglass: 4, plate: 4, greatpearl: 1 }, gives: ["shield", 1], at: ANVIL, from: [4, 6] },
+  // Chapter 6
+  { name: "Villain Tracker", use: "Points the way to any villain", cost: { tracker: 1, [GOLD]: 2, circuit: 2 }, gives: ["vtracker", 1], at: BENCH, from: [5, 0] },
+  { name: "Fuel refinery", use: "Turns deep crystals into rocket fuel. Put it down with S", cost: { plate: 4, [GOLD]: 2, circuit: 2, [GLASS]: 4 }, gives: [REFINERY, 1], hold: REFINERY, at: ANVIL, from: [5, 8] },
+  { name: "2 rocket fuel", use: "Careful. It's very, very burny", cost: { crystal: 1, coal: 3 }, gives: ["fuel", 2], at: REFINERY, from: [5, 9] },
+  { name: "Fuel Tank", use: "A rocket part. Carry it to the Launch pad", cost: { plate: 6, fuel: 10, wire: 8 }, gives: ["tank", 1], at: ANVIL, from: [5, 10] },
+  // Chapter 7
+  { name: "Spacesuit", use: "There's no air on the Moon. You can't fly without it", cost: { pearlglass: 2, wire: 12, battery: 4, [GOLD]: 2, plate: 2 }, tool: ["space", 1], at: BENCH, from: [6, 0] },
 ].map(r => ({ ...r, group: "Mission" }));
-const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge", [GENERATOR]: "Generator", [BENCH]: "Circuit bench" };
-const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD, GENERATOR, BENCH, DEEP]); // enemies can't break these in Story
+const MACHINE_NAMES = { [WORKBENCH]: "Workbench", [FURNACE]: "Furnace", [ANVIL]: "Anvil", [FORGE]: "Forge", [GENERATOR]: "Generator", [BENCH]: "Circuit bench", [REFINERY]: "Fuel refinery" };
+const MACHINES = new Set([WORKBENCH, FURNACE, ANTENNA, ANVIL, FORGE, PAD, GENERATOR, BENCH, DEEP, REFINERY, ROCKET]); // enemies can't break these in Story
 // Survival recipes that Story leaves out: it has its own, or they don't belong.
-const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar", "6 × Redstone", "Generator", "Circuit bench", "Deep drill", "Silver bar", "Gold bar"]);
+const LEFT_OUT = new Set(["Workbench", "Furnace", "Boss bell", "4 glass", "Antenna", "4 bricks", "Anvil", "Forge", "Launch pad", "Moon rocket", "Copper bar", "6 × Redstone", "Generator", "Circuit bench", "Deep drill", "Silver bar", "Gold bar", "Fuel refinery", "Pearl clam"]);
 
 // A step is done when have(story) reaches need, or when its event happens. tip: how to do it. says: what the radio says when it starts.
 export const CHAPTERS = [
@@ -161,9 +178,70 @@ export const CHAPTERS = [
     ],
     ends: [[CONTROL, "Another attack beaten! Gold, diamonds and deep crystals: we have nearly all we need from under the ground."], [CONTROL, "But a rocket gets very, VERY hot. Its windows need pearl glass, and pearls are at the bottom of the sea."], [CONTROL, "I hope you like submarines."]],
   },
-  { title: "Under the Sea", about: "Build a submarine and find the pearls." },
-  { title: "Time and Fuel", about: "Professor Tick-Tock, the Panda King and the Pentadrake each guard a rocket part." },
-  { title: "Liftoff", about: "A spacesuit, a rocket, and a countdown." },
+  {
+    title: "Under the Sea", about: "Build a submarine and find the pearls.",
+    steps: [
+      { text: "Melt 12 glass in the Furnace", tip: "Glass is made from sand. Look for a beach. Each 4 glass takes 4 sand and 1 coal", have: s => s.total(GLASS), need: 12,
+        says: [[CONTROL, "A submarine needs windows, and windows need glass. Glass is melted sand, so find a beach!"]] },
+      { text: "Craft a Diving helmet", tip: "2 glass, 2 copper bars and 1 battery, at the Anvil", have: s => s.tools.helmet, need: 1,
+        says: [[CONTROL, "You'll have to swim a bit down there. New blueprint: the Diving helmet. Your air lasts four times as long."]] },
+      { text: "Build the Submarine", tip: "8 steel plates, 6 glass, 1 drill motor, 4 batteries and 2 circuit boards, at the Anvil", have: s => s.total("ride:submarine"), need: 1,
+        says: [[CONTROL, "Now the big one. New blueprint: your very own Submarine! It needs a drill motor to turn the propeller."]] },
+      { text: "Find 5 pearls on the sea floor", tip: "Put the Submarine in deep water with S and press F. Space goes up and Shift goes down. Pink clams hold the pearls: get out and mine them", point: "clam", have: s => s.total("pearl"), need: 5,
+        says: [[CONTROL, "She floats! Take her out to deep water, where the underwater cities are. Look for pink clams on the sea floor."], [CONTROL, "The arrow points to the sea, and then to the nearest clam. Sea monsters live down there, so don't stay out long."]] },
+      { text: "Beat the Ink Kraken and take the Great Pearl", tip: "It squirts ink that slows you, then swims in to grab you. Keep moving, and hit it when it comes close", hunt: "kraken", have: s => s.total("greatpearl"), need: 1,
+        says: [[CONTROL, "Five pearls! But my scanner shows one GIANT pearl close by, and something with a lot of arms is holding it."], [CONTROL, "It's the Ink Kraken! Stay in deep water and it will come for you."]] },
+      { text: "Make 4 pearl glass in the Forge", tip: "Each takes 1 pearl, 2 glass and 2 coal", have: s => s.total("pearlglass"), need: 4,
+        says: [[CONTROL, "The Great Pearl! It's as big as your head. Go home and melt your small pearls into pearl glass."]] },
+      { text: "Craft the Heat shield and put it in the Launch pad", tip: "4 pearl glass, 4 steel plates and the Great Pearl, at the Anvil. Then press T on the Launch pad", have: s => (s.parts.includes("shield") ? 1 : 0), need: 1,
+        says: [[CONTROL, "Pearl glass can take any heat. New blueprint: the Heat shield! Build it and put it in the Launch pad."]] },
+      { text: "Survive the next attack", tip: "Look away from a Hypno Cobra, and step away from a Thorn Witch's thorns", have: s => s.raids - s.raidsAt, need: 1,
+        says: [[CONTROL, "Two rocket parts in! Doomzolt is sending something nasty tonight, or very soon. Be ready."]] },
+    ],
+    ends: [[CONTROL, "Still standing! Four parts to go: the Flight Computer, the Nose Cone, the Engine and the Fuel Tank."], [CONTROL, "I built three of them already. And three villains stole them. Doomzolt pays well, it seems."], [CONTROL, "Professor Tick-Tock, the Panda King and the Pentadrake. Let's go and get our rocket back."]],
+  },
+  {
+    title: "Time and Fuel", about: "Professor Tick-Tock, the Panda King and the Pentadrake each guard a rocket part.",
+    steps: [
+      { text: "Craft the Villain Tracker", tip: "Your Bolt Tracker, 2 gold bars and 2 circuit boards, at the Circuit bench", have: s => s.total("vtracker"), need: 1,
+        says: [[CONTROL, "Your Bolt Tracker only finds Baron Bolt. With gold and new circuits, it can find ANY villain. New blueprint!"]] },
+      { text: "Follow the tracker to Professor Tick-Tock", tip: "Walk the way the arrow points. A vehicle gets you there faster", hunt: "tick", have: s => s.found, need: 1,
+        says: [[CONTROL, "First, Professor Tick-Tock. He has the Flight Computer. Follow the arrow!"]] },
+      { text: "Beat Professor Tick-Tock and take the Flight Computer", tip: "He slows time with his watch and throws gears. When he's losing he turns back time, once. Don't give up", hunt: "tick", have: s => s.total("computer"), need: 1,
+        says: [[CONTROL, "There he is! He'll slow you down with his pocket watch. And when he's nearly beaten, he turns back time. Beat him twice!"]] },
+      { text: "Follow the tracker to the Panda King", tip: "Walk the way the arrow points", hunt: "panda", have: s => s.found, need: 1,
+        says: [[CONTROL, "The Flight Computer! Next is the Panda King. He's wearing our Golden Nose Cone as a hat. I'm not joking."]] },
+      { text: "Beat the Panda King and take the Golden Nose Cone", tip: "He throws bamboo and calls Red Panda Warriors. They run off when the king is beaten, so go for him", hunt: "panda", have: s => s.total("nose"), need: 1,
+        says: [[CONTROL, "He's big and he hits hard. Don't waste time on his Red Panda Warriors: beat the king and they all run away."]] },
+      { text: "Follow the tracker to the Pentadrake", tip: "Walk the way the arrow points. Eat well first: this is the hardest fight yet", hunt: "drake", have: s => s.found, need: 1,
+        says: [[CONTROL, "One more: the Pentadrake. Five heads, and it sleeps on top of our Engine. Bring your best armor and lots of food."]] },
+      { text: "Beat the Pentadrake and take the Dragonfire Engine", tip: "Each head breathes something different. Keep moving sideways, and hit it between breaths", hunt: "drake", have: s => s.total("engine"), need: 1,
+        says: [[CONTROL, "Five heads: poison, ice, fire, lightning and venom. Never stand still!"]] },
+      { text: "Put the three parts in the Launch pad", tip: "Go home and press T on the Launch pad", have: s => ["computer", "nose", "engine"].filter(p => s.parts.includes(p)).length, need: 3,
+        says: [[CONTROL, "YOU DID IT! All three! Take them home and put them in the Launch pad."]] },
+      { text: "Craft a Fuel refinery and put it down", tip: "4 steel plates, 2 gold bars, 2 circuit boards and 4 glass, at the Anvil", have: s => s.near(REFINERY), need: 1,
+        says: [[CONTROL, "Five parts! Only the Fuel Tank is left, and I never got to build that one. So you will. New blueprint: the Fuel refinery."]] },
+      { text: "Make 10 rocket fuel", tip: "Each 2 fuel takes 1 deep crystal and 3 coal. Your Deep drill can bring up more crystals", have: s => s.total("fuel"), need: 10,
+        says: [[CONTROL, "Now turn your deep crystals into rocket fuel. If you run out, the Deep drill can bring up more."]] },
+      { text: "Craft the Fuel Tank and put it in the Launch pad", tip: "6 steel plates, 10 rocket fuel and 8 copper wire, at the Anvil. Then press T on the Launch pad", have: s => (s.parts.includes("tank") ? 1 : 0), need: 1,
+        says: [[CONTROL, "That's enough fuel to reach the Moon and come back. New blueprint: the Fuel Tank. It's the last part!"]] },
+      { text: "Survive the next attack", tip: "Dragons! Hide under a roof when they breathe, and hit them when they dive", have: s => s.raids - s.raidsAt, need: 1,
+        says: [[CONTROL, "All six parts are in. Doomzolt knows. He's sending his dragons. Hold on for one more night!"]] },
+    ],
+    ends: [[CONTROL, "The dragons have gone, and the pad is safe. There's nothing left to find, and nothing left to steal."], [CONTROL, "It's time to build a rocket."]],
+  },
+  {
+    title: "Liftoff", about: "A spacesuit, a rocket, and a countdown.",
+    steps: [
+      { text: "Craft a Spacesuit", tip: "2 pearl glass, 12 copper wire, 4 batteries, 2 gold bars and 2 steel plates, at the Circuit bench", have: s => s.tools.space, need: 1,
+        says: [[CONTROL, "There's no air on the Moon, so first, a Spacesuit. New blueprint! It needs pearl glass for the helmet."]] },
+      { text: "Press T on the Launch pad to build the rocket", tip: "All six parts must be in. Keep the space above the pad clear", have: s => s.built, need: 1,
+        says: [[CONTROL, "You look like a real astronaut! Now go to the Launch pad and press T. Stand back a bit. It's big."]] },
+      { text: "Get ready, then press T on the rocket", tip: "Take food, your best sword and armor, batteries and building blocks. You can fly home again later", event: "launch",
+        says: [[CONTROL, "LOOK AT HER! That's your rocket. You built every piece."], [CONTROL, "Pack food, weapons and blocks. When you're ready, press T on the rocket. Next stop: the Moon."]] },
+    ],
+    ends: [[CONTROL, "We have liftoff! You're on your way to the Moon!"]],
+  },
   { title: "The Moon", about: "Big floaty jumps, a Moon base, and strange new rocks." },
   { title: "The Dark Facility", about: "Bridges, puzzles and a guard behind every door." },
   { title: "Doomzolt", about: "Stop the Sun Blocker." },
@@ -178,9 +256,17 @@ const BROADCAST = [
 ];
 // Who comes in an attack, by chapter: the kinds of enemy (numbers from FOE_KINDS in survival.js), how many, and how strong.
 const RAIDS = [{ kinds: [2, 2, 2, 0], size: 4, level: 1 }, { kinds: [2, 2, 0, 0, 1, 6], size: 6, level: 1.6 },
-  { kinds: [2, 0, 0, 1, 1, 6, 9, 3], size: 8, level: 2.2 }, { kinds: [0, 1, 1, 6, 9, 3, 10, 20, 22], size: 9, level: 2.8 }];
+  { kinds: [2, 0, 0, 1, 1, 6, 9, 3], size: 8, level: 2.2 }, { kinds: [0, 1, 1, 6, 9, 3, 10, 20, 22], size: 9, level: 2.8 },
+  { kinds: [1, 6, 9, 3, 10, 20, 22, 5, 19, 28], size: 10, level: 3.4 }, { kinds: [16, 32, 33, 34, 35, 15, 20, 10, 5, 19, 1], size: 11, level: 4 }, { kinds: [16, 32, 33, 34, 35, 15, 20, 10, 5, 19, 1, 23], size: 12, level: 4.4 }];
 // Villains you track down. kind: its number in FOE_KINDS. far: how far away it hides. loot: what it drops.
-const HUNTS = { baron: { kind: BARON, name: "Baron Bolt", health: 90, far: 150, loot: ["core"], helpers: [0, 0] } };
+// swims: it lives in deep water, and comes to you there.
+const HUNTS = {
+  baron: { kind: BARON, name: "Baron Bolt", health: 90, far: 150, loot: ["core"], helpers: [0, 0] },
+  kraken: { kind: KRAKEN, name: "The Ink Kraken", health: 80, far: 0, loot: ["greatpearl"], helpers: [], swims: true },
+  tick: { kind: TICK, name: "Professor Tick-Tock", health: 120, far: 180, loot: ["computer"], helpers: [] },
+  panda: { kind: PANDA, name: "The Panda King", health: 150, far: 200, loot: ["nose"], helpers: [] },
+  drake: { kind: DRAKE, name: "The Pentadrake", health: 220, far: 230, loot: ["engine"], helpers: [] },
+};
 const ARROWS = ["↑", "↖", "←", "↙", "↓", "↘", "→", "↗"];
 
 const number = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
@@ -200,6 +286,9 @@ export class Story {
     this.target = Array.isArray(saved?.target) && saved.target.every(Number.isFinite) ? saved.target.slice(0, 2) : null; // [x, z] of the villain you're tracking
     this.found = number(saved?.found); // 1 once you've reached it
     this.drilled = number(saved?.drilled); // how many times the Deep drill has run
+    this.built = number(saved?.built); // 1 once the rocket stands on the pad
+    this.clams = Array.isArray(saved?.clams) ? saved.clams.filter(c => Array.isArray(c) && c.length === 3 && c.every(Number.isInteger)) : []; // where pearl clams have been put
+    this.clamClock = 0;
     this.foe = null; // the villain, while it's here
     this.drilling = 0; // seconds until the Deep drill is done
     this.queue = []; // radio lines waiting to be said
@@ -209,7 +298,7 @@ export class Story {
     if (!saved) this.say(this.now?.says);
     else if (this.now) this.queue.push([CONTROL, `Kssht... Welcome back! Next: ${this.now.text.toLowerCase()}.`, true]);
   }
-  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled }; }
+  toJSON() { const { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams } = this; return { chapter, step, raids, raidsAt, totals, log, parts, target, found, drilled, built, clams }; }
 
   get now() { return CHAPTERS[this.chapter].steps?.[this.step]; } // undefined when there's no more story yet
   get tools() { return this.s.tools; }
@@ -218,12 +307,56 @@ export class Story {
   near(block) { return this.nearby.has(block) ? 1 : 0; }
   safe(block) { return MACHINES.has(block); }
   pick(block) { return STORY_PICKS[block]; }
+  keeps(key) { return PRECIOUS.has(key); }
+  leaves(block) { return block === CLAM ? WATER : undefined; } // what's there once it's mined
+  // The nearest pearl clam, or else the nearest city under the sea: [x, z].
+  nearestClam() {
+    const { world, player } = this.s, [px, , pz] = player.pos, far = p => Math.hypot(p[0] - px, p[1] - pz);
+    const clams = this.clams.map(([x, , z]) => [x + 0.5, z + 0.5]), cities = (world.settlements ?? []).filter(c => c.biome === "ocean").map(c => [c.x, c.z]);
+    return [...(clams.length ? clams : cities)].sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+  // Pearl clams appear on the floor of deep water near you, a few at a time.
+  putClams() {
+    const { world, player, hooks } = this.s, [px, , pz] = player.pos;
+    this.clams = this.clams.filter(([x, y, z]) => !world.loaded(x, z) || world.get(x, y, z) === CLAM);
+    if (this.clams.filter(([x, , z]) => Math.hypot(x - px, z - pz) < 70).length >= 6) return;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = Math.random() * Math.PI * 2, far = 6 + Math.random() * 50, x = Math.floor(px + Math.cos(a) * far), z = Math.floor(pz + Math.sin(a) * far);
+      if (!world.loaded(x, z)) continue;
+      let y = world.surface(x, z) - 1, deep = 0;
+      while (y > 1 && world.get(x, y, z) === WATER) { y--; deep++; }
+      if (deep < 5 || world.get(x, y, z) !== SAND && world.get(x, y, z) !== 3 || world.edits.has(world.index(x, y, z)) || this.clams.some(c => Math.hypot(c[0] - x, c[2] - z) < 7)) continue;
+      hooks.changeBlock([x, y + 1, z], CLAM);
+      this.clams.push([x, y + 1, z]);
+      return;
+    }
+  }
+  // You pressed T on the Moon rocket.
+  launch() {
+    const { s } = this, { say } = s.hooks;
+    if (this.now?.event !== "launch") return say(this.chapter < 6 ? "The Moon rocket! It isn't ready to fly yet." : "The rocket is resting.");
+    if (!s.tools.space) return say("You can't go without a Spacesuit!");
+    if (this.counting) return;
+    this.counting = true;
+    this.next([[CONTROL, "All systems go. Hold on tight!"], [CONTROL, "5... 4... 3... 2... 1..."], [CONTROL, "LIFTOFF!"]]);
+    s.hooks.sound?.("rocket", s.player.pos);
+  }
   // You pressed T on the Launch pad: rocket parts you carry go in.
-  pad() {
+  pad(cell) {
     const { s } = this, carried = Object.keys(PARTS).filter(p => s.count(p) > 0 && !this.parts.includes(p));
     for (const part of carried) { s.items[part]--; this.parts.push(part); }
-    if (carried.length) { s.hooks.sound?.("tada", s.player.pos); return s.hooks.say(`CLUNK! The ${carried.map(p => PARTS[p]).join(" and the ")} is in. Rocket parts: ${this.parts.length} of 6.`); }
-    s.hooks.say(this.parts.length ? `The Launch pad has ${this.parts.length} of 6 rocket parts: ${this.parts.map(p => PARTS[p]).join(", ")}.` : "The Launch pad is ready for the rocket parts. None yet!");
+    if (carried.length) { s.hooks.sound?.("tada", s.player.pos); return s.hooks.say(`CLUNK! The ${carried.map(p => PARTS[p]).join(", the ")} ${carried.length > 1 ? "are" : "is"} in. Rocket parts: ${this.parts.length} of ${ALL_PARTS}.`); }
+    if (this.parts.length === ALL_PARTS && !this.built) { // every part is in: up she goes
+      const above = [cell[0], cell[1] + 1, cell[2]];
+      const inWay = BLOCKS[s.world.get(...above)];
+      if (inWay && !inWay.thin && !inWay.plant && !inWay.clear) return s.hooks.say(`Something is in the way: ${inWay.name.toLowerCase()}. Clear the space above the Launch pad.`); // flowers and leaves just make way
+      s.hooks.changeBlock(above, ROCKET);
+      this.built = 1;
+      s.hooks.sound?.("tada", s.player.pos);
+      return s.hooks.say("CLANK! WHIRR! CLUNK! The Moon rocket is built!");
+    }
+    if (this.built) return s.hooks.say("The Launch pad did its job. Press T on the rocket when you're ready to fly.");
+    s.hooks.say(this.parts.length ? `The Launch pad has ${this.parts.length} of ${ALL_PARTS} rocket parts: ${this.parts.map(p => PARTS[p]).join(", ")}.` : "The Launch pad is ready for the rocket parts. None yet!");
   }
   // You pressed T on a Deep drill at this cell.
   deepDrill(cell) {
@@ -262,14 +395,17 @@ export class Story {
       this.foe = null;
     }
     this.rest = Math.max(0, (this.rest ?? 0) - dt);
-    if (this.foe || this.rest > 0 || s.health <= 0 || Math.hypot(this.target[0] - px, this.target[1] - pz) > 24) return;
+    if (this.foe || this.rest > 0 || s.health <= 0 || hunt.far > 0 && Math.hypot(this.target[0] - px, this.target[1] - pz) > 24) return;
     // Here it comes, on dry ground near you if there is any.
     const spot = () => { const a = Math.random() * Math.PI * 2, far = 9 + Math.random() * 5, x = Math.floor(px + Math.cos(a) * far), z = Math.floor(pz + Math.sin(a) * far), y = world.surface(x, z); return [x + 0.5, y + 0.01, z + 0.5, world.get(x, y - 1, z) === WATER || Math.abs(y - py) > 6]; };
-    const land = () => { let at = spot(); for (let i = 0; i < 40 && at[3]; i++) at = spot(); return at.slice(0, 3); };
-    s.arrive(land(), hunt.kind, true);
+    const sea = () => { const a = Math.random() * Math.PI * 2, far = 8 + Math.random() * 6, x = Math.floor(px + Math.cos(a) * far), z = Math.floor(pz + Math.sin(a) * far), y = world.surface(x, z); return [x + 0.5, y - 2.7, z + 0.5, world.get(x, y - 3, z) !== WATER]; };
+    const land = () => { let at = (hunt.swims ? sea : spot)(); for (let i = 0; i < 40 && at[3]; i++) at = (hunt.swims ? sea : spot)(); return hunt.swims && at[3] ? null : at.slice(0, 3); };
+    const here = land();
+    if (!here) { this.rest = 2; return; } // it only comes in deep water
+    s.arrive(here, hunt.kind, true);
     this.foe = s.enemies.at(-1);
     Object.assign(this.foe, { health: hunt.health, full: hunt.health, loot: [...hunt.loot] });
-    for (const kind of hunt.helpers) { s.arrive(land(), kind, true); s.enemies.at(-1).helps = this.foe; }
+    for (const kind of hunt.helpers) { s.arrive(land() ?? here, kind, true); s.enemies.at(-1).helps = this.foe; }
     this.found = 1;
     this.rest = 8;
     s.hooks.sound?.("zap", player.pos);
@@ -283,9 +419,10 @@ export class Story {
     if (!step) return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: "More of the story is coming soon!", tip: "Until then: build, explore and get stronger" };
     const have = step.have ? Math.min(step.need, step.have(this)) : 0;
     let count = step.need > 1 ? `${have} / ${step.need}` : "";
-    if (step.hunt && this.target && !this.foe) { // the tracker: how far, and which way to turn
-      const { pos, yaw } = this.s.player, dx = this.target[0] - pos[0], dz = this.target[1] - pos[2], turn = Math.atan2(-dx, -dz) - yaw;
-      count = `${Math.round(Math.hypot(dx, dz))} blocks ${ARROWS[(Math.round(turn / (Math.PI / 4)) % 8 + 8) % 8]}`;
+    const goal = step.hunt ? !this.foe && HUNTS[step.hunt].far > 0 && this.target : step.point === "clam" && this.nearestClam();
+    if (goal) { // the tracker: how far, and which way to turn
+      const { pos, yaw } = this.s.player, dx = goal[0] - pos[0], dz = goal[1] - pos[2], turn = Math.atan2(-dx, -dz) - yaw;
+      count = `${step.need > 1 ? `${count} · ` : ""}${Math.round(Math.hypot(dx, dz))} blocks ${ARROWS[(Math.round(turn / (Math.PI / 4)) % 8 + 8) % 8]}`;
     }
     return { title: `Chapter ${this.chapter + 1}: ${chapter.title}`, text: step.text, tip: step.tip, count };
   }
@@ -309,7 +446,9 @@ export class Story {
   }
   // On to the next step. first: radio lines to say before it. Older lines that are still waiting are dropped, so the radio never falls behind.
   next(first = []) {
+    const hunted = this.now?.hunt;
     this.step++;
+    if (this.now?.hunt !== hunted) { this.target = null; this.found = 0; this.foe = null; } // a new villain to find
     this.queue = [...first];
     this.s.hooks.sound?.("tada", this.s.player.pos);
     if (this.now) return this.say(this.now.says);
@@ -323,6 +462,7 @@ export class Story {
     const hunt = HUNTS[this.now?.hunt];
     if (hunt) this.track(dt, hunt);
     if (this.drilling > 0 && (this.drilling -= dt) <= 0) this.drillDone();
+    if (this.now?.point === "clam" && (this.clamClock -= dt) <= 0) { this.clamClock = 1.5; this.putClams(); }
     // Which machines are close by?
     if ((this.clock -= dt) <= 0) {
       this.clock = 0.4;

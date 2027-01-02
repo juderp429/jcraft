@@ -298,4 +298,9 @@ LIST.at(-1).shape.push([2, 12, 6, 9, 12.6, 13, tile("smooth"), 0x1c8a50], ...pai
 shape(U, "Deep drill", [[0, 0, 0, 16, 3, 16], [2, 3, 2, 14, 14, 14], [5, 14, 5, 11, 26, 11]], "hazard", 0xffffff, null, { does: "deepdrill", still: true, use: "Drills right through the bedrock. Put it down at the very bottom of the world and press T" });
 LIST.at(-1).shape.push(...painted([[0, 3, 0, 2, 20, 2], [14, 3, 0, 16, 20, 2], [0, 3, 14, 2, 20, 16], [14, 3, 14, 16, 20, 16], [0, 20, 0, 16, 22, 16]], 0x50545e), [6, 26, 6, 10, 30, 10, tile("smooth"), 0xd83a30], [6, -4, 6, 10, 0, 10, tile("ripples"), 0xc4ccd4], [4, 6, 1.4, 12, 11, 2, tile("smooth"), 0x8ae8f0]);
 
+shape(U, "Pearl clam", [[2, 0, 3, 14, 3, 13], [3, 3, 4, 13, 4, 12]], "ripples", 0xd8a8c8, null, { thin: true, still: true, mine: 1.2, use: "It lives on the sea floor, and has a pearl inside" });
+LIST.at(-1).shape.push(...painted([[2, 5, 11, 14, 8, 13], [3, 8, 12, 13, 10, 13.6], [4, 10, 12.6, 12, 11.4, 14]], 0xe8b8d8, "ripples"), [6.5, 4, 6.5, 9.5, 7, 9.5, tile("smooth"), 0xfff8f0], [7.2, 6.2, 6.2, 8.2, 6.8, 6.8, tile("smooth"), 0xffffff]);
+shape(U, "Fuel refinery", [[0, 0, 0, 16, 2, 16], [1, 2, 1, 9, 14, 9], [2, 14, 2, 8, 16, 8]], "plates", 0x8a9aa8, null, { does: "machine", still: true, use: "Turns deep crystals into rocket fuel" });
+LIST.at(-1).shape.push(...round(12, 2, 11, 3.4, 16, 0xe0a030), ...round(12, 18, 11, 2.4, 2, 0x50545e), ...painted([[9, 10, 4, 11, 11.4, 6], [11, 10, 4, 12.4, 18, 6], [4, 16, 4, 6, 24, 6]], 0xc0c8d2), [3, 5, 0.4, 7, 9, 1, tile("smooth"), 0x60e0ff], [4.4, 24, 4.4, 5.6, 26, 5.6, tile("smooth"), 0xff8a20]);
+
 export const BUILDING = LIST;

@@ -47,6 +47,9 @@ function make(kind, pos, yaw, fuel = START_FUEL, home = { pos: [...pos], yaw }, 
   return { kind, pos, yaw, fuel, home, condition, gone, empty: 0, half, tall, vel: [0, 0, 0], speed: 0, grounded: false, spin: 0, steer: 0, cargo: {}, showY: pos[1] };
 }
 
+// A new vehicle that someone is carrying: it goes where they put it down.
+export const carriedVehicle = (kind, pos) => Object.assign(make(kind, [...pos], 0), { carried: true });
+
 export function loadVehicles(world) {
   const list = [];
   if (Array.isArray(world.savedVehicles)) {
